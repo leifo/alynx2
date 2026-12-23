@@ -1,0 +1,80 @@
+# Native 68k AmigaOS build; no SAS/C objects or ixemul.
+CROSS ?= m68k-amigaos-
+CC := $(CROSS)gcc
+AR := $(CROSS)ar
+PYTHON ?= python3
+BUILD := build-gcc
+CPU ?= 68020
+AMISSL_SDK ?=
+BUILD_DATE ?= $(shell date +%F)
+BUILD_COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+BUILD_BRANCH ?= $(shell git branch --show-current 2>/dev/null || echo unknown)
+export ALYNX_BUILD_DATE := $(BUILD_DATE)
+export ALYNX_BUILD_COMMIT := $(BUILD_COMMIT)
+export ALYNX_BUILD_BRANCH := $(BUILD_BRANCH)
+ifneq ($(filter clean,$(MAKECMDGOALS)),clean)
+ifeq ($(wildcard $(AMISSL_SDK)/include/proto/amissl.h),)
+$(error Set AMISSL_SDK to AmiSSL/Developer from the official SDK archive)
+endif
+endif
+B := src_alynx/src
+W := src_alynx/WWW/Library/lala
+C := src_curses
+H := $(BUILD)/wwwlib
+CPPFLAGS += -DAMIGA -DALYNX_AMISSL -I$(AMISSL_SDK)/include -DNO_AMIGA_REXX -DUSE_DIRENT -I$(H) -I$(B) -I$(C) -I$(W) -Isrc_alynx -I$(BUILD)/include -Igcc -include gcc/compat.h
+CFLAGS += -mcrt=nix20 -m$(CPU) -std=gnu89 -fcommon -O2 -g -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types
+# Pull libnix stack allocation/restoration hooks from its archive.
+LDFLAGS += -mcrt=nix20 -m$(CPU) -Wl,-u,___stkinit
+LDLIBS += -lsocket -lm
+
+BROWSER := LYUtils LYClean LYMain LYStrings LYHistory LYShowInfo LYGetFile LYCurses LYrcFile LYEdit LYEditmap LYReadCFG LYBookmark LYForms LYPrint DefaultStyle LYSearch LYWebSearch LYOptions LYCharSets LYCharUtils HTML GridText HTAlert HTFWriter HTInit LYUpload LYMainLoop LYDownload LYNews LYKeymap LYAmiga LYLocal LYJump LYLeaks LYList LYCgi LYTraversal LYMail LYexit
+WWW := HTAABrow HTAAUtil HTAccess HTAnchor HTAssoc HTAtom HTAuth HTBTree HTChunk HTFTP HTFile HTAmigaGuide HTFormat HTGopher HTLex HTList HTMIME HTMLDTD HTMLGen HTNews HTParse HTPlain HTRules HTString HTStyle HTTCP HTTP HTTelnet HTUU HTWriter SGML HTWSRC HTAAProt HTAAFile HTPasswd HTGroup HTACL ul_tabs
+CURSES := native_ui baudrate beep box cbreak clearok delwin doupdate echo endwin fixterm flash flushinp hascolours idlok initcolour initscr keypad leaveok mvcur mvprintw mvscanw mvwin mvwprintw mvwscanw newwin nl nocbreak nodelay noecho nonl printw resetterm resetty saveterm savetty scanw scroll scrollok startcolour subwin touchwin waddch waddstr wattroff wattron wattrset wclear wclrtobot wclrtoeol wdelch wdeleteln werase wgetch wgetstr winch winsch winsertln wmove wnoutrefresh wprintw wrefresh wscanw wsetscrreg wsetsignal wstandend wstandout _ansi _cleanup _creatwin _data _doecho _drawcur _exit _scroll _setbaudrate _togcur _zapcur
+HELPERS := getstring waitanykey showversion popupmessage popupask drawcolorized boxup
+
+B_OBJS := $(addprefix $(BUILD)/browser/,$(addsuffix .o,$(BROWSER)))
+W_OBJS := $(addprefix $(BUILD)/www/,$(addsuffix .o,$(WWW)))
+C_OBJS := $(addprefix $(BUILD)/curses/,$(addsuffix .o,$(CURSES)))
+H_OBJS := $(addprefix $(BUILD)/helpers/,$(addsuffix .o,$(HELPERS)))
+G_OBJS := $(BUILD)/stack.o $(BUILD)/compat.o $(BUILD)/amms-disabled.o $(BUILD)/tls.o
+
+.PHONY: all clean FORCE
+all: $(BUILD)/ALynx
+$(BUILD)/.prepared: gcc/prepare.py alyadd.tgz Makefile.gcc
+	$(PYTHON) gcc/prepare.py $(BUILD)
+$(BUILD)/browser/%.o: $(B)/%.c $(BUILD)/.prepared
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -include $(B)/version.h $(CFLAGS) -MMD -MP -c $< -o $@
+$(BUILD)/www/%.o: $(W)/%.c $(BUILD)/.prepared
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -include $(B)/version.h $(CFLAGS) -MMD -MP -c $< -o $@
+$(BUILD)/include/alynx_build.h: FORCE | $(BUILD)/.prepared
+	@$(PYTHON) -c 'from datetime import date; import json, os; \
+	    keys = ("ALYNX_BUILD_DATE", "ALYNX_BUILD_COMMIT", "ALYNX_BUILD_BRANCH"); \
+	    values = {key: os.environ.get(key) or "unknown" for key in keys}; \
+	    values["ALYNX_AMIGA_DATE"] = date.fromisoformat(values["ALYNX_BUILD_DATE"]).strftime("%d.%m.%Y"); \
+	    print("\n".join("#define " + key + " " + json.dumps(value) for key, value in values.items()))' > $@.tmp
+	@cmp -s $@.tmp $@ || cp $@.tmp $@
+	@rm -f $@.tmp
+$(BUILD)/browser/LYMain.o $(BUILD)/curses/native_ui.o: $(BUILD)/include/alynx_build.h
+$(BUILD)/curses/%.o: $(C)/%.c $(BUILD)/.prepared
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+$(addprefix $(BUILD)/wwwlib/,$(addsuffix .c,$(HELPERS))): $(BUILD)/.prepared
+	@test -f $@
+$(BUILD)/helpers/%.o: $(BUILD)/wwwlib/%.c $(BUILD)/.prepared
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+$(BUILD)/%.o: gcc/%.c $(BUILD)/.prepared
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+$(BUILD)/libwww.a: $(W_OBJS)
+	$(AR) rcs $@ $^
+$(BUILD)/libcurses-alynx.a: $(C_OBJS)
+	$(AR) rcs $@ $^
+$(BUILD)/libwwwhelpers.a: $(H_OBJS)
+	$(AR) rcs $@ $^
+$(BUILD)/ALynx: $(B_OBJS) $(BUILD)/libwww.a $(BUILD)/libwwwhelpers.a $(BUILD)/libcurses-alynx.a $(G_OBJS)
+	$(CC) $(LDFLAGS) -o $@ $(B_OBJS) $(G_OBJS) -Wl,--start-group $(BUILD)/libwww.a $(BUILD)/libwwwhelpers.a $(BUILD)/libcurses-alynx.a -Wl,--end-group $(LDLIBS)
+clean:
+	rm -rf $(BUILD)
+-include $(B_OBJS:.o=.d) $(W_OBJS:.o=.d) $(C_OBJS:.o=.d) $(H_OBJS:.o=.d) $(G_OBJS:.o=.d)

@@ -1,0 +1,31 @@
+# example mime.types file.
+# for more details see the NCSA X Mosaic documentation at
+# http://www.ncsa.uiuc.edu/SDG/Software/Mosaic/Docs/extension-map.html
+application/octet-stream       lha LHA lhz LHZ
+application/postscript         ai eps ps
+application/rtf                rtf
+application/x-tex              tex
+application/x-texinfo          texinfo texi
+application/x-troff            t tr roff
+audio/basic                    au AU snd
+audio/x-8svx                   8svx 8SVX
+audio/x-aiff                   aif aiff aifc
+audio/x-wav                    wav
+image/gif                      gif GIF
+image/ief                      ief
+image/jpeg                     jfif jpg JPG jpeg jpe
+image/tiff                     tiff tif
+image/x-ham                    HAM ham
+image/x-iff                    iff IFF
+image/x-ilbm                   ilbm ILBM
+image/x-xwindowdump            xwd
+music/x-mod                    mod MOD
+text/html                      html
+text/plain                     txt c cc h
+text/x-aguide                  guide GUIDE
+video/mpeg                     mpeg mpg mpe
+video/quicktime                qt mov
+video/x-anim                   anim ANIM
+video/x-cdxl                   cdxl CDXL xl xL xl
+video/x-msvideo                avi
+video/x-sgi-movie              movie

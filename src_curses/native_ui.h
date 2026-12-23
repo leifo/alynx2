@@ -1,0 +1,45 @@
+#ifndef ALYNX_NATIVE_UI_H
+#define ALYNX_NATIVE_UI_H
+
+#define KEY_NATIVE_ACTION 0513
+
+enum NativeAction {
+    NATIVE_NONE, NATIVE_REFIT, NATIVE_ABOUT, NATIVE_QUIT, NATIVE_BACK,
+    NATIVE_GOTO, NATIVE_RELOAD, NATIVE_FIND, NATIVE_WORKBENCH,
+    NATIVE_OWN_SCREEN, NATIVE_PUBLIC_SCREEN, NATIVE_SCREEN_MODE, NATIVE_SAVE,
+    NATIVE_HELP, NATIVE_CHOOSE_PUBLIC, NATIVE_PREV_PUBLIC, NATIVE_NEXT_PUBLIC,
+    NATIVE_SEARCH, NATIVE_SEARCH_CONFIG, NATIVE_WARNING_DELAY, NATIVE_SCROLL,
+    NATIVE_ACTIVATE_LINK, NATIVE_OPEN_FILE, NATIVE_HOME, NATIVE_SET_HOMEPAGE,
+    NATIVE_FORWARD, NATIVE_MODE_FILTER,
+    NATIVE_SEARCH_ENGINE_FIRST
+};
+
+int NativeConsoleActive(void);
+int NativeScrollActive(void);
+int NativeScrollTop(int *dragging);
+void NativeUpdateScroll(int top, int total, int visible);
+void NativeBrowserInput(int enabled);
+enum NativeAction NativeTakeAction(void);
+int NativeTakeClickedLink(void);
+int NativeRefit(void);
+int NativeSwitchDisplay(enum NativeAction action, const char *name);
+int NativeChooseScreenMode(void);
+int NativeSelectPublic(enum NativeAction action);
+int NativePrompt(const char *title, const char *accept, char *buffer, int size,
+                 const char *const *history, int count);
+struct _HTParentAnchor;
+void NativeSetAddress(const char *address, struct _HTParentAnchor *anchor);
+void NativeMarkLink(int row, int col, int length, int selected);
+void NativeEditStatus(int row, int editing);
+int NativeStatusEditing(void);
+void NativeFormInput(int editing);
+int NativeSaveSettings(void);
+int NativeOpenPath(char *path, int size);
+int NativeDownloadPath(const char *initial_drawer, const char *filename,
+                       char *path, int size);
+void NativeAbout(void);
+void NativeSearchHelp(void);
+void NativeWarningDelay(void);
+void NativeMailAddress(const char *recipient);
+
+#endif

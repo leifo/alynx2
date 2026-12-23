@@ -1,0 +1,81 @@
+<html>
+<head><title>ALynx 2 Help</title></head>
+<body>
+<h1>ALynx 2 Help</h1>
+<p>AmigaOS browser controls. <a href="Lynx_users_guide.html">Lynx 2.5 User Guide</a>
+is the original Lynx reference. Some features and platform instructions
+there differ from ALynx.</p>
+
+<h2>Menus and shortcuts</h2>
+<p>RAmiga is the right Amiga key. These menu shortcuts work in Intuition.</p>
+<ul>
+<li>Project opens local files with Open File (RAmiga+O). It starts in the
+current AmigaDOS drawer and remembers where you last opened a file.
+Use Save Settings to keep that drawer for the next launch.
+Project also has About, Help and Quit (RAmiga+Q).</li>
+<li>Navigate has Back (RAmiga+B), Next (RAmiga+N), Reload (RAmiga+R),
+Home (RAmiga+H) and Go to URL (RAmiga+G). Next revisits pages you
+backed out of. Opening a new page starts a new path in the history.</li>
+<li>Reload keeps your position and the selected link when they are still on the page.</li>
+<li>Find in Page (RAmiga+F) searches the open page.
+Search (RAmiga+S) uses your selected web search engine.</li>
+<li>Settings selects the display and search engine. Other Settings contains
+Set Homepage and Warning Delay. The new homepage takes effect when you
+confirm it. A blank field uses the normal start page. Save Settings writes
+the homepage to the active lynx.cfg and remembers the other choices.</li>
+</ul>
+
+<h2>Navigation</h2>
+<p>Up and Down select links. Right or Return opens the selected link.
+Left goes back. You can also click links in an Intuition window.</p>
+<p>On an Own Screen the scrollbar reaches the right edge. Move the pointer
+all the way right to drag the thumb or click the track and arrows.</p>
+<p>On an Own Screen, click the far left edge between the menu bar and the
+buttons to go Back. The edge highlights while pressed. Move the pointer off
+the edge before releasing to cancel.</p>
+<ul>
+<li>Keypad 9 / 3 moves one page up / down.</li>
+<li>Keypad 7 / 1 jumps to the start / end of the document.</li>
+<li>Keypad 6 opens the selected link. Keypad 4 goes back.</li>
+<li>Keypad 8 / 2 scrolls two lines up / down, like the mouse wheel.</li>
+</ul>
+<p>These keypad bindings work in Intuition. In a text field the keypad
+enters digits. In the AmigaShell, use <kbd>?</kbd> for help, <kbd>g</kbd>
+for Go to URL and <kbd>/</kbd> to find text in the page.</p>
+
+<h2>Bookmarks</h2>
+<p>Press <kbd>a</kbd> to add a bookmark and <kbd>v</kbd> to view the bookmark
+page. Start with <code>ALynx -book</code> to open that page first. ALynx uses
+the normal start page if the bookmark file is missing or empty.</p>
+
+<h2>AmigaGuide</h2>
+<p>Open a local <code>.guide</code> file with Open File. ALynx shows the MAIN
+node or the first node if MAIN is absent. Follow links to other nodes with
+the keyboard or mouse. In Intuition the guide title or filename appears on
+the left. The node title appears on the right, using the node's own title,
+its caption, or its name.
+Back stops at the entry node. The Lynx History Page (Backspace) can still
+open earlier pages.</p>
+
+<h2>Display modes</h2>
+<ul>
+<li>RAmiga+1 opens a Workbench Window.</li>
+<li>RAmiga+2 opens an Own Screen.</li>
+<li>Under Settings &gt; Display Settings, Only 8-bit Modes starts checked
+and limits Choose Screen Mode to modes with up to 8 bits per pixel.
+Uncheck it to show higher-depth modes. Save Settings remembers this choice.</li>
+<li>RAmiga+3 moves to a Public Screen. Use Settings &gt; Display Settings
+&gt; Choose Public Screen to select one by name.</li>
+<li>Shift+Left / Shift+Right cycles through public screens while browsing.</li>
+</ul>
+<p>In Intuition, the title bar keeps the address or filename on the left
+and shows the HTML page title on the right when there is room.
+The console keeps its text title row.</p>
+<p>From the AmigaShell, use <code>ALynx -term=window</code> for a Workbench
+window, <code>ALynx -term=screen</code> for its own screen or
+<code>ALynx -term=ansi</code> for the console.</p>
+<p>To open a local HTML, text or AmigaGuide file from the AmigaShell,
+pass its filename or AmigaDOS path. Quote filenames that contain spaces,
+for example <code>ALynx "My manual.guide"</code>.</p>
+</body>
+</html>
