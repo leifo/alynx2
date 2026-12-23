@@ -48,18 +48,29 @@ jobs:
             'amitools[vamos]==0.10.2' 'machine68k==0.5.3' 'greenlet==3.5.6'
           python3 gcc/smoke.py --vamos "$RUNNER_TEMP/vamos/bin/vamos"
 
-      - name: Build the ZIP
+      - name: Package distribution and source
         id: package
         shell: bash
         run: |
-          archive="$(python3 gcc/package.py)"
-          unzip -tq "$archive"
-          printf 'path=%s\n' "$archive" >> "$GITHUB_OUTPUT"
+          archives="$(python3 gcc/package.py)"
+          mapfile -t paths <<< "$archives"
+          test "${#paths[@]}" -eq 2
+          unzip -tq "${paths[0]}"
+          unzip -tq "${paths[1]}"
+          printf 'distro=%s\nsource=%s\n' "${paths[0]}" "${paths[1]}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload the ZIP
+      - name: Upload distribution ZIP
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          path: ${{ steps.package.outputs.path }}
+          path: ${{ steps.package.outputs.distro }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          path: ${{ steps.package.outputs.source }}
           archive: false
           if-no-files-found: error
           retention-days: 30

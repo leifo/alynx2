@@ -9,9 +9,11 @@ bsdsocket.library, HTTPS through AmiSSL, and a local AmigaGuide reader.
 ## Build and test
 
 The [AmigaOS build workflow](https://github.com/leifo/alynx2/actions/workflows/amiga-build.yml)
-builds and smoke-tests each push to `main`. Open a successful run and download
-the ZIP under **Artifacts**. The ZIP contains the Amiga executable, runtime files
-and matching source. GitHub keeps these test builds for 30 days.
+builds and smoke-tests each push to `main`. Each successful run offers two
+downloads under **Artifacts**. `ALynx-2-AmigaOS3-<commit>.zip` contains the
+Amiga executable, runtime files and license notices.
+`ALynx2-Source-<commit>.zip` contains the matching source.
+GitHub keeps both archives for 30 days.
 
 Build on Linux or WSL with the AmigaPorts m68k-amigaos GCC toolchain,
 GNU make, Python 3 and the official AmiSSL SDK.
