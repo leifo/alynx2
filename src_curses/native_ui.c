@@ -24,6 +24,7 @@
 #include <ctype.h>
 
 #define PREFS_NAME "ALynxDisplay"
+#define CLONE_WORKBENCH_PREFS_NAME "ALynxCloneWorkbenchMode"
 #define MODE_FILTER_PREFS_NAME "ALynxOnly8BitModes"
 #define SEARCH_PREFS_NAME "ALynxSearchEngine"
 #define OPEN_PREFS_NAME "ALynxOpenDrawer"
@@ -33,6 +34,7 @@
 #define BUTTON_COUNT 7
 #define FORWARD_BUTTON 1
 #define FORWARD_MENU_ITEM FULLMENUNUM(1, 1, NOSUB)
+#define CLONE_WORKBENCH_MENU_ITEM FULLMENUNUM(2, 4, 0)
 #define MIN_CLIENT_WIDTH 288
 #define MIN_CLIENT_HEIGHT 58
 #define TEXT_LEFT_MARGIN 3
@@ -86,6 +88,7 @@ static const struct TextAttr browser_font = {"topaz.font", 8, FS_NORMAL, FPF_ROM
 static struct TextFont *font;
 static struct NativeDisplay display;
 static ULONG own_mode = INVALID_ID;
+static int clone_workbench_mode = TRUE;
 static int only_8bit_modes = TRUE;
 static char public_name[PUBLIC_NAME_SIZE];
 static enum NativeAction pending_action;
@@ -125,13 +128,15 @@ static const struct NewMenu browser_menu[] = {
 
 static struct Menu *create_browser_menu(void)
 {
-    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 12];
+    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 13];
     struct NewMenu *next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
     int count = LYWebSearchCount();
     ULONG engine_mask = (1UL << count) - 1;
     int i;
 
     memcpy(menus, browser_menu, sizeof(browser_menu));
+    *next++ = (struct NewMenu){NM_SUB, "Clone Workbench Mode", NULL,
+                              CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH)};
     *next++ = (struct NewMenu){NM_SUB, "Choose Screen Mode...", NULL, 0, 0,
                               ACTION(NATIVE_SCREEN_MODE)};
     *next++ = (struct NewMenu){NM_SUB, "Only 8-bit Modes", NULL,
@@ -283,6 +288,13 @@ static void update_checks(struct NativeDisplay *view)
         else
             item->Flags &= ~CHECKED;
     }
+    item = ItemAddress(view->menu, CLONE_WORKBENCH_MENU_ITEM);
+    if (item) {
+        if (clone_workbench_mode)
+            item->Flags |= CHECKED;
+        else
+            item->Flags &= ~CHECKED;
+    }
 }
 
 static void update_forward(struct NativeDisplay *view)
@@ -370,7 +382,7 @@ static void close_display(struct NativeDisplay *view)
     memset(view, 0, sizeof(*view));
 }
 
-static ULONG default_display_id(void)
+static ULONG workbench_display_id(void)
 {
     ULONG id = INVALID_ID;
     struct Screen *wb = LockPubScreen("Workbench");
@@ -379,7 +391,17 @@ static ULONG default_display_id(void)
         id = GetVPModeID(&wb->ViewPort);
         UnlockPubScreen(NULL, wb);
     }
-    return id == INVALID_ID ? HIRES_KEY : id;
+    return id;
+}
+
+static ULONG configured_own_mode(void)
+{
+    ULONG mode = clone_workbench_mode ? workbench_display_id() : own_mode;
+    ULONG pal_hires = PAL_MONITOR_ID | HIRES_KEY;
+
+    if (mode != INVALID_ID)
+        return mode;
+    return ModeNotAvailable(pal_hires) ? HIRES_KEY : pal_hires;
 }
 
 static ULONG screen_mode_depth(ULONG mode)
@@ -417,10 +439,9 @@ static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
                           SA_ShowTitle, TRUE, SA_Title, ALYNX_DISPLAY_NAME, TAG_DONE);
 }
 
-static struct Screen *open_own_screen(ULONG requested_mode)
+static struct Screen *open_own_screen(ULONG mode)
 {
     struct Screen *screen;
-    ULONG mode = requested_mode != INVALID_ID ? requested_mode : default_display_id();
     ULONG depth;
 
     if (mode == INVALID_ID || ModeNotAvailable(mode))
@@ -783,10 +804,10 @@ static enum NativeAction parse_startup(const char *terminal, char *name, ULONG *
 /* Return zero for ANSI, positive for native display, negative on failure. */
 int NativeOpen(const char *terminal)
 {
-    enum NativeAction type = NATIVE_NONE;
+    enum NativeAction type = NATIVE_OWN_SCREEN;
     char prefs[PUBLIC_NAME_SIZE + 32];
     char search_engine[LY_WEB_SEARCH_NAME_SIZE];
-    ULONG saved_mode;
+    ULONG saved_mode, requested_mode = INVALID_ID;
     unsigned saved_type;
     char name[PUBLIC_NAME_SIZE] = "";
     int length;
@@ -798,6 +819,8 @@ int NativeOpen(const char *terminal)
     }
     length = GetVar(MODE_FILTER_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
     only_8bit_modes = length != 1 || prefs[0] != '0';
+    length = GetVar(CLONE_WORKBENCH_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
+    clone_workbench_mode = length != 1 || prefs[0] != '0';
 
     /* Older settings put the public screen name after a newline.
      * GetVar in text mode stops at that newline. */
@@ -822,8 +845,13 @@ int NativeOpen(const char *terminal)
             }
         }
     }
-    if (*terminal)
-        type = parse_startup(terminal, name, &own_mode);
+    if (*terminal) {
+        type = parse_startup(terminal, name, &requested_mode);
+        if (requested_mode != INVALID_ID) {
+            own_mode = requested_mode;
+            clone_workbench_mode = FALSE;
+        }
+    }
     if (type == NATIVE_NONE)
         return 0;
 
@@ -860,9 +888,10 @@ int NativeOpen(const char *terminal)
     ConsoleDevice = (struct Library *)ioreq.io_Device;
 #endif
     CursesType = CUST_CURSES;
-    if (!open_display(&display, type, own_mode, name)) {
+    if (!open_display(&display, type,
+                      type == NATIVE_OWN_SCREEN ? configured_own_mode() : INVALID_ID, name)) {
         if (type == NATIVE_WORKBENCH ||
-            !open_display(&display, NATIVE_WORKBENCH, own_mode, NULL))
+            !open_display(&display, NATIVE_WORKBENCH, INVALID_ID, NULL))
             return -1;
         fprintf(stderr, ALYNX_DISPLAY_NAME ": Requested screen unavailable. Using Workbench Window.\n");
     }
@@ -929,15 +958,18 @@ static int switch_display(enum NativeAction type, ULONG mode, const char *name)
 
 int NativeSwitchDisplay(enum NativeAction action, const char *name)
 {
+    ULONG mode = action == NATIVE_OWN_SCREEN ? configured_own_mode() : INVALID_ID;
     int result;
 
     update_checks(&display);
-    if ((action == display.type && (action != NATIVE_PUBLIC_SCREEN ||
-                                   (name && !stricmp(name, public_name)))) ||
+    if ((action == display.type &&
+         (action == NATIVE_WORKBENCH ||
+          (action == NATIVE_PUBLIC_SCREEN && name && !stricmp(name, public_name)) ||
+          (action == NATIVE_OWN_SCREEN && mode == GetVPModeID(&display.screen->ViewPort)))) ||
         (action == NATIVE_PUBLIC_SCREEN &&
          (!name || !*name || strlen(name) >= sizeof(public_name))))
         return 0;
-    result = switch_display(action, own_mode, name);
+    result = switch_display(action, mode, name);
     if (result > 0 && action == NATIVE_PUBLIC_SCREEN && name != public_name)
         strcpy(public_name, name);
     return result;
@@ -1462,8 +1494,9 @@ int NativeChooseScreenMode(void)
 {
     struct ScreenModeRequester *requester;
     struct Hook mode_filter = {.h_Entry = (HOOKFUNC)filter_screen_mode};
-    ULONG mode = own_mode == INVALID_ID ? default_display_id() : own_mode;
+    ULONG mode = configured_own_mode();
     BOOL accepted;
+    int result = 0;
 
     if (only_8bit_modes && screen_mode_depth(mode) > MAX_INDEXED_DEPTH)
         mode = INVALID_ID;
@@ -1490,15 +1523,15 @@ int NativeChooseScreenMode(void)
         return 0;
     if (mode == INVALID_ID || ModeNotAvailable(mode))
         return -1;
-    if (display.type == NATIVE_OWN_SCREEN &&
-        mode == GetVPModeID(&display.screen->ViewPort)) {
-        own_mode = mode;
-        return 0;
-    }
-    if (switch_display(NATIVE_OWN_SCREEN, mode, NULL) < 0)
-        return -1;
+    if (display.type != NATIVE_OWN_SCREEN ||
+        mode != GetVPModeID(&display.screen->ViewPort))
+        result = switch_display(NATIVE_OWN_SCREEN, mode, NULL);
+    if (result < 0)
+        return result;
     own_mode = mode;
-    return 1;
+    clone_workbench_mode = FALSE;
+    update_checks(&display);
+    return result;
 }
 
 static int request_file_path(const char *initial_drawer, const char *filename,
@@ -1567,6 +1600,9 @@ int NativeSaveSettings(void)
                          own_mode, public_name);
 
     if (!SetVar(PREFS_NAME, prefs, length, GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+        return 0;
+    if (!SetVar(CLONE_WORKBENCH_PREFS_NAME, clone_workbench_mode ? "1" : "0", 1,
+                GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
     if (!SetVar(MODE_FILTER_PREFS_NAME, only_8bit_modes ? "1" : "0", 1,
                 GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
@@ -1907,6 +1943,8 @@ void NativeProcessMessage(struct IntuiMessage *message)
                 LYWebSearchSelect(action - NATIVE_SEARCH_ENGINE_FIRST);
             else if (action == NATIVE_MODE_FILTER)
                 only_8bit_modes = (item->Flags & CHECKED) != 0;
+            else if (action == NATIVE_CLONE_WORKBENCH)
+                clone_workbench_mode = (item->Flags & CHECKED) != 0;
             else if (browser_input)
                 pending_action = (enum NativeAction)action;
         }

@@ -12,7 +12,13 @@ die Lynx-Basis und den ursprünglichen Port.
     Version ALynx FILE FULL
     ALynx -version
 
-`ALynx` ohne Argumente öffnet die mitgelieferte Hilfe. Für die Offline-Testseite:
+`ALynx` ohne Argumente öffnet auf einer frischen Installation einen eigenen
+Screen im Workbench-Modus und lädt DuckDuckGo. Unter **Settings →
+Display Settings** steht **Clone Workbench Mode** an erster Stelle. Das
+Häkchen lässt sich mit **Save Settings** speichern. Wählt man einen Modus
+über **Choose Screen Mode…**, wird das Klonen ausgeschaltet. Ist es aus
+und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
+**Project → Help** öffnet die mitgelieferte Hilfe. Für die Offline-Testseite:
 
     ALynx -cfg=lynx.cfg -term=window file://localhost/PROGDIR:TestDisplay.html
 

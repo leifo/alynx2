@@ -21,7 +21,9 @@ if len(tags) != 1:
 release_line = b"ALynx " + tags[0]
 with tempfile.TemporaryDirectory() as temp:
     temp = pathlib.Path(temp)
-    shutil.copyfile(root / "src_alynx/distr/ALynx/lynx.cfg", temp / "lynx.cfg")
+    shipped_cfg = (root / "src_alynx/distr/ALynx/lynx.cfg").read_text(encoding="latin-1")
+    local_cfg = re.sub(r"(?m)^HOMEPAGE:.*$", "HOMEPAGE:", shipped_cfg)
+    (temp / "lynx.cfg").write_text(local_cfg, encoding="latin-1")
     (temp / "test.html").write_text(
         '<html><head><title>ALynx smoke test</title></head>'
         '<body><h1>ALynx GCC</h1><p>Native build smoke OK</p>'
@@ -80,7 +82,7 @@ with tempfile.TemporaryDirectory() as temp:
 
     (temp / "homepage.html").write_text(
         "<html><body>Saved homepage marker</body></html>\n", encoding="ascii")
-    startup_cfg = (temp / "lynx.cfg").read_text(encoding="latin-1").replace(
+    startup_cfg = local_cfg.replace(
         "STARTFILE:file://localhost/PROGDIR:lynx_help/lynx_help_main.html",
         "STARTFILE:file://localhost/TEST:test.html")
     for home_setting, extra_args, expected in [

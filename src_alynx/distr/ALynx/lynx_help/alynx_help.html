@@ -63,6 +63,11 @@ open earlier pages.</p>
 <ul>
 <li>RAmiga+1 opens a Workbench Window.</li>
 <li>RAmiga+2 opens an Own Screen.</li>
+<li>Settings &gt; Display Settings &gt; Clone Workbench Mode is on by default.
+When opening an Own Screen, it uses the Workbench display mode.
+Turn it off to use your chosen mode or PAL High Res (640 &times; 256).
+Choose Screen Mode switches off cloning when you confirm a mode.
+Use Save Settings to remember the choice.</li>
 <li>Under Settings &gt; Display Settings, Only 8-bit Modes starts checked
 and limits Choose Screen Mode to modes with up to 8 bits per pixel.
 Uncheck it to show higher-depth modes. Save Settings remembers this choice.</li>
@@ -73,7 +78,8 @@ Uncheck it to show higher-depth modes. Save Settings remembers this choice.</li>
 <p>In Intuition, the title bar keeps the address or filename on the left
 and shows the HTML page title on the right when there is room.
 The console keeps its text title row.</p>
-<p>From the AmigaShell, use <code>ALynx -term=window</code> for a Workbench
+<p>On a fresh setup, <code>ALynx</code> opens an Own Screen from the AmigaShell.
+Use <code>ALynx -term=window</code> for a Workbench
 window, <code>ALynx -term=screen</code> for its own screen or
 <code>ALynx -term=ansi</code> for the console.</p>
 <p>To open a local HTML, text or AmigaGuide file from the AmigaShell,
