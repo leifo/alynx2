@@ -159,7 +159,10 @@ extern BOOLEAN show_dotfiles;	/* From rcfile if no_dotfiles is false */
 
 extern char *indexfile;
 extern char *personal_mail_address;
-extern char *homepage;	      /* startfile or command line argument */
+extern char *homepage;
+#ifdef ALYNX_GCC_COMPAT_H
+extern char *LYHomepageFallback;
+#endif
 extern char *editor;          /* if non empty it enables edit mode with
 				   * the editor that is named */
 extern char *jumpfile;

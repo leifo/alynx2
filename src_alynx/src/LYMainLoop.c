@@ -1038,7 +1038,7 @@ new_keyboard_input:
                     continue;
                 }
                 snprintf(url, sizeof(url), "%s",
-                         homepage && !STREQ(homepage, startfile) ? homepage : "");
+                         homepage ? homepage : "");
                 if (LYPromptString("Set Homepage", "OK", url, sizeof(url), NULL) < 0)
                     continue;
                 if (!prepare_homepage(url, sizeof(url))) {
@@ -1047,9 +1047,10 @@ new_keyboard_input:
                     continue;
                 }
                 strcpy(pending_homepage, url);
-                StrAllocCopy(homepage, *url ? url : startfile);
+                StrAllocCopy(homepage, *url ? url : NULL);
                 homepage_changed = TRUE;
-                snprintf(message, sizeof(message), "Homepage set to %s", homepage);
+                snprintf(message, sizeof(message), "Homepage set to %s",
+                         homepage ? homepage : LYHomepageFallback);
                 _statusline(message);
                 LYPauseForWarning(MessageSecs);
                 continue;
@@ -2098,16 +2099,21 @@ check_recall:
 	    break;	
 #endif /* NOT_USED */
 
-	case LYK_MAIN_MENU:	/* return to main screen */
+	case LYK_MAIN_MENU: {	/* return to main screen */
+	    const char *home_url = homepage;
+#ifdef ALYNX_GCC_COMPAT_H
+	    if (!home_url)
+		home_url = LYHomepageFallback;
+#endif
 	    /* if its already the homepage then don't reload it */
-	    if(homepage && !STREQ(curdoc.address,homepage)) { // WWW_FIX Tue May  9 20:07:18 1995
+	    if (home_url && !STREQ(curdoc.address, home_url)) {
 		
 		if (!home_from_menu) {
 		    _statusline("Do you really want to go to the Main screen? (y/n) [n] ");
 		    c = LYgetch();
 		}
 		if (home_from_menu || TOUPPER(c)=='Y') {
-	            StrAllocCopy(newdoc.address, homepage);
+	            StrAllocCopy(newdoc.address, home_url);
                     StrAllocCopy(newdoc.title, "Entry into main screen");
 		    free_and_clear(&newdoc.post_data);
 		    free_and_clear(&newdoc.post_content_type);
@@ -2130,6 +2136,7 @@ check_recall:
 		}
 	    }
 	    break;
+	}
 
 	case LYK_OPTIONS:     /* options screen */
 

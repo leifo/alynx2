@@ -165,6 +165,10 @@ BOOLEAN show_dotfiles = FALSE;	/* From rcfile if no_dotfiles is false */
 
 BOOLEAN LYforce_HTML_mode = FALSE;
 char *homepage = NULL;		    /* home page or main screen */
+#ifdef ALYNX_GCC_COMPAT_H
+char *LYHomepageFallback = NULL;
+static BOOLEAN use_saved_homepage = TRUE;
+#endif
 char *editor = NULL;  		    /* the name of the current editor */
 char *jumpfile = NULL;		    /* the name of the default jumps file */
 char *jumpprompt = NULL;	    /* the default jumps prompt */
@@ -802,12 +806,16 @@ PUBLIC int main ARGS2(int,argc, char **,argv)
         LYConvertToURL(&homepage);
     }
 
-    /*
-     * If we don't have a homepage specified,
-     * set it to startfile.
-     */
+#ifdef ALYNX_GCC_COMPAT_H
+    /* Clearing Home should restore the original startup URL in this session. */
+    StrAllocCopy(LYHomepageFallback, startfile);
+    if (use_saved_homepage && homepage)
+        StrAllocCopy(startfile, homepage);
+#else
+    /* Without a homepage, Home returns to the startup URL. */
     if (!homepage)
 	StrAllocCopy(homepage, startfile);
+#endif
 
     /*
      * anonymous may already be set above by command line options.
@@ -1037,8 +1045,13 @@ PRIVATE void parse_arg ARGS3(char **, argv, int *, i, int, argc)
     } else if (!strcmp(argv[0], "-book")) {
 	LYStartWithBookmarks = TRUE;
     } else if(strncmp(argv[0], "-homepage", 9) == 0) {
-	if(nextarg)
+	if(nextarg) {
 	    StrAllocCopy(homepage,cp);
+#ifdef ALYNX_GCC_COMPAT_H
+	    /* This option sets Home separately from the startup URL. */
+	    use_saved_homepage = FALSE;
+#endif
+	}
 	
     } else if(strncmp(argv[0], "-editor", 7) == 0) {
 	if(nextarg)
@@ -1439,6 +1452,9 @@ PRIVATE void parse_arg ARGS3(char **, argv, int *, i, int, argc)
     } else {	/* alternate database path */
 	
 	StrAllocCopy(startfile, argv[0]);
+#ifdef ALYNX_GCC_COMPAT_H
+	use_saved_homepage = FALSE;
+#endif
     }
 }
 

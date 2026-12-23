@@ -78,6 +78,31 @@ with tempfile.TemporaryDirectory() as temp:
         raise SystemExit(f"Missing explicit config was not reported: {result.stdout!r}")
     print("PASS: default PROGDIR config, missing explicit config reported")
 
+    (temp / "homepage.html").write_text(
+        "<html><body>Saved homepage marker</body></html>\n", encoding="ascii")
+    startup_cfg = (temp / "lynx.cfg").read_text(encoding="latin-1").replace(
+        "STARTFILE:file://localhost/PROGDIR:lynx_help/lynx_help_main.html",
+        "STARTFILE:file://localhost/TEST:test.html")
+    for home_setting, extra_args, expected in [
+        ("HOMEPAGE:file://localhost/TEST:homepage.html", [],
+         b"Saved homepage marker"),
+        ("HOMEPAGE:file://localhost/TEST:homepage.html", ["TEST:test.html"],
+         b"Native build smoke OK"),
+        ("HOMEPAGE:", [], b"Native build smoke OK"),
+        ("HOMEPAGE: \t", [], b"Native build smoke OK"),
+        ("# No homepage configured", [], b"Native build smoke OK"),
+    ]:
+        (temp / "startup.cfg").write_text(
+            startup_cfg.replace("\nHOMEPAGE:\n", "\n" + home_setting + "\n"),
+            encoding="latin-1")
+        result = subprocess.run(
+            default_cfg_cmd + ["-cfg=TEST:startup.cfg", "-dump", "-nolist"] + extra_args,
+            cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+        if result.returncode or expected not in result.stdout:
+            raise SystemExit(f"Startup homepage failed ({home_setting!r}, {extra_args!r}): "
+                             f"{result.stdout!r}")
+    print("PASS: saved homepage, explicit startup URL, and empty or missing homepage fallback")
+
     docs = temp / "Docs"
     docs.mkdir()
     (docs / "page #100%.html").write_text(
