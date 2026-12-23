@@ -1,0 +1,65 @@
+name: AmigaOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Amiga GCC and AmiSSL SDK
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/amiga"
+          cd "$RUNNER_TEMP/amiga"
+          curl --fail --silent --show-error --location --retry 3 -o gcc.tar.xz \
+            https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/download/v16.2-rc28/m68k-amigaos-gcc-16.2-rc28-x86_64-linux.tar.xz
+          curl --fail --silent --show-error --location --retry 3 -o AmiSSL-SDK.lha \
+            https://github.com/jens-maus/amissl/releases/download/6.2/AmiSSL-6.2-SDK.lha
+          sha256sum --check <<'SUMS'
+          2aebb27d4f31ce25b6cbbc2dd82a1184b69898cfa18ea1bce807bd7e352003ea  gcc.tar.xz
+          7aad7bebb642d3b3e7ac3efc845955a7ed4cdce9320429d7620628d56c8ba4cc  AmiSSL-SDK.lha
+          SUMS
+          tar -xJf gcc.tar.xz
+          "$PWD/m68k-amigaos-gcc-16.2/bin/lha" xq AmiSSL-SDK.lha
+          test -f AmiSSL/Developer/include/proto/amissl.h
+          printf '%s\n' "$PWD/m68k-amigaos-gcc-16.2/bin" >> "$GITHUB_PATH"
+          printf 'AMISSL_SDK=%s\n' "$PWD/AmiSSL/Developer" >> "$GITHUB_ENV"
+
+      - name: Build for AmigaOS 3 and 68020
+        run: make -f Makefile.gcc -j"$(nproc)" BUILD_DATE="$(TZ=Europe/Berlin date +%F)"
+
+      - name: Run local-file and HTTP smoke tests
+        shell: bash
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/vamos"
+          "$RUNNER_TEMP/vamos/bin/python" -m pip install --only-binary=:all: \
+            'amitools[vamos]==0.10.2' 'machine68k==0.5.3' 'greenlet==3.5.6'
+          python3 gcc/smoke.py --vamos "$RUNNER_TEMP/vamos/bin/vamos"
+
+      - name: Build the ZIP
+        id: package
+        shell: bash
+        run: |
+          archive="$(python3 gcc/package.py)"
+          unzip -tq "$archive"
+          printf 'path=%s\n' "$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the ZIP
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          path: ${{ steps.package.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
