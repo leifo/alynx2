@@ -53,6 +53,14 @@ with tempfile.TemporaryDirectory() as temp:
         '@database "Other"\n@node Main "Other contents"\n@endnode\n'
         '@node TOP "Other chapter"\nCross-guide destination.\n@endnode\n',
         encoding="ascii")
+    (temp / "sample.doc").write_bytes(
+        b"TABLE OF CONTENTS\r\n\r\nsample.library/Open\r\nsample.library/Close\r\n"
+        b"\fsample.library/Open                 sample.library/Open\r\n"
+        b"    SYNOPSIS\r\n\tOpen(<file>) & Close()\r\n"
+        b"\fsample.library/Close                sample.library/Close\r\n"
+        b"    SEE ALSO\r\n    Open(), other.library/Open(), Missing()")
+    (temp / "plain.txt").write_bytes(
+        b"TABLE OF CONTENTS AND NOTES\nsample.library/Open\n<plain text>\n")
     cmd = [args.vamos, "-C", "68020", "-m", "8192", "-s", "4",
            "-V", f"TEST:{temp}", "--", str(binary)]
     # Verify both automatic growth and the already-large-stack startup path.
@@ -183,6 +191,26 @@ with tempfile.TemporaryDirectory() as temp:
                 or any(item in output for item in ("INVISIBLE", "UNTERMINATED"))):
             raise SystemExit(f"Smoke test failed: {flags}, code {result.returncode}")
         print("PASS:", " ".join(flags))
+
+    autodoc = "file://localhost/TEST:sample.doc"
+    result = subprocess.run(cmd + ["-dump", autodoc], cwd=root,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    output = result.stdout.decode("utf-8")
+    if (result.returncode or output.count("#autodoc-1") != 2
+            or output.count("#autodoc-2") != 1
+            or "[3]Open(), other.library/Open(), Missing()" not in output
+            or "Open(<file>) & Close()" not in output):
+        raise SystemExit(f"AutoDoc links failed: {output!r} {result.stderr!r}")
+    result = subprocess.run(cmd + ["-trace", "-dump", "-nolist", autodoc + "#autodoc-1"],
+                            cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    if result.returncode or b"HText: Selecting anchor" not in result.stdout:
+        raise SystemExit(f"AutoDoc anchor failed: {result.stdout[-2000:]!r} {result.stderr!r}")
+    result = subprocess.run(cmd + ["-dump", "file://localhost/TEST:plain.txt"], cwd=root,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    if (result.returncode or b"#autodoc-" in result.stdout
+            or b"<plain text>" not in result.stdout):
+        raise SystemExit(f"Plain text detection failed: {result.stdout!r}")
+    print("PASS: AutoDoc contents, SEE ALSO, fragment navigation and plain text fallback")
 
     # Send a genuine HTTP response on loopback; verify both the original request
     # bytes and text rendered by ALynx using the native socket interface.

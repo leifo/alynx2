@@ -86,7 +86,11 @@ PUBLIC void HTFormatInit NOARGS
  HTSetConversion("text/html", "text/plain",  HTMLToPlain, 	0.5, 0.0, 0.0);
  HTSetConversion("text/html", "www/present", HTMLPresent, 	1.0, 0.0, 0.0);
  HTSetConversion("text/html", "www/source",  HTPlainPresent, 	1.0, 0.0, 0.0);
+#if defined(AMIGA) && defined(ALYNX_GCC_COMPAT_H)
+ HTSetConversion("text/plain", "www/present", HTAutoDocPresent, 1.0, 0.0, 0.0);
+#else
  HTSetConversion("text/plain","www/present", HTPlainPresent,	1.0, 0.0, 0.0);
+#endif
 
  /*
   *	Added the following to support some content types beginning to
