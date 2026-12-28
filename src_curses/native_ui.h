@@ -1,6 +1,8 @@
 #ifndef ALYNX_NATIVE_UI_H
 #define ALYNX_NATIVE_UI_H
 
+#include <stddef.h>
+
 #define KEY_NATIVE_ACTION 0513
 
 enum NativeAction {
@@ -11,7 +13,7 @@ enum NativeAction {
     NATIVE_SEARCH, NATIVE_SEARCH_CONFIG, NATIVE_WARNING_DELAY, NATIVE_SCROLL,
     NATIVE_ACTIVATE_LINK, NATIVE_OPEN_FILE, NATIVE_HOME, NATIVE_SET_HOMEPAGE,
     NATIVE_FORWARD, NATIVE_MODE_FILTER, NATIVE_CLONE_WORKBENCH,
-    NATIVE_SEARCH_ENGINE_FIRST
+    NATIVE_COPY_LINK, NATIVE_SEARCH_ENGINE_FIRST
 };
 
 int NativeConsoleActive(void);
@@ -26,7 +28,7 @@ int NativeSwitchDisplay(enum NativeAction action, const char *name);
 int NativeChooseScreenMode(void);
 int NativeSelectPublic(enum NativeAction action);
 int NativePrompt(const char *title, const char *accept, char *buffer, int size,
-                 const char *const *history, int count);
+                 const char *const *history, int count, int paste_enabled);
 struct _HTParentAnchor;
 void NativeSetAddress(const char *address, struct _HTParentAnchor *anchor);
 void NativeMarkLink(int row, int col, int length, int selected);
@@ -40,6 +42,6 @@ int NativeDownloadPath(const char *initial_drawer, const char *filename,
 void NativeAbout(void);
 void NativeSearchHelp(void);
 void NativeWarningDelay(void);
-void NativeMailAddress(const char *recipient);
+void NativeMailAddress(const char *preview, const char *address, size_t length);
 
 #endif

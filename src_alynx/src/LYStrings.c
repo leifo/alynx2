@@ -564,7 +564,7 @@ PUBLIC void LYRefreshEdit ARGS1(EDREC *,edit)
 
 #if defined(AMIGA) && !defined(AMMSONLY)
 int LYPromptString(const char *title, const char *accept, char *buffer,
-                   int size, HTList *history)
+                   int size, HTList *history, int paste_enabled)
 {
     int count = history ? HTList_count(history) : 0;
     const char **items = count ? malloc(count * sizeof(*items)) : NULL;
@@ -574,7 +574,7 @@ int LYPromptString(const char *title, const char *accept, char *buffer,
         count = 0;
     for (i = 0; i < count; ++i)
         items[i] = HTList_objectAt(history, i);
-    accepted = NativePrompt(title, accept, buffer, size, items, count);
+    accepted = NativePrompt(title, accept, buffer, size, items, count, paste_enabled);
     free(items);
     return accepted ? '\n' : -1;
 }

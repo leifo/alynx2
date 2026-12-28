@@ -1,11 +1,13 @@
 /* Intuition owns the chrome. The browser continues to render into Curses. */
 #include "acurses.h"
 #include "native_ui.h"
+#include "native_clipboard.h"
 #include "alynx_version.h"
 #include "alynx_build.h"
 #include "LYWebSearch.h"
 #include "HTUtils.h"
 #include "HTAnchor.h"
+#include "HTParse.h"
 #include "LYUtils.h"
 #include "LYHistory.h"
 #include <graphics/displayinfo.h>
@@ -114,6 +116,7 @@ static const struct NewMenu browser_menu[] = {
     {NM_ITEM, "Reload", "R", 0, 0, ACTION(NATIVE_RELOAD)},
     {NM_ITEM, "Home", "H", 0, 0, ACTION(NATIVE_HOME)},
     {NM_ITEM, "Go to URL...", "G", 0, 0, ACTION(NATIVE_GOTO)},
+    {NM_ITEM, "Copy Link Address", "C", 0, 0, ACTION(NATIVE_COPY_LINK)},
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
     {NM_ITEM, "Find in Page...", "F", 0, 0, ACTION(NATIVE_FIND)},
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
@@ -976,7 +979,7 @@ int NativeSwitchDisplay(enum NativeAction action, const char *name)
 }
 
 enum PromptID { PROMPT_FIELD = 1, PROMPT_ACCEPT, PROMPT_CANCEL,
-                PROMPT_PREV, PROMPT_NEXT };
+                PROMPT_PREV, PROMPT_NEXT, PROMPT_PASTE };
 
 struct NativePromptDialog {
     struct Window *window;
@@ -1007,15 +1010,29 @@ static struct Gadget *prompt_gadget(struct NativePromptDialog *dialog,
     return dialog->last;
 }
 
+static void paste_into_prompt(struct NativePromptDialog *dialog, int size)
+{
+    char *text = malloc(size);
+
+    if (text && NativePasteLine(text, size))
+        GT_SetGadgetAttrs(dialog->field, dialog->window, NULL,
+                          GTST_String, text, TAG_DONE);
+    else
+        DisplayBeep(display.screen);
+    free(text);
+    ActivateGadget(dialog->field, dialog->window, NULL);
+}
+
 static int run_prompt(const char *title, const char *accept, char *buffer,
                       int size, const char *const *items, int count,
-                      int selected)
+                      int selected, int paste_enabled)
 {
     struct NativePromptDialog dialog;
     struct IntuiMessage *message;
     struct List labels;
     struct Node *nodes = NULL;
     int list_mode = buffer == NULL;
+    int paste_space = paste_enabled ? 65 : 0;
     int width = min(436, display.screen->Width - 8);
     int line_height = font->tf_YSize + 6;
     int visible_rows = min(8, max(2, (display.screen->Height -
@@ -1075,8 +1092,11 @@ static int run_prompt(const char *title, const char *accept, char *buffer,
         dialog.window->Height)
         goto done;
     dialog.field = prompt_gadget(&dialog, list_mode ? LISTVIEW_KIND : STRING_KIND,
-                                 PROMPT_FIELD, NULL, 7, 7, width - 14,
+                                 PROMPT_FIELD, NULL, 7, 7, width - 14 - paste_space,
                                  field_height, field_tags);
+    if (paste_enabled)
+        prompt_gadget(&dialog, BUTTON_KIND, PROMPT_PASTE, "Paste",
+                      width - 65, 7, 58, line_height, NULL);
     prompt_gadget(&dialog, BUTTON_KIND, PROMPT_ACCEPT, accept,
                   7, buttons_y, 58, line_height, NULL);
     prompt_gadget(&dialog, BUTTON_KIND, PROMPT_CANCEL, "Cancel",
@@ -1119,6 +1139,8 @@ static int run_prompt(const char *title, const char *accept, char *buffer,
                        (event == IDCMP_RAWKEY && code == 0x45) ||
                        (!list_mode && id == PROMPT_FIELD && code == 0x1b)) {
                 finished = 1;
+            } else if (id == PROMPT_PASTE) {
+                paste_into_prompt(&dialog, size);
             } else if (list_mode && id == PROMPT_FIELD && code < count) {
                 selected = code;
             } else if (!list_mode && (id == PROMPT_PREV || id == PROMPT_NEXT)) {
@@ -1166,7 +1188,7 @@ done:
 }
 
 int NativePrompt(const char *title, const char *accept, char *buffer, int size,
-                 const char *const *history, int count)
+                 const char *const *history, int count, int paste_enabled)
 {
     int selected = -1;
     int i;
@@ -1177,7 +1199,7 @@ int NativePrompt(const char *title, const char *accept, char *buffer, int size,
             break;
         }
     }
-    return run_prompt(title, accept, buffer, size, history, count, selected) >= 0;
+    return run_prompt(title, accept, buffer, size, history, count, selected, paste_enabled) >= 0;
 }
 
 /* Copy names under Intuition's lock and open screens only after unlocking. */
@@ -1270,7 +1292,7 @@ int NativeSelectPublic(enum NativeAction action)
                 selected = i;
         }
         choice = run_prompt(ALYNX_DISPLAY_NAME " - Choose Public Screen", "Open", NULL, 0,
-                            labels, count, selected < 0 ? 0 : selected);
+                            labels, count, selected < 0 ? 0 : selected, 0);
         if (choice >= 0)
             result = switch_public(names[choice]);
         else
@@ -1636,13 +1658,51 @@ static int requester(const char *title, const char *format, const char *buttons,
     return EasyRequestArgs(display.window, &request, NULL, args);
 }
 
-void NativeMailAddress(const char *recipient)
+/* The URI address is already separated from the subject and other fields. */
+static char *decode_mail_address(const char *address, size_t length)
 {
-    ULONG args[] = { (ULONG)recipient };
-    const char *format = *recipient ? "Open this address in your mail program:\n\n%s"
-                                    : "This mail link has no recipient.";
+    char *text;
+    size_t i;
 
-    requester(ALYNX_DISPLAY_NAME " - Mail Link", format, "OK", args);
+    if (!length)
+        return NULL;
+    for (i = 0; i < length; ++i) {
+        if (address[i] == '%') {
+            if (length - i < 3 || !isxdigit((unsigned char)address[i + 1]) ||
+                !isxdigit((unsigned char)address[i + 2]) ||
+                (address[i + 1] == '0' && address[i + 2] == '0'))
+                return NULL;
+            i += 2;
+        }
+    }
+
+    text = malloc(length + 1);
+    if (!text)
+        return NULL;
+    memcpy(text, address, length);
+    text[length] = '\0';
+    HTUnEscape(text);
+    for (i = 0; text[i]; ++i) {
+        if ((unsigned char)text[i] < ' ' || text[i] == 127) {
+            free(text);
+            return NULL;
+        }
+    }
+    return text;
+}
+
+void NativeMailAddress(const char *preview, const char *address, size_t length)
+{
+    char *text = decode_mail_address(address, length);
+    ULONG args[] = { (ULONG)preview };
+    const char *format = *preview ? "Open this address in your mail program:\n\n%s"
+                                   : "This mail link has no recipient.";
+
+    if (requester(ALYNX_DISPLAY_NAME " - Mail Link", format,
+                  text ? "Copy Address|OK" : "OK", args) == 1 &&
+        text && !NativeCopyText(text))
+        requester(ALYNX_DISPLAY_NAME, "Could not copy the address.", "OK", NULL);
+    free(text);
 }
 
 void NativeWarningDelay(void)
@@ -1651,7 +1711,7 @@ void NativeWarningDelay(void)
 
     snprintf(title, sizeof(title), "Warning Delay (0-%d ms)", LY_WARNING_DELAY_MAX_MS);
     snprintf(value, sizeof(value), "%d", LYWarningDelayMs);
-    while (NativePrompt(title, "OK", value, sizeof(value), NULL, 0)) {
+    while (NativePrompt(title, "OK", value, sizeof(value), NULL, 0, 0)) {
         if (LYSetWarningDelay(value))
             return;
         requester(ALYNX_DISPLAY_NAME, "Enter a whole number in the range shown.", "OK", NULL);

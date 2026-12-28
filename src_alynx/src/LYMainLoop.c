@@ -43,6 +43,7 @@
 #include "LYexit.h"
 #include "LYLeaks.h"
 #if defined(ALYNX_GCC_COMPAT_H) && !defined(AMMSONLY)
+#include "native_clipboard.h"
 #include "LYWebSearch.h"
 #include "LYReadCFG.h"
 #endif
@@ -995,6 +996,18 @@ new_keyboard_input:
                 scroll_select = newline != curdoc.line;
                 continue;
 #ifdef ALYNX_GCC_COMPAT_H
+            case NATIVE_COPY_LINK:
+                if (curdoc.link < 0 || curdoc.link >= nlinks ||
+                    links[curdoc.link].type != WWW_LINK_TYPE ||
+                    !links[curdoc.link].lname || !*links[curdoc.link].lname) {
+                    _statusline("Select a link to copy its address.");
+                } else if (NativeCopyText(links[curdoc.link].lname)) {
+                    _statusline("Link address copied.");
+                } else {
+                    _statusline("Could not copy the link address.");
+                }
+                LYPauseForWarning(MessageSecs);
+                continue;
             case NATIVE_OPEN_FILE: {
                 char path[1024];
 
@@ -1039,7 +1052,7 @@ new_keyboard_input:
                 }
                 snprintf(url, sizeof(url), "%s",
                          homepage ? homepage : "");
-                if (LYPromptString("Set Homepage", "OK", url, sizeof(url), NULL) < 0)
+                if (LYPromptString("Set Homepage", "OK", url, sizeof(url), NULL, 0) < 0)
                     continue;
                 if (!prepare_homepage(url, sizeof(url))) {
                     _statusline("Enter a web address or leave the homepage empty.");
@@ -1070,7 +1083,7 @@ new_keyboard_input:
                     continue;
                 }
                 snprintf(title, sizeof(title), "Search %s", engine);
-                if (LYPromptString(title, "Search", web_query, sizeof(web_query), NULL) < 0)
+                if (LYPromptString(title, "Search", web_query, sizeof(web_query), NULL, 0) < 0)
                     continue;
                 if (!LYWebSearchRequest(web_query, &url, &post_data))
                     continue;
@@ -1777,7 +1790,7 @@ new_cmd:  /* a goto point for new input without going
 #if defined(AMIGA) && !defined(AMMSONLY)
             if (use_requester) {
                 ch = LYPromptString("Go to URL", "Open",
-                                     user_input_buffer, sizeof(user_input_buffer), Goto_URLs);
+                                     user_input_buffer, sizeof(user_input_buffer), Goto_URLs, 1);
             } else
 #endif
             {
