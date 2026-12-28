@@ -53,6 +53,21 @@ with tempfile.TemporaryDirectory() as temp:
         '@database "Other"\n@node Main "Other contents"\n@endnode\n'
         '@node TOP "Other chapter"\nCross-guide destination.\n@endnode\n',
         encoding="ascii")
+    (temp / "Guide notes").write_bytes(
+        b'\r\n@DaTaBaSe "Guide notes"\r\n'
+        b'@node Main "Detected guide"\r\n'
+        b'@{"Jump within the guide" LINK chapter}\r\n'
+        b'@{"Open another guide" LINK "Another guide.txt/top"}\r\n'
+        b'@endnode\r\n'
+        b'@node chapter "Detected chapter"\r\n'
+        b'Selected node in a guide without an extension.\r\n@endnode\r\n')
+    (temp / "Another guide.txt").write_text(
+        '@database "Another guide"\n@node Main "Another guide contents"\n@endnode\n'
+        '@node top "Cross-guide chapter"\nGuide with a text extension.\n@endnode\n',
+        encoding="ascii")
+    (temp / "Database notes").write_text(
+        '@database example\nThis is the header of an ordinary note.\n',
+        encoding="ascii")
     (temp / "sample.doc").write_bytes(
         b"TABLE OF CONTENTS\r\n\r\nsample.library/Open\r\nsample.library/Close\r\n"
         b"\fsample.library/Open                 sample.library/Open\r\n"
@@ -180,7 +195,16 @@ with tempfile.TemporaryDirectory() as temp:
         (["-dump", "-nolist", "file://localhost/TEST%3A/Manual%20test.guide?node=chapter"],
          ["Chapter heading", "Chapter-only body & <angle brackets>.", "Contents"]),
         (["-dump", "-nolist", "file://localhost/TEST%3A/Other.guide?node=top"],
-         ["Other chapter", "Cross-guide destination."])
+         ["Other chapter", "Cross-guide destination."]),
+        (["-dump", "file://localhost/TEST%3A/Guide%20notes"],
+         ["Detected guide", "Jump within the guide", "Guide%20notes?node=chapter",
+          "Another%20guide.txt?node=top"]),
+        (["-dump", "-nolist", "file://localhost/TEST%3A/Guide%20notes?node=chapter"],
+         ["Detected chapter", "Selected node in a guide without an extension.", "Contents"]),
+        (["-dump", "-nolist", "file://localhost/TEST%3A/Another%20guide.txt?node=top"],
+         ["Cross-guide chapter", "Guide with a text extension."]),
+        (["-dump", "-nolist", "file://localhost/TEST%3A/Database%20notes"],
+         ["@database example", "This is the header of an ordinary note."])
     ]:
         result = subprocess.run(cmd + flags, cwd=root, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=30)
@@ -188,6 +212,7 @@ with tempfile.TemporaryDirectory() as temp:
         print(output, end="")
         if (result.returncode or not all(item in output for item in expected)
                 or (flags[-1].endswith("Manual%20test.guide") and "Chapter-only body" in output)
+                or (flags[-1].endswith("Guide%20notes") and "Selected node" in output)
                 or any(item in output for item in ("INVISIBLE", "UNTERMINATED"))):
             raise SystemExit(f"Smoke test failed: {flags}, code {result.returncode}")
         print("PASS:", " ".join(flags))
