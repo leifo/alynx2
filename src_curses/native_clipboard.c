@@ -1,19 +1,21 @@
 #include "native_clipboard.h"
 #include <libraries/iffparse.h>
+/* Keep libnix from auto-opening the library via its standard base symbol. */
+#define IFFPARSE_BASE_NAME clipboard_iff_base
 #include <proto/iffparse.h>
 
 #define ID_FTXT MAKE_ID('F', 'T', 'X', 'T')
 #define ID_CHRS MAKE_ID('C', 'H', 'R', 'S')
 
-struct Library *IFFParseBase;
+static struct Library *clipboard_iff_base;
 
 static struct IFFHandle *open_clipboard(LONG mode)
 {
     struct IFFHandle *iff;
     struct ClipboardHandle *unit;
 
-    IFFParseBase = OpenLibrary("iffparse.library", 39);
-    if (!IFFParseBase)
+    clipboard_iff_base = OpenLibrary("iffparse.library", 39);
+    if (!clipboard_iff_base)
         return NULL;
 
     iff = AllocIFF();
@@ -28,8 +30,8 @@ static struct IFFHandle *open_clipboard(LONG mode)
         }
         FreeIFF(iff);
     }
-    CloseLibrary(IFFParseBase);
-    IFFParseBase = NULL;
+    CloseLibrary(clipboard_iff_base);
+    clipboard_iff_base = NULL;
     return NULL;
 }
 
@@ -38,8 +40,8 @@ static void close_clipboard(struct IFFHandle *iff)
     CloseIFF(iff);
     CloseClipboard((struct ClipboardHandle *)iff->iff_Stream);
     FreeIFF(iff);
-    CloseLibrary(IFFParseBase);
-    IFFParseBase = NULL;
+    CloseLibrary(clipboard_iff_base);
+    clipboard_iff_base = NULL;
 }
 
 int NativeCopyText(const char *text)
