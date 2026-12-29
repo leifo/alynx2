@@ -4,9 +4,10 @@ ALynx 2 - Lynx 2.9.3 Intuition test for AmigaOS 3 / WinUAE
 Unpack into a NEW drawer. Keep ALynx, lynx.cfg and lynx_help together.
 Do not replace an older installation. This is a separate test build.
 Use AmigaOS 3.0+, 68020+ and Fast RAM. For WinUAE start with 2 MiB Chip
-and 8 MiB Fast RAM. Enable UAE bsdsocket.library emulation or run a
-TCP/IP stack BEFORE starting this test build, even for local files.
-Install AmiSSL 6.2 with certificates for HTTPS.
+and 8 MiB Fast RAM. Start the local tests with UAE socket emulation
+disabled and no TCP/IP stack running. For online use enable emulation
+or start a stack providing bsdsocket.library V3+. HTTPS also needs
+AmiSSL 6.2 with certificates.
 No ixemul, terminfo database or extra ALynx assigns are required.
 
 From AmigaShell, CD to the unpacked drawer. First test local files.
@@ -47,12 +48,25 @@ Check the screen name and Settings checkmark to distinguish the two.
    Repeat in all three display modes. Double-click the icon to bring the
    current page forward. Check for a single icon across display changes
    and no leftover icon after Quit. ANSI mode should create no AppIcon.
-7. Online. Try ALynx https://example.com/ then Right Amiga + S and
+7. Optional XFD. Install xfdmaster.library V39+ in LIBS: before launch.
+   Use PowerPacker data mode to pack copies of TestDisplay.html, Test.doc
+   and TestGuide. Open them by filename, Open File and AppIcon. Check the
+   HTML links, AutoDoc contents and Guide chapter. Originals should stay
+   unchanged. Use trusted files up to 1 MiB packed and 2 MiB unpacked.
+8. Still offline, use Go to URL to open https://example.com/ from a
+   local page. Expect a bsdsocket.library message. Open another local
+   file. Start a TCP/IP stack and retry the URL in the same session.
+9. Online. Try ALynx https://example.com/ then Right Amiga + S and
    search DuckDuckGo for amiga. Follow a result. Test an Aminet download
    to RAM: and Save anywhere on disk. Quit with Right Amiga + Q.
 
 ALynx alone opens the configured homepage. The distributed lynx.cfg
-uses DuckDuckGo. Settings > Save Settings can change the active cfg and
+uses DuckDuckGo and needs a network for that request. To start offline
+without an argument, set a local homepage in lynx.cfg, for example
+
+  HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html
+
+Settings > Save Settings can change the active cfg and
 the shared ALynx preferences in ENV: / ENVARC:. Back up custom settings
 before testing persistence. Avoid sensitive logins in this test build.
 Please report the build id from About, AmigaOS version, RAM, display

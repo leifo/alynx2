@@ -15,7 +15,7 @@ commit=${BUILD_COMMIT:-$(git -C "$ROOT" rev-parse --short=7 HEAD)}
 date=${BUILD_DATE:-$(TZ=Europe/Berlin date +%F)}
 export LC_ALL=C
 
-for tool in "$build_cc" m68k-amigaos-gcc m68k-amigaos-strip curl sha256sum make tar patch python3 zip; do
+for tool in "$build_cc" m68k-amigaos-gcc m68k-amigaos-strip curl sha256sum make tar patch lha python3 zip; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 
@@ -34,11 +34,18 @@ fetch() {
         mv "$work/$filename" "$downloads/$filename"
     fi
     (cd "$downloads" && echo "$2  $filename" | sha256sum -c -)
-    tar -xf "$downloads/$filename" -C "$work"
+    case "$filename" in
+        *.lha) (cd "$work" && lha xq "$downloads/$filename" 'xfd_Developer/Include/C/*') ;;
+        *) tar -xf "$downloads/$filename" -C "$work" ;;
+    esac
 }
 
 fetch https://invisible-island.net/archives/lynx/tarballs/lynx2.9.3.tar.bz2 \
     174b7f2866a60f3247ba75f5c7dbb10b124aede4a1359312de15f3bfebd2050f
+
+# Only the SDK headers are used. The runtime remains optional.
+fetch https://aminet.net/util/pack/xfdmaster_dev.lha \
+    0edea300a9d3cec6367dcb0d2db47e4756e23e88e67046d0e680ab8486dcf554
 
 patch -d "$work/lynx2.9.3" -p1 < "$port_dir/amiga-clib2.patch"
 
@@ -50,10 +57,14 @@ for f in HTAmigaGuide.c HTAmigaGuide.h HTAutoDoc.c; do
     cp "src_alynx/WWW/Library/lala/$f" "$WORK/lynx2.9.3/src/"
 done
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/intuition.patch"
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/network.patch"
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/xfd.patch"
 mkdir "$WORK/lynx" "$WORK/include"
 cp "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
-make -j"$jobs" -f Makefile.gcc BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH=lynx-2.9.3-intuition CPPFLAGS="-I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="-mcrt=clib2 -m68020 -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
+make -j"$jobs" -f Makefile.gcc BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" CPPFLAGS="-I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="-mcrt=clib2 -m68020 -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
 m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
+m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -Wall -c "$PORT/native_network.c" -o "$WORK/ui/native_network.o"
+m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -Wall -I"$WORK/xfd_Developer/Include/C" -c "$PORT/native_xfd.c" -o "$WORK/ui/native_xfd.o"
 cd "$WORK/lynx"
 export LC_ALL=C
 flags="-mcrt=clib2 -m68020"
@@ -81,7 +92,7 @@ cat >> lynx_cfg.h <<'EOF'
 #define HAVE_NAPMS 1
 #define ALYNX_293 1
 EOF
-sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o -lunix -lnet -lm" makefile
+sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_network.o $WORK/ui/native_xfd.o $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o -lunix -lnet -lm" makefile
 make -j"$jobs"
 
 pkg="$work/ALynx"

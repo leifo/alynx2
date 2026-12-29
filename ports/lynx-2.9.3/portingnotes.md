@@ -10,7 +10,9 @@ upstream: "Lynx 2.9.3"
 upstream_sha256: "174b7f2866a60f3247ba75f5c7dbb10b124aede4a1359312de15f3bfebd2050f"
 model: "6.3 Astra Max"
 toolchain: "m68k-amigaos-gcc 16.2, clib2"
-network: "bsdsocket.library V3+ at startup, AmiSSL 6.2 for HTTPS"
+network_at_tested_commit: "bsdsocket.library V3+ at startup, AmiSSL 6.2 for HTTPS"
+network_after_appicon: "on demand for network lookups and connections"
+local_packed_documents: "optional xfdmaster.library V39+"
 elapsed_mm_ss: "45:50"
 elapsed_seconds: 2750
 timing_source: "user-reported elapsed time for this porting session"
@@ -140,11 +142,23 @@ that delivery. Rebuilding with another date or revision changes the binary.
 | FS-UAE, named Public Screen | Typed `amiga` in the form on AlynxTest, switched to Own Screen and retained the text. | Open a public screen named AlynxTest first, then run `ALynx -term=screen=AlynxTest TestForm.html` |
 | FS-UAE, local HTTP server | Search sent `q=amiga` via POST. The IFF link offered download and Save to RAM returned to the page. All four graphical runs exited with status 0. | Use a temporary search entry and a server returning a link to a binary IFF fixture. The graphical harness is external to this repository. |
 
+### After AppIcon (b77e53f)
+
+- [native_network.c](native_network.c) provides clib2's socket globals
+  before libnet.a so the eager socket_init_exit.o is not linked. Keep the
+  exit priority aligned with clib2. [network.patch](network.patch) guards
+  lookup, connect, hostname and terminal polling. After a toolchain upgrade,
+  check for unwanted socket constructors and rerun the offline tests.
+- [native_xfd.c](native_xfd.c) owns library and buffer lifetimes.
+  [xfd.patch](xfd.patch) adapts the staged Guide reader to memory or disk.
+  [packed_document.inc](packed_document.inc) dispatches unpacked documents.
+  See [README.md](README.md) for limits and the current build and tests.
+
 ### Next verification
 
 1. Repeat [the interactive checks](START-HERE.txt) on WinUAE with AmigaOS 3
-   and on hardware. Enable bsdsocket.library V3+ before launch, even for
-   local files. Record OS, CPU, RAM, screen mode, TCP/IP stack and build ID.
+   and on hardware. Start offline with local files, then try online access.
+   Record OS, CPU, RAM, screen mode, TCP/IP stack and build ID.
 2. Check saved settings, clipboard, RTG display changes, long downloads,
    live searches and real sites. Treat the older test results as historical.
 3. Before upgrading upstream again, review the [current exclusions](README.md#scope-of-this-test-build),

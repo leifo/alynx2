@@ -69,6 +69,12 @@ def serve(ssl_context=None):
 
 def invoke(cmd, *params, input_bytes=None, error=None):
     result = subprocess.run(cmd + list(params), input=input_bytes, capture_output=True, timeout=30)
+    if "bsdsocket.library=mode:off" in cmd:
+        opened = b"open_lib: 'bsdsocket.library'" in result.stderr
+        if error == "requires bsdsocket.library" and not opened:
+            raise SystemExit("No socket open in the offline network control test")
+        if opened and error != "requires bsdsocket.library":
+            raise SystemExit("A local operation attempted to open bsdsocket.library")
     # The vamos console converts Amiga Latin-1 output to UTF-8.
     output = result.stdout.decode("utf-8", errors="replace")
     if error is not None:
@@ -127,11 +133,59 @@ def test_tls(cmd, work, runtime):
     print("PASS: missing AmiSSL reports an error")
 
 
+def pp20(data):
+    """Wrap a small fixture in a single literal-only PowerPacker block."""
+    count = len(data) - 1
+    bits = "0" + "11" * (count // 3) + format(count % 3, "02b")
+    bits += "".join(format(c, "08b") for c in reversed(data))
+    padding = -len(bits) % 32
+    body = int(bits[::-1] + "0" * padding, 2).to_bytes((len(bits) + padding) // 8, "big")
+    return b"PP20" + bytes([9, 10, 12, 13]) + body + len(data).to_bytes(3, "big") + bytes([padding])
+
+
+def test_xfd(offline, work, library):
+    libs = work / "libs"
+    libs.mkdir()
+    shutil.copyfile(library, libs / "xfdmaster.library")
+    cmd = offline[:-2] + ["-a", "LIBS:PKG:libs", *offline[-2:]]
+    samples = {
+        "packed guide": (work / "TestGuide").read_bytes(),
+        "packed.doc": (work / "Test.doc").read_bytes(),
+        "packed.html": PAGE,
+        "packed.txt": b"Ordinary compressed text.\n",
+        "binary.txt": b"FORM\0\0\0\x04ILBM",
+    }
+    for name, data in samples.items():
+        (work / name).write_bytes(pp20(data))
+    # A packed guide and HTML page must retain the original local base URL.
+    html = invoke(cmd, "-dump", "PKG:packed.html")
+    if "file:///PKG/next.html" not in html.replace("file://localhost/", "file:///"):
+        raise SystemExit(f"Wrong relative link in packed HTML: {html!r}")
+    render(cmd, "PKG:packed.html")
+    render(cmd, "PKG:fixture.html")
+    if "Ordinary compressed text." not in invoke(cmd, "-dump", "PKG:packed.txt"):
+        raise SystemExit("Packed text missing")
+    if "#autodoc-1" not in invoke(cmd, "-dump", "PKG:packed.doc"):
+        raise SystemExit("Packed AutoDoc did not render")
+    guide = invoke(cmd, "-dump", "PKG:packed guide")
+    if "guide?node=chapter" not in guide or "Selected chapter" in guide:
+        raise SystemExit(f"Packed Guide index failed: {guide!r}")
+    url = "file://localhost/PKG/packed%20guide?node=chapter"
+    if "Selected chapter" not in invoke(cmd, "-dump", url):
+        raise SystemExit("Packed Guide chapter failed")
+    invoke(cmd, "-dump", "PKG:binary.txt", error="not a text document")
+    for name, data in samples.items():
+        if (work / name).read_bytes() != pp20(data):
+            raise SystemExit(f"Input modified: {name}")
+    print("PASS: native XFD, packed text, HTML, Guide, AutoDoc, binary rejection, unchanged files")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
     parser.add_argument("--vamos", default="vamos")
     parser.add_argument("--amissl-runtime", type=Path, help="directory with Libs/ and Certs/")
+    parser.add_argument("--xfd-library", type=Path, help="native 68k xfdmaster.library")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
@@ -150,6 +204,9 @@ def main():
             "-V", f"PKG:{work}", "-a", "PROGDIR:PKG:", "-a", "T:PKG:", "--", "PKG:ALynx",
         ]
 
+        online = cmd
+        cmd = online[:-2] + ["-O", "bsdsocket.library=mode:off", "-l", "libmgr:info",
+                             *online[-2:]]
         if "Lynx Version 2.9.3" not in invoke(cmd, "-version"):
             raise SystemExit("Incorrect Lynx version")
         print("PASS: Lynx 2.9.3 startup with a 4 KiB shell stack")
@@ -172,6 +229,13 @@ def main():
             raise SystemExit("AutoDoc cross-references failed")
         print("PASS: PROGDIR, AmigaDOS paths, homepage, AmigaGuide nodes and AutoDoc links")
 
+        for scheme in ("http", "https"):
+            invoke(cmd, "-dump", f"{scheme}://127.0.0.1:1/", error="requires bsdsocket.library")
+        print("PASS: no socket open for local files, clear error on an offline network request")
+        if args.xfd_library:
+            test_xfd(cmd, work, args.xfd_library)
+
+        cmd = online
         with serve() as port:
             render(cmd, f"http://127.0.0.1:{port}/")
             render(cmd, f"http://127.0.0.1:{port}/form", post=True)
