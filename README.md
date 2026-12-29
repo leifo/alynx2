@@ -9,11 +9,14 @@ bsdsocket.library, HTTPS through AmiSSL, and a local AmigaGuide reader.
 ## Build and test
 
 The [AmigaOS build workflow](https://github.com/leifo/alynx2/actions/workflows/amiga-build.yml)
-builds and smoke-tests each push to `main`. Each successful run offers two
-downloads under **Artifacts**. `ALynx-2-AmigaOS3-<commit>.zip` contains the
-Amiga executable, runtime files and license notices.
-`ALynx2-Source-<commit>.zip` contains the matching source.
-GitHub keeps both archives for 30 days.
+runs on pushes to every branch. To rebuild a branch, select **Run workflow**
+and choose the branch. Open a successful run and look under **Artifacts**.
+GitHub keeps the two ZIPs for 30 days.
+
+- Download the ZIP starting with `ALynx-2-` to run the browser. Branches
+  with `ports/lynx-2.9.3/build.sh` build the Lynx 2.9.3 Intuition port.
+  Other branches build the classic ALynx core with `Makefile.gcc`.
+- `ALynx2-Source-<commit>.zip` contains the matching repository sources.
 
 Build on Linux or WSL with the AmigaPorts m68k-amigaos GCC toolchain,
 GNU make, Python 3 and the official AmiSSL SDK.
