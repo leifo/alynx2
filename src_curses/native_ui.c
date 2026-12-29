@@ -5,11 +5,15 @@
 #include "alynx_version.h"
 #include "alynx_build.h"
 #include "LYWebSearch.h"
+#ifdef ALYNX_293
+#include "native_lynx.h"
+#else
 #include "HTUtils.h"
 #include "HTAnchor.h"
 #include "HTParse.h"
 #include "LYUtils.h"
 #include "LYHistory.h"
+#endif
 #include <graphics/displayinfo.h>
 #include <devices/inputevent.h>
 #include <graphics/gfxbase.h>
@@ -591,6 +595,7 @@ static void choose_text_pens(struct NativeDisplay *view, const struct DrawInfo *
     view->link_pen = view->text_pen;
     for (i = 0; i < (int)(sizeof(accent) / sizeof(*accent)); ++i) {
         if (accent[i] != view->text_pen &&
+            accent[i] != pens[SHINEPEN] &&
             pen_contrast(view, accent[i], view->background_pen) >= 25) {
             view->link_pen = accent[i];
             break;
@@ -1368,6 +1373,9 @@ static void align_title(const struct NativeDisplay *view, char *left,
     InitRastPort(&port);
     SetFont(&port, view->draw_info->dri_Font);
     room = title_room(view);
+    /* Reserve space for Intuition's right-side window gadgets. */
+    if (view->type != NATIVE_OWN_SCREEN)
+        room -= TextLength(&port, "  ", 2);
     left_width = TextLength(&port, left, strlen(left));
     if (left_width > room) {
         if (fit_title_text(&port, left, room))
@@ -1396,7 +1404,7 @@ void NativeSetAddress(const char *address, HTParentAnchor *anchor)
 {
     const char *prefix = ALYNX_DISPLAY_NAME;
     const char *name = address;
-    const char *heading;
+    const char *heading, *guide, *node;
     int length;
     char left[TITLE_PART_SIZE];
     char title[sizeof(browser_title)];
@@ -1404,12 +1412,18 @@ void NativeSetAddress(const char *address, HTParentAnchor *anchor)
     if (!NativeConsoleActive())
         return;
     update_forward(&display);
+#ifdef ALYNX_293
+    heading = NativeDocumentTitle(anchor, &guide, &node);
+#else
     heading = HTAnchor_title(anchor);
+    guide = anchor ? anchor->guide_title : NULL;
+    node = anchor ? anchor->guide_node_title : NULL;
+#endif
     if (!name || !*name) {
         strcpy(left, prefix);
-    } else if (anchor && anchor->guide_title) {
-        snprintf(left, sizeof(left), "%s - %s", prefix, anchor->guide_title);
-        heading = anchor->guide_node_title;
+    } else if (guide) {
+        snprintf(left, sizeof(left), "%s - %s", prefix, guide);
+        heading = node;
     } else if (!strnicmp(name, "file://localhost/", 17)) {
         const char *end = name + strcspn(name, "#?");
         const char *p;
@@ -1744,9 +1758,13 @@ void NativeAbout(void)
         /* FM snapshot date from src_alynx/distr/ALynx/CHANGES. */
         "Amiga port of " ALYNX_LYNX_BASE " (30.01.1996), developed\n"
         "by Foteos Macrides and Lynx contributors.\n\n"
+#ifdef ALYNX_293
+        "Browser core: Lynx 2.9.3\n\n"
+#else
         /* Release date from Lynx 2.5 CHANGES. */
         "Integrated HTML and character tables\n"
         "from Lynx 2.5 (02.05.1996).\n\n"
+#endif
         "Original Lynx by Lou Montulli, Michael Grobe\n"
         "and Charles Rezac at the University of Kansas",
         "OK", NULL);

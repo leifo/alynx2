@@ -1,0 +1,10 @@
+TABLE OF CONTENTS
+
+sample.library/Open
+sample.library/Close
+sample.library/Open                 sample.library/Open
+    SYNOPSIS
+        Open(<file>) & Close()
+sample.library/Close                sample.library/Close
+    SEE ALSO
+        Open(), other.library/Open(), Missing()

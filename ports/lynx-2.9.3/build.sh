@@ -1,0 +1,103 @@
+#!/bin/sh
+set -eu
+
+port_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+build_root=${1:-build-gcc/lynx293}
+build_cc=${BUILD_CC:-gcc}
+jobs=${JOBS:-4}
+ROOT=$(CDPATH= cd -- "$port_dir/../.." && pwd)
+PORT="$port_dir"
+: "${AMISSL_SDK:?Set AMISSL_SDK to the AmiSSL 6.2 Developer directory}"
+AMISSL_SDK=$(CDPATH= cd -- "$AMISSL_SDK" && pwd)
+export AMISSL_SDK
+test -f "$AMISSL_SDK/include/proto/amissl.h"
+commit=${BUILD_COMMIT:-$(git -C "$ROOT" rev-parse --short=7 HEAD)}
+date=${BUILD_DATE:-$(TZ=Europe/Berlin date +%F)}
+export LC_ALL=C
+
+for tool in "$build_cc" m68k-amigaos-gcc m68k-amigaos-strip curl sha256sum make tar patch python3 zip; do
+    command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
+done
+
+mkdir -p "$build_root"
+build_root=$(CDPATH= cd -- "$build_root" && pwd)
+downloads="$build_root/downloads"
+mkdir -p "$downloads"
+work=$(mktemp -d "$build_root/work.XXXXXX")
+echo "Build directory: $work"
+
+fetch() {
+    filename=${1##*/}
+    if [ ! -f "$downloads/$filename" ]; then
+        curl --fail --location --silent --show-error "$1" -o "$work/$filename"
+        (cd "$work" && echo "$2  $filename" | sha256sum -c -)
+        mv "$work/$filename" "$downloads/$filename"
+    fi
+    (cd "$downloads" && echo "$2  $filename" | sha256sum -c -)
+    tar -xf "$downloads/$filename" -C "$work"
+}
+
+fetch https://invisible-island.net/archives/lynx/tarballs/lynx2.9.3.tar.bz2 \
+    174b7f2866a60f3247ba75f5c7dbb10b124aede4a1359312de15f3bfebd2050f
+
+patch -d "$work/lynx2.9.3" -p1 < "$port_dir/amiga-clib2.patch"
+
+WORK="$work"
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/amiga-amissl.patch"
+cp "$PORT/amiga_tls.inc" "$WORK/lynx2.9.3/WWW/Library/Implementation/"
+cd "$ROOT"
+for f in HTAmigaGuide.c HTAmigaGuide.h HTAutoDoc.c; do
+    cp "src_alynx/WWW/Library/lala/$f" "$WORK/lynx2.9.3/src/"
+done
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/intuition.patch"
+mkdir "$WORK/lynx" "$WORK/include"
+cp "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
+make -j"$jobs" -f Makefile.gcc BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH=lynx-2.9.3-intuition CPPFLAGS="-I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="-mcrt=clib2 -m68020 -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
+m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
+cd "$WORK/lynx"
+export LC_ALL=C
+flags="-mcrt=clib2 -m68020"
+cf_cv_have_utmp=no ac_cv_func_initscr=yes ac_cv_func_cbreak=yes ac_cv_func_napms=yes \
+CC=m68k-amigaos-gcc CPPFLAGS="-I$WORK/include -I$ROOT/src_curses" CFLAGS="$flags -O2 -DNOSIGHUP -DNOUSERS -DNO_GROUPS -fno-strict-aliasing" LDFLAGS="$flags" LIBS='-lunix -lnet -lm' \
+ ../lynx2.9.3/configure --build="$("$build_cc" -dumpmachine)" --host=m68k-amigaos --with-build-cc="$build_cc" \
+ --with-screen=curses --disable-color-style --disable-nls \
+ --with-cfg-file=/PROGDIR/lynx.cfg --disable-scrollbar --disable-prettysrc \
+ --without-ssl --without-gnutls --disable-ipv6 --without-zlib --without-bzlib \
+ --without-brotli --disable-sessions --disable-dired --disable-news >configure.out 2>&1 || { tail -30 configure.out; exit 1; }
+sed -i "/^CPPFLAGS[[:space:]]*=/s|$| -I$AMISSL_SDK/include -DALYNX_AMISSL -DUSE_OPENSSL_INCL -DUSE_SSL -I$PORT|" makefile
+
+
+# Cross configure discovers executables on the build host. Never treat
+# them as Amiga volumes or advertise external decompressors over HTTP.
+sed -i -e '/^#define [A-Z0-9_]*_PATH[[:space:]].*"\/usr\//d' \
+       -e '/^#define MIME_LIBDIR /d' lynx_cfg.h
+cat >> lynx_cfg.h <<'EOF'
+#define LYNX_CFG_PATH "/PROGDIR"
+#define MIME_LIBDIR "/PROGDIR/"
+#undef HAVE_TTYNAME
+#define HAVE_CBREAK 1
+#define HAVE_KEYPAD 1
+#define FANCY_CURSES 1
+#define HAVE_NAPMS 1
+#define ALYNX_293 1
+EOF
+sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o -lunix -lnet -lm" makefile
+make -j"$jobs"
+
+pkg="$work/ALynx"
+mkdir -p "$pkg/lynx_help"
+m68k-amigaos-strip lynx -o "$pkg/ALynx"
+cp "$PORT/lynx.cfg" "$PORT/START-HERE.txt" "$PORT/tests/"* "$pkg/"
+cp "$ROOT/COPYING" "$ROOT/LICENSE-CURSES.md" "$ROOT/LICENSES.md" "$ROOT/version.md" "$pkg/"
+cp "$PORT/README.md" "$pkg/Lynx-2.9.3.md"
+cp "$ROOT/src_alynx/WWW/Copyright.txt" "$pkg/WWW-Copyright.txt"
+cp "$WORK/lynx2.9.3/COPYING" "$pkg/Lynx-COPYING"
+cp "$WORK/lynx2.9.3/COPYHEADER" "$pkg/Lynx-COPYHEADER"
+cp -R "$WORK/lynx2.9.3/lynx_help/"*.html "$WORK/lynx2.9.3/lynx_help/keystrokes" "$pkg/lynx_help/"
+sed 's/Lynx 2.5 User Guide/Lynx 2.9.3 User Guide/' "$ROOT/src_alynx/distr/ALynx/lynx_help/alynx_help.html" > "$pkg/lynx_help/alynx_help.html"
+printf 'Build %s (%s)\nhttps://github.com/leifo/alynx2/tree/%s\n' "$commit" "$date" "$commit" > "$pkg/BUILD.txt"
+
+archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$commit.zip"
+(cd "$pkg" && zip -q -r "$work/$archive" .)
+cp "$work/$archive" "$build_root/"
+printf 'Distro: %s\nZIP: %s\n' "$pkg" "$build_root/$archive"

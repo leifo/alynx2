@@ -1,0 +1,50 @@
+ALynx 2 - Lynx 2.9.3 Intuition test for AmigaOS 3 / WinUAE
+==========================================================
+
+Unpack into a NEW drawer. Keep ALynx, lynx.cfg and lynx_help together.
+Do not replace an older installation. This is a separate test build.
+Use AmigaOS 3.0+, 68020+ and Fast RAM. For WinUAE start with 2 MiB Chip
+and 8 MiB Fast RAM. Enable UAE bsdsocket.library emulation or run a
+TCP/IP stack BEFORE starting this test build, even for local files.
+Install AmiSSL 6.2 with certificates for HTTPS.
+No ixemul, terminfo database or extra ALynx assigns are required.
+
+From AmigaShell, CD to the unpacked drawer. First test local files.
+
+  ALynx -version
+  ALynx -term=window TestDisplay.html
+  ALynx -term=screen TestDisplay.html
+  ALynx -term=screen=YourScreen TestDisplay.html
+
+For the third command with a display name, replace YourScreen with the
+name of an existing, unlocked public screen other than Workbench.
+If it is unavailable ALynx can fall back to a Workbench window.
+Check the screen name and Settings checkmark to distinguish the two.
+
+1. Workbench Window. Resize horizontally and vertically. Check line
+   wrapping, the border scroller and the selected link. Click the first
+   link, then Back and Next. Find "CyberVision" with Right Amiga + F.
+2. Own Screen. Right Amiga + 2. Test the narrow scroller on the right,
+   wheel and keypad 8/2. Use the left edge for Back. Drag away before
+   releasing to cancel. Check the title and URL after following a link.
+3. Public Screen. Settings > Display Settings > Choose Public Screen.
+   Select an existing public screen. Use Right Amiga + 3 to return to
+   the chosen screen and Shift + Left/Right to cycle. Right Amiga + 1
+   returns to the Workbench window.
+4. Type a name in TestForm.html, change display and check the value.
+   An edited form can be clipped on resize to preserve unsent input.
+   Test Copy Link Address, Go to URL (Right Amiga + G) and Paste.
+   On the mail link try Copy Address. Use Project > Help and About.
+5. Project > Open File. Check TestGuide (no .guide suffix), its chapter
+   link, Back and the title bar. In Test.doc use the contents and the
+   Open() link under SEE ALSO.
+6. Online. Try ALynx https://example.com/ then Right Amiga + S and
+   search DuckDuckGo for amiga. Follow a result. Test an Aminet download
+   to RAM: and Save anywhere on disk. Quit with Right Amiga + Q.
+
+ALynx alone opens the configured homepage. The distributed lynx.cfg
+uses DuckDuckGo. Settings > Save Settings can change the active cfg and
+the shared ALynx preferences in ENV: / ENVARC:. Back up custom settings
+before testing persistence. Avoid sensitive logins in this test build.
+Please report the build id from About, AmigaOS version, RAM, display
+mode, exact command or URL and the last working step.
