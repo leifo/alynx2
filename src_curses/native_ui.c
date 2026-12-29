@@ -2,6 +2,7 @@
 #include "acurses.h"
 #include "native_ui.h"
 #include "native_clipboard.h"
+#include "native_appicon.h"
 #include "alynx_version.h"
 #include "alynx_build.h"
 #include "LYWebSearch.h"
@@ -908,12 +909,14 @@ int NativeOpen(const char *terminal)
     install_display();
     COLS = display.display_cols;
     LINES = display.display_rows;
+    NativeAppIconOpen();
     ScreenToFront(CursesScreen);
     return 1;
 }
 
 void NativeClose(void)
 {
+    NativeAppIconClose();
     close_display(&display);
     CursesWindow = NULL;
     CursesScreen = NULL;
@@ -1803,6 +1806,14 @@ int NativeShiftKey(UWORD code, UWORD qualifier)
 
 int NativeHasAction(void)
 {
+    if (NativeAppIconPoll()) {
+        ScreenToFront(CursesScreen);
+        WindowToFront(CursesWindow);
+        ActivateWindow(CursesWindow);
+    }
+    if (browser_input && pending_action == NATIVE_NONE && !pending_refit &&
+        NativeDropPending())
+        pending_action = NATIVE_DROP_FILE;
     return browser_input && (pending_action != NATIVE_NONE || pending_refit);
 }
 

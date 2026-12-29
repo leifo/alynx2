@@ -2,6 +2,7 @@
  * main task, after Intuition has replied to the original message. */
 #include <native_ui.h>
 #include <native_clipboard.h>
+#include <native_appicon.h>
 #include <native_lynx.h>
 #include <LYWebSearch.h>
 
@@ -273,12 +274,20 @@ static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN 
     case NATIVE_HOME:
         native_visit(non_empty(homepage) ? homepage : NativeStartfile, NULL, force_load);
         return LYK_DO_NOTHING;
+    case NATIVE_DROP_FILE:
     case NATIVE_OPEN_FILE: {
         char file[1024], path[LY_MAXPATH];
         char *url = NULL;
-        if (no_goto || no_file_url || no_goto_file || LYValidate)
+        /* Consume even a denied drop so it cannot be replayed later. */
+        int dropped = action == NATIVE_DROP_FILE;
+        result = dropped ? NativeTakeDrop(file, sizeof(file)) : 0;
+        if (no_goto || no_file_url || no_goto_file || LYValidate) {
             HTInfoMsg("Opening local files is disallowed.");
-        else if ((result = NativeOpenPath(file, sizeof(file))) > 0) {
+            return LYK_DO_NOTHING;
+        }
+        if (!dropped)
+            result = NativeOpenPath(file, sizeof(file));
+        if (result > 0) {
             if (NativePath(file, path, sizeof(path))) {
                 NativeFileURL(&url, path);
                 native_visit(url, NULL, force_load);
@@ -286,7 +295,7 @@ static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN 
             } else
                 HTAlert("Cannot open this file.");
         } else if (result < 0)
-            HTAlert("Could not select a local file.");
+            HTAlert(dropped ? "Could not open a dropped file." : "Could not select a local file.");
         return LYK_DO_NOTHING;
     }
     case NATIVE_SET_HOMEPAGE: {

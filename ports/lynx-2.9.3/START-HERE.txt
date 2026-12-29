@@ -38,7 +38,16 @@ Check the screen name and Settings checkmark to distinguish the two.
 5. Project > Open File. Check TestGuide (no .guide suffix), its chapter
    link, Back and the title bar. In Test.doc use the contents and the
    Open() link under SEE ALSO.
-6. Online. Try ALynx https://example.com/ then Right Amiga + S and
+6. Workbench AppIcon. With Workbench running, look for the standard tool
+   icon labelled ALynx 2. Use Window > Show > All Files in the test
+   drawer if the sample files are hidden. Drop TestDisplay.html, TestGuide
+   and Test.doc on the AppIcon. Check that the current browser comes
+   forward, the selected file opens without a requester and Back works
+   for HTML. Drop two HTML files together and check the History Page.
+   Repeat in all three display modes. Double-click the icon to bring the
+   current page forward. Check for a single icon across display changes
+   and no leftover icon after Quit. ANSI mode should create no AppIcon.
+7. Online. Try ALynx https://example.com/ then Right Amiga + S and
    search DuckDuckGo for amiga. Follow a result. Test an Aminet download
    to RAM: and Save anywhere on disk. Quit with Right Amiga + Q.
 

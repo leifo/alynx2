@@ -44,6 +44,7 @@
 #include "LYLeaks.h"
 #if defined(ALYNX_GCC_COMPAT_H) && !defined(AMMSONLY)
 #include "native_clipboard.h"
+#include "native_appicon.h"
 #include "LYWebSearch.h"
 #include "LYReadCFG.h"
 #endif
@@ -1008,18 +1009,24 @@ new_keyboard_input:
                 }
                 LYPauseForWarning(MessageSecs);
                 continue;
+            case NATIVE_DROP_FILE:
             case NATIVE_OPEN_FILE: {
                 char path[1024];
+                int dropped = action == NATIVE_DROP_FILE;
+
+                if (dropped)
+                    result = NativeTakeDrop(path, sizeof(path));
 
                 if (no_goto || no_file_url || LYValidate) {
                     _statusline("Opening local files is disallowed.");
                     LYPauseForWarning(MessageSecs);
                     continue;
                 }
-                result = NativeOpenPath(path, sizeof(path));
+                if (!dropped)
+                    result = NativeOpenPath(path, sizeof(path));
                 if (result <= 0) {
                     if (result < 0) {
-                        _statusline("Could not select a local file.");
+                        _statusline(dropped ? "Could not open a dropped file." : "Could not select a local file.");
                         LYPauseForWarning(MessageSecs);
                     }
                     continue;

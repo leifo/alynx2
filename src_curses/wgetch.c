@@ -65,6 +65,7 @@ static char *rcsid = "$RCSfile: wgetch.c $$Revision: 1.14 $";
 
 #include <fcntl.h>
 #include "acurses.h"
+#include "native_appicon.h"
 
 __regargs
 wgetch(WINDOW *WinPtr)
@@ -104,7 +105,7 @@ wgetch(WINDOW *WinPtr)
 		else {    /* Wait for character */
 		  ULONG mask;
 		  ULONG rmask;
-		  mask = 1<<CursesWindow->UserPort->mp_SigBit;
+		  mask = (1UL << CursesWindow->UserPort->mp_SigBit) | NativeAppIconSignal();
 		  if (WinPtr->SigBit != 255)
 			mask |= 1<<WinPtr->SigBit;
 		  rmask = Wait(mask);
