@@ -2,7 +2,7 @@ name: AmigaOS build
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -37,27 +37,40 @@ jobs:
           printf '%s\n' "$PWD/m68k-amigaos-gcc-16.2/bin" >> "$GITHUB_PATH"
           printf 'AMISSL_SDK=%s\n' "$PWD/AmiSSL/Developer" >> "$GITHUB_ENV"
 
-      - name: Build for AmigaOS 3 and 68020
-        run: make -f Makefile.gcc -j"$(nproc)" BUILD_DATE="$(TZ=Europe/Berlin date +%F)"
-
-      - name: Run local-file and HTTP smoke tests
+      - name: Set up the vamos 68k emulator
         shell: bash
         run: |
           python3.12 -m venv "$RUNNER_TEMP/vamos"
           "$RUNNER_TEMP/vamos/bin/python" -m pip install --only-binary=:all: \
-            'amitools[vamos]==0.10.2' 'machine68k==0.5.3' 'greenlet==3.5.6'
-          python3 gcc/smoke.py --vamos "$RUNNER_TEMP/vamos/bin/vamos"
+            'amitools[vamos]==0.11.0' 'machine68k==0.5.3' 'greenlet==3.5.6'
+          echo "$RUNNER_TEMP/vamos/bin" >> "$GITHUB_PATH"
 
-      - name: Package distribution and source
+      - name: Build, smoke-test and package the branch
         id: package
         shell: bash
         run: |
-          archives="$(python3 gcc/package.py)"
-          mapfile -t paths <<< "$archives"
-          test "${#paths[@]}" -eq 2
-          unzip -tq "${paths[0]}"
-          unzip -tq "${paths[1]}"
-          printf 'distro=%s\nsource=%s\n' "${paths[0]}" "${paths[1]}" >> "$GITHUB_OUTPUT"
+          export BUILD_DATE="$(TZ=Europe/Berlin date +%F)"
+          export BUILD_COMMIT="$(git rev-parse --short=7 HEAD)"
+          port=ports/lynx-2.9.3
+          if [[ -f "$port/build.sh" ]]; then
+            JOBS="$(nproc)" sh "$port/build.sh"
+            distro="build-gcc/lynx293/ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$BUILD_COMMIT.zip"
+            unzip -q "$distro" -d "$RUNNER_TEMP/distro"
+            python3 "$port/smoke.py" "$RUNNER_TEMP/distro"
+            source="build-gcc/lynx293/ALynx2-Source-$BUILD_COMMIT.zip"
+            git archive --format=zip --prefix="ALynx2-Source-$BUILD_COMMIT/" -o "$source" HEAD
+          else
+            make -f Makefile.gcc -j"$(nproc)"
+            python3 gcc/smoke.py
+            archives="$(python3 gcc/package.py)"
+            mapfile -t paths <<< "$archives"
+            test "${#paths[@]}" -eq 2
+            distro="${paths[0]}"
+            source="${paths[1]}"
+          fi
+          unzip -tq "$distro"
+          unzip -tq "$source"
+          printf 'distro=%s\nsource=%s\n' "$distro" "$source" >> "$GITHUB_OUTPUT"
 
       - name: Upload distribution ZIP
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
