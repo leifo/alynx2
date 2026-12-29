@@ -47,7 +47,7 @@ The optional first argument replaces the default output directory.
 
 Supply a local file on the command line or configure a local homepage
 such as `HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html`. With no
-argument the supplied configuration requests DuckDuckGo, an online page.
+argument the supplied configuration requests DuckDuckGo Lite, an online page.
 Local documents, Help and links to other local files need no TCP/IP stack.
 The first network lookup or connection opens bsdsocket.library V3+.
 If unavailable, ALynx reports the error and retries on the next request.

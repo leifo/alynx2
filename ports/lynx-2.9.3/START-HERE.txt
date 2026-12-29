@@ -61,7 +61,7 @@ Check the screen name and Settings checkmark to distinguish the two.
    to RAM: and Save anywhere on disk. Quit with Right Amiga + Q.
 
 ALynx alone opens the configured homepage. The distributed lynx.cfg
-uses DuckDuckGo and needs a network for that request. To start offline
+uses DuckDuckGo Lite and needs a network for that request. To start offline
 without an argument, set a local homepage in lynx.cfg, for example
 
   HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html
