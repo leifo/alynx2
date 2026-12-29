@@ -1,7 +1,8 @@
 # ALynx 2
 
 This branch also builds **Lynx 2.9.3 with the native ALynx Intuition UI**.
-Use [the 2.9.3 build and test instructions](ports/lynx-2.9.3/README.md).
+See the [2.9.3 build and test instructions](ports/lynx-2.9.3/README.md)
+and [porting notes](ports/lynx-2.9.3/portingnotes.md).
 The default Makefile and the description below refer to the earlier ALynx core.
 
 ALynx 2 is a native text-mode web browser for AmigaOS 3.0 and later
