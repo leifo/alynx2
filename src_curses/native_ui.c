@@ -1752,20 +1752,21 @@ void NativeAbout(void)
         "Back to the roots. Back on the web.\n\n"
         "Intuition UI, bsdsocket.library, HTTPS via AmiSSL\n"
         "Native build for AmigaOS 3.0 (68020+)\n\n"
-        "Revived and modernised by Leif Oppermann.\n\n"
+        "Revived and modernised by Leif Oppermann.\n"
+        "ALynx build: " ALYNX_BUILD_COMMIT " (" ALYNX_AMIGA_DATE ")\n\n"
+#ifdef ALYNX_293
+        "Browser core: Lynx 2.9.3 (26.05.2026)\n"
+        "by Thomas E. Dickey and the lynx-dev community.\n\n"
+#else
+        /* Release date from Lynx 2.5 CHANGES. */
+        "Integrated HTML and character tables\n"
+        "from Lynx 2.5 (02.05.1996).\n\n"
+#endif
         /* Port date from src_alynx/src/version.h. */
         "Based on " ALYNX_LEGACY_PORT " (03.02.1996), Peter Marquardt's\n"
         /* FM snapshot date from src_alynx/distr/ALynx/CHANGES. */
         "Amiga port of " ALYNX_LYNX_BASE " (30.01.1996), developed\n"
         "by Foteos Macrides and Lynx contributors.\n\n"
-#ifdef ALYNX_293
-        "Browser core: Lynx 2.9.3 (26.05.2026)\n"
-#else
-        /* Release date from Lynx 2.5 CHANGES. */
-        "Integrated HTML and character tables\n"
-        "from Lynx 2.5 (02.05.1996).\n"
-#endif
-        "ALynx build: " ALYNX_BUILD_COMMIT " (" ALYNX_AMIGA_DATE ")\n\n"
         "Original Lynx by Lou Montulli, Michael Grobe\n"
         "and Charles Rezac at the University of Kansas",
         "OK", NULL);
