@@ -15,7 +15,7 @@ commit=${BUILD_COMMIT:-$(git -C "$ROOT" rev-parse --short=7 HEAD)}
 date=${BUILD_DATE:-$(TZ=Europe/Berlin date +%F)}
 export LC_ALL=C
 
-for tool in "$build_cc" m68k-amigaos-gcc m68k-amigaos-strip curl sha256sum make tar patch lha python3 zip; do
+for tool in "$build_cc" m68k-amigaos-gcc m68k-amigaos-gcc-ar m68k-amigaos-gcc-ranlib m68k-amigaos-strip curl sha256sum make tar patch lha python3 zip; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 
@@ -72,25 +72,34 @@ cp "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
 # Keep the front end, document readers, Lynx and linked runtime on one CPU baseline.
 cpu=68000
 flags="-mcrt=clib2 -m$cpu"
-make -j"$jobs" -f Makefile.gcc CPU="$cpu" BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" CPPFLAGS="-DALYNX_DOC_STYLES -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="$flags -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
-m68k-amigaos-gcc $flags -O2 -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
-m68k-amigaos-gcc $flags -O2 -Wall -c "$PORT/native_network.c" -o "$WORK/ui/native_network.o"
-m68k-amigaos-gcc $flags -O2 -Wall -I"$WORK/xfd_Developer/Include/C" -c "$PORT/native_xfd.c" -o "$WORK/ui/native_xfd.o"
+# Keep Intuition/Curses, the Amiga version tag and the network exit hook
+# out of LTO. See optimization.md for the failures and measurements.
+make -j"$jobs" -f Makefile.gcc -f - CPU="$cpu" BUILD="$WORK/ui" \
+    BUILD_COMMIT="$commit" BUILD_DATE="$date" \
+    BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" \
+    CPPFLAGS="-DALYNX_DOC_STYLES -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" \
+    CFLAGS="$flags -std=gnu89 -fcommon -Os -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" \
+    "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o" <<'EOF'
+$(BUILD)/amms-disabled.o $(BUILD)/browser/LYWebSearch.o: private override CFLAGS += -flto
+EOF
+m68k-amigaos-gcc $flags -Os -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
+m68k-amigaos-gcc $flags -Os -Wall -c "$PORT/native_network.c" -o "$WORK/ui/native_network.o"
+m68k-amigaos-gcc $flags -Os -flto -Wall -I"$WORK/xfd_Developer/Include/C" -c "$PORT/native_xfd.c" -o "$WORK/ui/native_xfd.o"
 for unit in md4c md4c-html entity; do
-    m68k-amigaos-gcc $flags -O2 -std=gnu99 -fno-strict-aliasing \
+    m68k-amigaos-gcc $flags -Os -flto -std=gnu99 -fno-strict-aliasing \
         -c "$WORK/md4c-0.6.0/src/$unit.c" -o "$WORK/ui/$unit.o"
 done
 cd "$WORK/lynx"
 export LC_ALL=C
 cf_cv_have_utmp=no ac_cv_func_initscr=yes ac_cv_func_cbreak=yes ac_cv_func_napms=yes \
-CC=m68k-amigaos-gcc CPPFLAGS="-I$WORK/include -I$ROOT/src_curses" CFLAGS="$flags -O2 -DNOSIGHUP -DNOUSERS -DNO_GROUPS -fno-strict-aliasing" LDFLAGS="$flags" LIBS='-lunix -lnet -lm' \
+AR=m68k-amigaos-gcc-ar RANLIB=m68k-amigaos-gcc-ranlib \
+CC=m68k-amigaos-gcc CPPFLAGS="-I$WORK/include -I$ROOT/src_curses" CFLAGS="$flags -Os -DNOSIGHUP -DNOUSERS -DNO_GROUPS -fno-strict-aliasing" LDFLAGS="$flags" LIBS='-lunix -lnet -lm' \
  ../lynx2.9.3/configure --build="$("$build_cc" -dumpmachine)" --host=m68k-amigaos --with-build-cc="$build_cc" \
  --with-screen=curses --disable-color-style --disable-nls \
  --with-cfg-file=/PROGDIR/lynx.cfg --disable-scrollbar --disable-prettysrc \
  --without-ssl --without-gnutls --disable-ipv6 --without-zlib --without-bzlib \
  --without-brotli --disable-sessions --disable-dired --disable-news >configure.out 2>&1 || { tail -30 configure.out; exit 1; }
 sed -i "/^CPPFLAGS[[:space:]]*=/s|$| -I$AMISSL_SDK/include -DALYNX_AMISSL -DUSE_OPENSSL_INCL -DUSE_SSL -I$PORT|" makefile
-
 
 # Cross configure discovers executables on the build host. Never treat
 # them as Amiga volumes or advertise external decompressors over HTTP.
@@ -107,6 +116,20 @@ cat >> lynx_cfg.h <<'EOF'
 #define ALYNX_293 1
 EOF
 sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_network.o $WORK/ui/native_xfd.o $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o $WORK/ui/md4c-html.o $WORK/ui/md4c.o $WORK/ui/entity.o -lunix -lnet -lm" makefile
+# Apply LTO only to target code after configure has run its feature tests.
+# Lynx passes CFLAGS and LY_CFLAGS on recursive make command lines.
+cat >> makefile <<EOF
+CFLAGS += -flto
+LDFLAGS += -Os -flto=$jobs
+EOF
+cat >> src/makefile <<'EOF'
+HTML.o GridText.o UCAux.o: private override CFLAGS := $(filter-out -Os -flto,$(CFLAGS)) -O2
+# Link the fixed Amiga libraries once. Upstream plink.sh probes them by relinking.
+LINK = $(CC) $(CFLAGS)
+EOF
+cat >> WWW/Library/Implementation/makefile <<'EOF'
+SGML.o HTChunk.o: private override LY_CFLAGS := $(filter-out -Os -flto,$(LY_CFLAGS)) -O2
+EOF
 make -j"$jobs"
 
 pkg="$work/ALynx"

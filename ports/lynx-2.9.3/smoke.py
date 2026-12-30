@@ -204,6 +204,10 @@ def main():
     parser.add_argument("--amissl-runtime", type=Path, help="directory with Libs/ and Certs/")
     parser.add_argument("--xfd-library", type=Path, help="native 68k xfdmaster.library")
     args = parser.parse_args()
+    # AmigaDOS Version scans the stripped binary independently of -version.
+    if b"\0$VER: ALynx " not in (args.package / "ALynx").read_bytes():
+        raise SystemExit("Missing AmigaDOS $VER tag in ALynx")
+    print("PASS: AmigaDOS $VER tag in the packaged executable")
     for cpu in ("68000", "68020"):
         print(f"Testing the same ALynx executable on {cpu}")
         test_cpu(args, cpu)

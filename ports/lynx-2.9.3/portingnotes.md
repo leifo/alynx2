@@ -40,6 +40,8 @@ The repository contains two build paths. For the integrated browser, start
 with [build.sh](build.sh) and the [build and test instructions](README.md).
 The script extracts a verified [upstream archive](https://invisible-island.net/archives/lynx/tarballs/lynx2.9.3.tar.bz2)
 into a fresh `work.*/lynx2.9.3` tree. Edits there disappear on the next build.
+See [68000 build measurements](optimization.md) for the compiler flags,
+module selection and Amiga-specific LTO exceptions.
 Keep changes in the following tracked files.
 
 | Task | Edit here | Boundary to preserve |
