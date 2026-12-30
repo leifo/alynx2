@@ -29,8 +29,11 @@
 #include <proto/gadtools.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <stdlib.h>
 
 #define PREFS_NAME "ALynxDisplay"
+#define WINDOW_PREFS "ALynxWindow"
+#define PUBLIC_WINDOW_PREFS "ALynxPublicWindow"
 #define CLONE_WORKBENCH_PREFS_NAME "ALynxCloneWorkbenchMode"
 #define MODE_FILTER_PREFS_NAME "ALynxOnly8BitModes"
 #define SEARCH_PREFS_NAME "ALynxSearchEngine"
@@ -108,6 +111,7 @@ struct NativeDisplay {
 static const struct TextAttr browser_font = {"topaz.font", 8, FS_NORMAL, FPF_ROMFONT};
 static struct TextFont *font;
 static struct NativeDisplay display;
+static struct IBox workbench_box, public_box;
 static ULONG own_mode = INVALID_ID;
 static int clone_workbench_mode = TRUE;
 static int only_8bit_modes = TRUE;
@@ -155,9 +159,9 @@ static const struct NewMenu browser_menu[] = {
     {NM_ITEM, "Display Settings", NULL, 0, 0, NULL}
 };
 
-static struct Menu *create_browser_menu(void)
+static struct Menu *create_browser_menu(int own)
 {
-    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 19];
+    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 20];
     struct NewMenu *next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
     int count = LYWebSearchCount();
     ULONG engine_mask = (1UL << count) - 1;
@@ -173,6 +177,8 @@ static struct Menu *create_browser_menu(void)
                               ACTION(NATIVE_MODE_FILTER)};
     *next++ = (struct NewMenu){NM_SUB, "Choose Public Screen...", NULL, 0, 0,
                               ACTION(NATIVE_CHOOSE_PUBLIC)};
+    *next++ = (struct NewMenu){NM_SUB, "Reset Window", NULL,
+                              own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW)};
 #ifdef ALYNX_DOC_STYLES
     {
         static const char *const labels[] = {"Use WB Palette", "MagicWB", "NComm ANSI", "ALynx"};
@@ -765,11 +771,162 @@ static void choose_text_pens(struct NativeDisplay *view, const struct DrawInfo *
 #include "native_colours.inc"
 #endif
 
+/* Store outer pixel coordinates, including the Intuition borders. A zero
+ * width requests the standard layout, recomputed on the target screen. */
+static struct IBox default_box(const struct Screen *screen, int full)
+{
+    struct IBox box;
+    box.Left = 0;
+    box.Top = screen->BarHeight + 1;
+    box.Width = full ? screen->Width : min(680, screen->Width);
+    box.Height = screen->Height - box.Top;
+    if (!full)
+        box.Height = min(280, box.Height);
+    return box;
+}
+
+static void read_window_box(const char *name, struct IBox *box)
+{
+    char buf[32], *p = buf, *end;
+    long v[4];
+    int i, length = GetVar(name, buf, sizeof(buf), GVF_GLOBAL_ONLY);
+
+    box->Width = 0;
+    if (length <= 0 || length >= (int)sizeof(buf) - 1)
+        return;
+    buf[length] = '\0';
+    for (i = 0; i < 4; ++i) {
+        v[i] = strtol(p, &end, 10);
+        if (end == p || v[i] < 0 || v[i] > 32767 ||
+            (i < 3 ? *end != ' ' : *end != '\0'))
+            return;
+        p = end + 1;
+    }
+    box->Left = v[0];
+    box->Top = v[1];
+    box->Width = v[2];
+    box->Height = v[3];
+}
+
+static int save_window_box(void)
+{
+    struct Window *w = display.window;
+    int wb = display.type == NATIVE_WORKBENCH;
+    struct IBox *saved = wb ? &workbench_box : &public_box;
+    struct IBox box;
+    char buf[32];
+    int length;
+
+    if (display.type == NATIVE_OWN_SCREEN)
+        return 1;
+    box = default_box(display.screen, FALSE);
+    if (w->LeftEdge == box.Left && w->TopEdge == box.Top &&
+        w->Width == box.Width && w->Height == box.Height) {
+        box.Width = 0;
+        length = sprintf(buf, "default");
+    } else {
+        box.Left = w->LeftEdge;
+        box.Top = w->TopEdge;
+        box.Width = w->Width;
+        box.Height = w->Height;
+        length = sprintf(buf, "%d %d %d %d", (int)box.Left, (int)box.Top,
+                         (int)box.Width, (int)box.Height);
+    }
+    if (!SetVar(wb ? WINDOW_PREFS : PUBLIC_WINDOW_PREFS, buf, length,
+                GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+        return 0;
+    *saved = box;
+    return 1;
+}
+
+static void reset_window(void)
+{
+    struct IBox box;
+
+    if (display.type == NATIVE_OWN_SCREEN)
+        return;
+    box = default_box(display.screen, FALSE);
+    if (display.type == NATIVE_WORKBENCH)
+        workbench_box.Width = 0;
+    else
+        public_box.Width = 0;
+    /* Intuition reports the new size asynchronously. Use the same refit
+     * path as dragging the size gadget, without reloading the document. */
+    ChangeWindowBox(display.window, box.Left, box.Top, box.Width, box.Height);
+}
+
+static int try_window(struct NativeDisplay *view, const struct IBox *box)
+{
+    struct Window *w;
+    int own = view->type == NATIVE_OWN_SCREEN;
+    int width = view->screen->Width;
+    int height = view->screen->Height;
+    int min_width = min(width, MIN_CLIENT_WIDTH + 32);
+    int min_height = min(height - view->screen->BarHeight - 1,
+                         MIN_CLIENT_HEIGHT + 35 + font->tf_YSize + 7);
+
+    if (box->Left < 0 || box->Top < 0 || box->Width < min_width ||
+        box->Height < min_height || box->Left > width - box->Width ||
+        box->Top > height - box->Height)
+        return 0;
+    view->window = w = OpenWindowTags(NULL,
+        own ? WA_CustomScreen : WA_PubScreen, view->screen,
+        WA_Left, box->Left, WA_Top, box->Top,
+        WA_Width, box->Width,
+        WA_Height, box->Height,
+        WA_MinWidth, min_width,
+        WA_MinHeight, min_height,
+        WA_MaxWidth, (ULONG)-1, WA_MaxHeight, (ULONG)-1,
+        WA_Title, own ? NULL : browser_title,
+        own ? WA_ScreenTitle : TAG_IGNORE, browser_title,
+        WA_Activate, TRUE, WA_Borderless, own, WA_DragBar, !own,
+        WA_DepthGadget, !own, WA_CloseGadget, !own, WA_SizeGadget, !own,
+        WA_SizeBRight, !own, WA_SmartRefresh, TRUE,
+        WA_NewLookMenus, TRUE,
+        WA_IDCMP, IDCMP_RAWKEY | IDCMP_MENUPICK | IDCMP_CLOSEWINDOW |
+                  IDCMP_NEWSIZE | IDCMP_REFRESHWINDOW |
+#ifdef ALYNX_DOC_STYLES
+                  IDCMP_ACTIVEWINDOW | IDCMP_INACTIVEWINDOW |
+                  IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS |
+                  (own ? IDCMP_GADGETUP
+#else
+                  (own ? IDCMP_GADGETUP | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE |
+                         IDCMP_INACTIVEWINDOW
+#endif
+                       : IDCMP_IDCMPUPDATE | SCROLLERIDCMP | ARROWIDCMP),
+        TAG_DONE);
+    if (!w)
+        return 0;
+    if (read_grid(view, &view->display_cols, &view->display_rows))
+        return 1;
+    CloseWindow(w);
+    view->window = NULL;
+    return 0;
+}
+
+static int open_fitting_window(struct NativeDisplay *view)
+{
+    struct IBox full = default_box(view->screen, TRUE);
+    struct IBox normal = default_box(view->screen, FALSE);
+    const struct IBox *saved = view->type == NATIVE_WORKBENCH ?
+                               &workbench_box : &public_box;
+
+    if (full.Width < MIN_CLIENT_WIDTH || full.Height < MIN_CLIENT_HEIGHT)
+        return 0;
+    if (view->type == NATIVE_OWN_SCREEN)
+        return try_window(view, &full);
+    if (saved->Width && try_window(view, saved))
+        return 1;
+    if (try_window(view, &normal))
+        return 1;
+    return (normal.Width != full.Width || normal.Height != full.Height) &&
+           try_window(view, &full);
+}
+
 static int open_display(struct NativeDisplay *view, enum NativeAction type,
                         ULONG mode, const char *name)
 {
     const int own = type == NATIVE_OWN_SCREEN;
-    ULONG height, width, top;
     struct DrawInfo *info;
     struct Window *w;
 
@@ -797,46 +954,15 @@ static int open_display(struct NativeDisplay *view, enum NativeAction type,
     choose_text_pens(view, info);
 #endif
 
-    top = view->screen->BarHeight + 1;
-    width = view->screen->Width;
-    height = view->screen->Height - top;
-    if (width < MIN_CLIENT_WIDTH || height < MIN_CLIENT_HEIGHT)
+    if (!open_fitting_window(view))
         goto failed;
-
-    view->window = w = OpenWindowTags(NULL,
-        own ? WA_CustomScreen : WA_PubScreen, view->screen,
-        WA_Left, 0, WA_Top, top,
-        WA_Width, own ? width : min(680, width),
-        WA_Height, own ? height : min(280, height),
-        WA_MinWidth, min(width, MIN_CLIENT_WIDTH + 32),
-        WA_MinHeight, min(height, MIN_CLIENT_HEIGHT + 35 + font->tf_YSize + 7),
-        WA_MaxWidth, (ULONG)-1, WA_MaxHeight, (ULONG)-1,
-        WA_Title, own ? NULL : browser_title,
-        own ? WA_ScreenTitle : TAG_IGNORE, browser_title,
-        WA_Activate, TRUE, WA_Borderless, own, WA_DragBar, !own,
-        WA_DepthGadget, !own, WA_CloseGadget, !own, WA_SizeGadget, !own,
-        WA_SizeBRight, !own, WA_SmartRefresh, TRUE,
-        WA_NewLookMenus, TRUE,
-        WA_IDCMP, IDCMP_RAWKEY | IDCMP_MENUPICK | IDCMP_CLOSEWINDOW |
-                  IDCMP_NEWSIZE | IDCMP_REFRESHWINDOW |
-#ifdef ALYNX_DOC_STYLES
-                  IDCMP_ACTIVEWINDOW | IDCMP_INACTIVEWINDOW |
-                  IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS |
-                  (own ? IDCMP_GADGETUP
-#else
-                  (own ? IDCMP_GADGETUP | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE |
-                         IDCMP_INACTIVEWINDOW
-#endif
-                       : IDCMP_IDCMPUPDATE | SCROLLERIDCMP | ARROWIDCMP),
-        TAG_DONE);
-    if (!w || !read_grid(view, &view->display_cols, &view->display_rows))
-        goto failed;
+    w = view->window;
     SetFont(w->RPort, font);
     SetBPen(w->RPort, view->background_pen);
     view->gadgets = create_gadgets(view);
     if (!view->gadgets || (!own && !create_border_scrollbar(view)))
         goto failed;
-    view->menu = create_browser_menu();
+    view->menu = create_browser_menu(own);
     if (!view->menu || !LayoutMenus(view->menu, view->visual, GTMN_NewLookMenus, TRUE, TAG_DONE))
         goto failed;
     update_checks(view);
@@ -1067,6 +1193,8 @@ int NativeOpen(const char *terminal)
     if (type == NATIVE_NONE)
         return 0;
 
+    read_window_box(WINDOW_PREFS, &workbench_box);
+    read_window_box(PUBLIC_WINDOW_PREFS, &public_box);
     length = GetVar(SEARCH_PREFS_NAME, search_engine, sizeof(search_engine), GVF_GLOBAL_ONLY);
     if (length > 0 && length < (int)sizeof(search_engine)) {
         search_engine[length] = '\0';
@@ -2031,7 +2159,8 @@ int NativeSaveSettings(void)
     int length = sprintf(prefs, "%u %08lx %s", (unsigned)display.type,
                          own_mode, public_name);
 
-    if (!SetVar(PREFS_NAME, prefs, length, GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+    if (!save_window_box() ||
+        !SetVar(PREFS_NAME, prefs, length, GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
 #ifdef ALYNX_DOC_STYLES
     if (!SetVar(COLOUR_PREFS_NAME, scheme_names[scheme], strlen(scheme_names[scheme]),
@@ -2522,6 +2651,8 @@ void NativeProcessMessage(struct IntuiMessage *message)
                 apply_colour_scheme();
             }
 #endif
+            else if (action == NATIVE_RESET_WINDOW && browser_input)
+                reset_window();
             else if (action == NATIVE_MODE_FILTER)
                 only_8bit_modes = (item->Flags & CHECKED) != 0;
             else if (action == NATIVE_CLONE_WORKBENCH)

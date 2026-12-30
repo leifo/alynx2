@@ -46,6 +46,21 @@ cancel. The keyboard highlight takes precedence when both coincide.
 Moving away restores the previous status. Prompts and text entry
 take priority over previews.
 
+## Window position and size
+
+Move and resize the window, then choose **Settings > Save Settings**.
+ALynx keeps one layout for Workbench and one shared by named public
+screens. It saves the outer rectangle in pixels in `ALynxWindow` or
+`ALynxPublicWindow` in ENV: and ENVARC:. Saving on Own Screen leaves
+both layouts alone.
+
+**Settings > Display Settings > Reset Window** immediately restores
+the standard window at the left edge below the screen bar, up to
+680 by 280 pixels. Save Settings again to make the reset permanent.
+When a saved window no longer fits, ALynx tries the standard size,
+then the largest usable window below the screen bar. Starting on a
+smaller screen does not overwrite your saved layout.
+
 ## Input and prompts
 
 Shift + Up/Down pages through the document. Shift + Left/Right still

@@ -27,6 +27,12 @@ Check the screen name and Settings checkmark to distinguish the two.
 1. Workbench Window. Resize horizontally and vertically. Check line
    wrapping, the border scroller and the selected link. Click the first
    link, then Back and Next. Find "CyberVision" with Right Amiga + F.
+   Move the window, choose Settings > Save Settings and restart.
+   Check the position and size. Try Settings > Display Settings >
+   Reset Window. Check the buttons, scroller and page layout again.
+   Save Settings to keep the reset. Repeat on a Public Screen and
+   check that the Workbench layout is independent. A smaller screen
+   should open a usable window even if the saved rectangle is too big.
 2. Own Screen. Right Amiga + 2. Test the narrow scroller on the right,
    wheel and keypad 8/2. Use the left edge for Back. Drag away before
    releasing to cancel. Check the title and URL after following a link.
