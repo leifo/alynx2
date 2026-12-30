@@ -354,6 +354,19 @@ static void PrintCUST(
         /* Link, selection and editing feedback always take precedence. */
         if (lnATTRS & (A_EDIT | A_STANDOUT | A_LINK))
                 lnATTRS &= ~A_CLRPART;
+        if ((lnATTRS & (A_EDIT | A_LINK)) == (A_EDIT | A_LINK)) {
+                if (lnATTRS & A_BOLD) {
+                        SetAPen(RPort, NativeDocumentPens.prompt_fg);
+                        SetBPen(RPort, NativeDocumentPens.prompt_bg);
+                } else if (lnATTRS & A_STANDOUT) {
+                        SetAPen(RPort, NativeDocumentPens.focus_fg);
+                        SetBPen(RPort, NativeDocumentPens.focus_bg);
+                } else {
+                        SetAPen(RPort, NativeDocumentPens.field_fg);
+                        SetBPen(RPort, NativeDocumentPens.field_bg);
+                }
+                lnATTRS = 0;
+        } else
 #endif
 
 	if (lnATTRS & A_EDIT) {
@@ -366,6 +379,10 @@ static void PrintCUST(
                    NativeDocumentPens.match_fg != NativeDocumentPens.match_bg) {
                 SetAPen(RPort, NativeDocumentPens.match_fg);
                 SetBPen(RPort, NativeDocumentPens.match_bg);
+        } else if ((lnATTRS & A_STANDOUT) && !(lnATTRS & A_LINK) &&
+                   Line + WinPtr->_begy == NativeStatusRow()) {
+                SetAPen(RPort, NativeDocumentPens.info_fg);
+                SetBPen(RPort, NativeDocumentPens.info_bg);
 #endif
 	} else if (lnATTRS & A_STANDOUT) {
 		SetAPen(RPort, NativeSelectTextPen);

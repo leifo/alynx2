@@ -1,9 +1,7 @@
 /* Included by native_ui.c. Never reprogram a shared screen. */
 #define COLOUR_PREFS_NAME "ALynxColourScheme"
-enum ColourScheme { SCHEME_WORKBENCH, SCHEME_MAGICWB, SCHEME_NCOMM_ANSI, SCHEME_ALYNX };
 static const char *const scheme_names[] = {"Workbench", "MagicWB", "NComm ANSI", "ALynx"};
 #define COLOUR_SCHEME_COUNT (sizeof(scheme_names) / sizeof(scheme_names[0]))
-static enum ColourScheme scheme = SCHEME_ALYNX;
 
 /* CMAP from MagicWB 2.1p ClickForColors. Pen 0 is the background,
  * pen 4 the darker relief shade. Preserve the AGA component precision. */
@@ -123,7 +121,7 @@ static void configure_colours(struct NativeDisplay *view, int opening)
 {
     struct DrawInfo *info = view->draw_info;
     struct DocumentPens *doc = &view->doc;
-    UWORD fg, bg;
+    UWORD fg, bg, shine = info->dri_Pens[SHINEPEN];
 
     own_palette(view, opening);
     view->text_pen = fg = info->dri_Pens[TEXTPEN];
@@ -134,13 +132,31 @@ static void configure_colours(struct NativeDisplay *view, int opening)
 
     doc->heading = doc->code = doc->emphasis = fg;
     doc->pre_bg = doc->quote_bg = doc->inline_bg = bg;
-    doc->match_bg = doc->match_fg = 0;
+    /* Start with system colours that work even on shallow screens. */
+    doc->match_fg = bg;
+    doc->match_bg = fg;
+    if (shine != view->select_pen && pen_contrast(view, shine, bg) >= 25 &&
+        pen_contrast(view, shine, fg) >= 65) {
+        doc->match_fg = fg;
+        doc->match_bg = shine;
+    }
+    doc->field_fg = fg;
+    doc->field_bg = doc->match_fg == fg ? shine : bg;
+    doc->focus_fg = bg;
+    doc->focus_bg = fg;
     if (scheme == SCHEME_ALYNX) {
+        if (pen_contrast(view, shine, view->select_pen) >= 55)
+            view->select_text_pen = shine;
+        if (pen_contrast(view, shine, fg) >= 65) {
+            doc->match_bg = theme_pen(view, 4, shine, 65, fg);
+            doc->match_fg = shine;
+        }
         doc->heading = theme_pen(view, 4, bg, 38, fg);
         doc->code = theme_pen(view, 5, bg, 38, fg);
         doc->emphasis = theme_pen(view, 6, bg, 38, fg);
         doc->pre_bg = theme_pen(view, 7, doc->code, 45, bg);
     } else if (scheme == SCHEME_MAGICWB) {
+        UWORD salmon;
         UWORD blue = theme_pen(view, 3, bg, 25, view->link_pen);
         UWORD white = theme_pen(view, 2, blue, 55, fg);
         if (blue != fg && pen_contrast(view, blue, white) >= 55) {
@@ -152,8 +168,11 @@ static void configure_colours(struct NativeDisplay *view, int opening)
             view->edit_text_pen = fg;
         doc->inline_bg = doc->pre_bg = theme_pen(view, 5, fg, 60, bg);
         doc->quote_bg = theme_pen(view, 6, fg, 55, bg);
-        doc->match_fg = fg;
-        doc->match_bg = theme_pen(view, 7, fg, 65, fg);
+        salmon = theme_pen(view, 7, fg, 65, bg);
+        if (salmon != bg) {
+            doc->match_fg = fg;
+            doc->match_bg = salmon;
+        }
     } else if (scheme == SCHEME_NCOMM_ANSI) {
         view->link_pen = theme_pen(view, NCOMM_CYAN, bg, 45,
             view->type == NATIVE_OWN_SCREEN ? NCOMM_FRAME : view->link_pen);
@@ -166,13 +185,29 @@ static void configure_colours(struct NativeDisplay *view, int opening)
             doc->inline_bg = doc->pre_bg = doc->quote_bg = NCOMM_BLUE;
             doc->match_bg = theme_pen(view, NCOMM_MAGENTA, bg, 55, fg);
             doc->match_fg = bg;
+            doc->field_bg = NCOMM_BLUE;
         }
     } else if (view->type == NATIVE_OWN_SCREEN && info->dri_Depth >= 3 &&
                pen_contrast(view, 4, view->select_pen) >= 35) {
         view->select_text_pen = 4;
     }
-    if (scheme == SCHEME_NCOMM_ANSI && view->type == NATIVE_OWN_SCREEN)
+    if (scheme == SCHEME_ALYNX || scheme == SCHEME_MAGICWB) {
+        UWORD pale = theme_pen(view, scheme == SCHEME_ALYNX ? 7 : 5, fg, 60, bg);
+        if (pale != bg && pale != shine && pen_contrast(view, shine, fg) >= 65) {
+            doc->field_bg = pale;
+            doc->focus_bg = shine;
+            doc->focus_fg = fg;
+        }
+    }
+    doc->prompt_bg = doc->match_bg;
+    doc->prompt_fg = doc->match_fg;
+    doc->info_fg = view->select_text_pen;
+    doc->info_bg = view->select_pen;
+    view->own_scroll_pen = view->select_pen != bg ? view->select_pen : fg;
+    if (scheme == SCHEME_NCOMM_ANSI && view->type == NATIVE_OWN_SCREEN) {
+        doc->info_bg = NCOMM_BLUE;
+        doc->info_fg = fg;
+        doc->prompt_bg = view->select_pen;
         view->own_scroll_pen = NCOMM_FRAME;
-    else
-        view->own_scroll_pen = view->select_pen != bg ? view->select_pen : fg;
+    }
 }

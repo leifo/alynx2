@@ -68,6 +68,12 @@ int LYLinkAt(int row, int col)
         return -1;
     for (i = 0; i < nlinks; ++i) {
         int piece = row - native_row(i);
+        /* An empty field can have no highlight string at all. */
+        if (LinkIsTextLike(i)) {
+            if (!piece && col >= links[i].lx && col - links[i].lx < links[i].l_form->size)
+                return i;
+            continue;
+        }
         if (piece >= 0) {
             const char *part = LYGetHiliteStr(i, piece);
             int x = LYGetHilitePos(i, piece);
@@ -87,8 +93,12 @@ static void native_display(void)
     NativeUpdateScroll(curdoc.line - 1, HText_getNumOfLines() + 1, display_lines);
     for (i = 0; i < nlinks; ++i) {
         const char *part;
-        if (links[i].type == WWW_FORM_LINK_TYPE)
+        if (links[i].type == WWW_FORM_LINK_TYPE) {
+            if (LinkIsTextLike(i))
+                NativeMarkField(native_row(i), links[i].lx, links[i].l_form->size,
+                                i == curdoc.link);
             continue;
+        }
         for (j = 0; (part = LYGetHiliteStr(i, j)) != NULL; ++j)
             NativeMarkLink(native_row(i) + j, LYGetHilitePos(i, j),
                            native_width(part), i == curdoc.link);
@@ -340,7 +350,14 @@ static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN 
         link = NativeTakeClickedLink();
         if (link >= 0 && link < nlinks) {
             set_curdoc_link(link);
-            return LinkIsTextLike(link) ? LYK_DO_NOTHING : LYK_ACTIVATE;
+            if (LinkIsTextLike(link)) {
+#ifdef TEXTFIELDS_MAY_NEED_ACTIVATION
+                textinput_activated = TRUE;
+#endif
+                return LYK_DO_NOTHING;
+            }
+            NativeTakeFieldOffset(0);
+            return LYK_ACTIVATE;
         }
         return LYK_DO_NOTHING;
     case NATIVE_SCROLL:
@@ -361,9 +378,6 @@ static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN 
         return LYK_DO_NOTHING;
     case NATIVE_ABOUT:
         NativeAbout();
-        return LYK_DO_NOTHING;
-    case NATIVE_COLOUR_SCHEME:
-        NativeChooseColourScheme();
         return LYK_DO_NOTHING;
     case NATIVE_WARNING_DELAY:
         NativeWarningDelay();

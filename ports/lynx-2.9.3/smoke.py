@@ -46,6 +46,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif self.path in ("/agent", "/override"):
+            expected = ("ALynx/2.0 (AmigaOS 3; m68k) Lynx/2.9.3"
+                        if self.path == "/agent" else "CustomAgent/1.0")
+            if self.headers.get("User-Agent") != expected:
+                self.send_error(400, "Unexpected User-Agent")
+            else:
+                self.send_page()
         elif self.path == "/fixture":
             self.send_page()
         else:
@@ -301,6 +308,9 @@ def test_cpu(args, cpu):
             else:
                 invoke(cmd, "-dump", base.replace("http:", "https:"), error="HTTPS requires AmiSSL.")
                 print("PASS: missing AmiSSL reports an error on 68020")
+            render(cmd, base + "agent")
+            render(cmd + ["-useragent=CustomAgent/1.0"], base + "override")
+            print("PASS: ALynx User-Agent and command-line override")
             render(cmd, base)
             render(cmd, f"http://127.0.0.1:{port}/form", post=True)
         print("PASS: HTTP/1.1 GET and POST via bsdsocket.library, redirect, and MIME charset")

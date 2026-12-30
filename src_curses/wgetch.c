@@ -150,6 +150,7 @@ wgetch(WINDOW *WinPtr)
 		    DoEcho(WinPtr, buffer[i]);
 		/* Translate ANSI sequence if keypad set to TRUE */
 		if(CursesFlags & CFLAG_KEYPAD) {
+		  /* An unknown key sequence is not EOF. */
 		  switch(GetchNChars) {
 		  case 1:
 		    GetchNChars = 0;  /* Translation will use up all chars */
@@ -161,7 +162,7 @@ wgetch(WINDOW *WinPtr)
 		    GetchNChars = 0;  /* Translation will use up all chars */
 			if (GotSig) return(KEY_SIGNAL);
 		    if(buffer[0] != 155)
-		      return -1;
+		      continue;
 		    switch(buffer[1]) {
 		    case 'A':
 		      return KEY_UP;
@@ -172,22 +173,24 @@ wgetch(WINDOW *WinPtr)
 		    case 'D':
 		      return KEY_LEFT;
 		    default:
-		      return -1;
+		      continue;
 		    }
 		  case 3:    /* FUNCTION KEY */
 		    GetchNChars = 0;  /* Translation will use up all chars */
 			if (GotSig) return(KEY_SIGNAL);
 		    if(buffer[0] != 155)
-		      return -1;
+		      continue;
 		    if(buffer[2] != 126)
-		      return -1;
+		      continue;
 		    if(buffer[1] == 63)
 		      return KEY_HELP;
+		    if(buffer[1] < '0' || buffer[1] > '9')
+		      continue;
 		    return KEY_F0 + (buffer[1] - 47);  /* KEY_F(1) = F1 */
 		  default:
 		    GetchNChars = 0;  /* Translation will use up all chars */
 			if (GotSig) return(KEY_SIGNAL);
-		    return -1;
+		    continue;
 		} /* switch(GetchNChars)... */
 	  } /* if(CursesFlags & CFLAG_KEYPAD)... */
 	  break;

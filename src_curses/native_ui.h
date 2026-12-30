@@ -13,7 +13,8 @@ enum NativeAction {
     NATIVE_SEARCH, NATIVE_SEARCH_CONFIG, NATIVE_WARNING_DELAY, NATIVE_SCROLL,
     NATIVE_ACTIVATE_LINK, NATIVE_OPEN_FILE, NATIVE_HOME, NATIVE_SET_HOMEPAGE,
     NATIVE_FORWARD, NATIVE_MODE_FILTER, NATIVE_CLONE_WORKBENCH,
-    NATIVE_COPY_LINK, NATIVE_DROP_FILE, NATIVE_COLOUR_SCHEME,
+    NATIVE_COPY_LINK, NATIVE_DROP_FILE,
+    NATIVE_BEEP, NATIVE_SCHEME_FIRST, NATIVE_SCHEME_LAST = NATIVE_SCHEME_FIRST + 3,
     NATIVE_SEARCH_ENGINE_FIRST
 };
 
@@ -33,6 +34,11 @@ int NativePrompt(const char *title, const char *accept, char *buffer, int size,
 struct _HTParentAnchor;
 void NativeSetAddress(const char *address, struct _HTParentAnchor *anchor);
 void NativeMarkLink(int row, int col, int length, int selected);
+void NativeMarkField(int row, int col, int length, int active);
+int NativeEditingForm(void);
+int NativeTakeFieldOffset(int col);
+void NativeStatusAt(int row);
+void NativeQuestion(int waiting);
 void NativeEditStatus(int row, int editing);
 int NativeStatusEditing(void);
 void NativeFormInput(int editing);
@@ -42,7 +48,6 @@ int NativeDownloadPath(const char *initial_drawer, const char *filename,
                        char *path, int size);
 void NativeAbout(void);
 void NativeSearchHelp(void);
-void NativeChooseColourScheme(void);
 void NativeWarningDelay(void);
 void NativeMailAddress(const char *preview, const char *address, size_t length);
 

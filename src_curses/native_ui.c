@@ -108,6 +108,13 @@ static int clone_workbench_mode = TRUE;
 static int only_8bit_modes = TRUE;
 static char public_name[PUBLIC_NAME_SIZE];
 static enum NativeAction pending_action;
+#ifdef ALYNX_DOC_STYLES
+enum ColourScheme { SCHEME_WORKBENCH, SCHEME_MAGICWB, SCHEME_NCOMM_ANSI, SCHEME_ALYNX };
+static enum ColourScheme scheme = SCHEME_ALYNX;
+#define BEEP_PREFS_NAME "ALynxBeepOnPrompt"
+static int beep_on_prompt = 1;
+static int clicked_col = -1;
+#endif
 static int browser_input, form_input, pending_refit;
 static int status_editing;
 static int pressed_link = -1, clicked_link = -1;
@@ -145,7 +152,7 @@ static const struct NewMenu browser_menu[] = {
 
 static struct Menu *create_browser_menu(void)
 {
-    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 14];
+    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 19];
     struct NewMenu *next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
     int count = LYWebSearchCount();
     ULONG engine_mask = (1UL << count) - 1;
@@ -162,8 +169,14 @@ static struct Menu *create_browser_menu(void)
     *next++ = (struct NewMenu){NM_SUB, "Choose Public Screen...", NULL, 0, 0,
                               ACTION(NATIVE_CHOOSE_PUBLIC)};
 #ifdef ALYNX_DOC_STYLES
-    *next++ = (struct NewMenu){NM_SUB, "Colour Scheme...", NULL, 0, 0,
-                              ACTION(NATIVE_COLOUR_SCHEME)};
+    {
+        static const char *const labels[] = {"Use WB Palette", "MagicWB", "NComm ANSI", "ALynx"};
+        *next++ = (struct NewMenu){NM_ITEM, "Colour Scheme", NULL, 0, 0, NULL};
+        for (i = 0; i <= SCHEME_ALYNX; ++i)
+            *next++ = (struct NewMenu){NM_SUB, (STRPTR)labels[i], NULL,
+                CHECKIT | (i == scheme ? CHECKED : 0), 15UL & ~(1UL << i),
+                ACTION(NATIVE_SCHEME_FIRST + i)};
+    }
 #endif
     *next++ = (struct NewMenu){NM_ITEM, "Search Settings", NULL, 0, 0, NULL};
     for (i = 0; i < count; ++i) {
@@ -182,6 +195,10 @@ static struct Menu *create_browser_menu(void)
                               ACTION(NATIVE_SET_HOMEPAGE)};
     *next++ = (struct NewMenu){NM_SUB, "Warning Delay...", NULL, 0, 0,
                               ACTION(NATIVE_WARNING_DELAY)};
+#ifdef ALYNX_DOC_STYLES
+    *next++ = (struct NewMenu){NM_SUB, "Beep on Prompt", NULL,
+        CHECKIT | MENUTOGGLE | (beep_on_prompt ? CHECKED : 0), 0, ACTION(NATIVE_BEEP)};
+#endif
     *next++ = (struct NewMenu){NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL};
     *next++ = (struct NewMenu){NM_ITEM, "Save Settings", NULL, 0, 0,
                               ACTION(NATIVE_SAVE)};
@@ -865,6 +882,8 @@ int NativeOpen(const char *terminal)
     }
 #ifdef ALYNX_DOC_STYLES
     read_scheme();
+    length = GetVar(BEEP_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
+    beep_on_prompt = length != 1 || prefs[0] != '0';
 #endif
     length = GetVar(MODE_FILTER_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
     only_8bit_modes = length != 1 || prefs[0] != '0';
@@ -1504,7 +1523,7 @@ static void mark_cells(int row, int col, int length, UBYTE set, UBYTE clear)
         col < 0 || col >= COLS || length <= 0)
         return;
     line = &stdscr->LnArry[row];
-    end = min(COLS, col + length);
+    end = col + min(COLS - col, length);
     for (i = col; i < end; ++i)
         line->ATTRS[i] = (line->ATTRS[i] & ~clear) | set;
     line->StartCol = min(line->StartCol, col);
@@ -1517,6 +1536,66 @@ void NativeMarkLink(int row, int col, int length, int selected)
     mark_cells(row, col, length, A_LINK | (selected ? A_STANDOUT : 0),
                selected ? 0 : A_STANDOUT);
 }
+
+#ifdef ALYNX_DOC_STYLES
+/* A_EDIT and A_LINK cannot coincide in ordinary Lynx output. Reserve
+ * their combination for form cells and blocking questions. */
+void NativeMarkField(int row, int col, int length, int active)
+{
+    mark_cells(row, col, length, A_EDIT | A_LINK | (active ? A_STANDOUT : 0), 0xff);
+}
+
+int NativeEditingForm(void)
+{
+    return form_input;
+}
+
+int NativeTakeFieldOffset(int col)
+{
+    int offset = clicked_col - col;
+    clicked_col = -1;
+    return offset;
+}
+
+static int status_row = -1, prompt_signalled;
+
+int NativeStatusRow(void)
+{
+    return status_row;
+}
+
+void NativeStatusAt(int row)
+{
+    status_row = row;
+    prompt_signalled = 0;
+}
+
+void NativeQuestion(int waiting)
+{
+    static UBYTE saved[MAXCOLS];
+    static int width, row;
+    if (!NativeConsoleActive() || !stdscr)
+        return;
+    if (waiting) {
+        row = status_row;
+        width = 0;
+        if (row < 0 || row >= LINES || COLS > MAXCOLS)
+            return;
+        width = COLS;
+        memcpy(saved, stdscr->LnArry[row].ATTRS, width);
+        mark_cells(row, 0, width, A_EDIT | A_LINK | A_BOLD, 0xff);
+        wrefresh(stdscr);
+        if (!prompt_signalled && beep_on_prompt)
+            DisplayBeep(display.screen);
+        prompt_signalled = 1;
+    } else if (width && row == status_row && row < LINES && width == COLS) {
+        memcpy(stdscr->LnArry[row].ATTRS, saved, width);
+        mark_cells(row, 0, width, 0, 0);
+        wrefresh(stdscr);
+        width = 0;
+    }
+}
+#endif
 
 void NativeEditStatus(int row, int editing)
 {
@@ -1688,6 +1767,11 @@ int NativeSaveSettings(void)
     if (!SetVar(CLONE_WORKBENCH_PREFS_NAME, clone_workbench_mode ? "1" : "0", 1,
                 GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
+#ifdef ALYNX_DOC_STYLES
+    if (!SetVar(BEEP_PREFS_NAME, beep_on_prompt ? "1" : "0", 1,
+                GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+        return 0;
+#endif
     if (!SetVar(MODE_FILTER_PREFS_NAME, only_8bit_modes ? "1" : "0", 1,
                 GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
@@ -1721,15 +1805,8 @@ static int requester(const char *title, const char *format, const char *buttons,
 }
 
 #ifdef ALYNX_DOC_STYLES
-void NativeChooseColourScheme(void)
+static void apply_colour_scheme(void)
 {
-    ULONG args[] = {(ULONG)scheme_names[scheme]};
-    int choice = requester(ALYNX_DISPLAY_NAME " - Colour Scheme",
-                           "Current scheme: %s", "Use WB Palette|MagicWB|NComm ANSI|ALynx|Cancel", args);
-
-    if (choice < 1 || choice > (int)COLOUR_SCHEME_COUNT)
-        return;
-    scheme = (enum ColourScheme)(choice - 1);
     configure_colours(&display, FALSE);
     install_display();
     SetBPen(RPort, NativeBackgroundPen);
@@ -1818,7 +1895,7 @@ void NativeSearchHelp(void)
 void NativeAbout(void)
 {
     requester("About " ALYNX_DISPLAY_NAME,
-        ALYNX_DISPLAY_NAME "\n"
+        ALYNX_DISPLAY_NAME " (" ALYNX_AMIGA_DATE ")\n"
         "Back to the roots. Back on the web.\n\n"
 #ifdef ALYNX_293
         "Native build for AmigaOS 3.0 (68000+)\n"
@@ -1828,7 +1905,7 @@ void NativeAbout(void)
         "Native build for AmigaOS 3.0 (68020+)\n\n"
 #endif
         "Revived and modernised by Leif Oppermann.\n"
-        "ALynx build: " ALYNX_BUILD_COMMIT " (" ALYNX_AMIGA_DATE ")\n\n"
+        "ALynx build: " ALYNX_BUILD_COMMIT "\n\n"
 #ifdef ALYNX_293
         "Browser core: Lynx 2.9.3 (26.05.2026)\n"
         "by Thomas E. Dickey and the lynx-dev community.\n\n"
@@ -1861,11 +1938,13 @@ void NativeFormInput(int editing)
 
 int NativeShiftKey(UWORD code, UWORD qualifier)
 {
-    if ((code != 0x4f && code != 0x4e) ||
+    if ((code < 0x4c || code > 0x4f) ||
         !(qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ||
         (qualifier & (IEQUALIFIER_CONTROL | IEQUALIFIER_LALT | IEQUALIFIER_RALT |
                       IEQUALIFIER_LCOMMAND | IEQUALIFIER_RCOMMAND)))
         return 0;
+    if (code == 0x4c || code == 0x4d)
+        return browser_input ? (code == 0x4c ? KEY_PPAGE : KEY_NPAGE) : 0;
     if (browser_input && !form_input) {
         if (!(qualifier & IEQUALIFIER_REPEAT))
             pending_action = code == 0x4f ? NATIVE_PREV_PUBLIC : NATIVE_NEXT_PUBLIC;
@@ -2070,6 +2149,9 @@ void NativeProcessMessage(struct IntuiMessage *message)
         } else if (message->Code == SELECTUP) {
             if (pressed_link >= 0 && pressed_link == link_at_mouse(message)) {
                 clicked_link = pressed_link;
+#ifdef ALYNX_DOC_STYLES
+                clicked_col = (message->MouseX - TextOriginX) / FontWidth;
+#endif
                 pending_action = NATIVE_ACTIVATE_LINK;
             }
             pressed_link = -1;
@@ -2104,6 +2186,14 @@ void NativeProcessMessage(struct IntuiMessage *message)
             ULONG action = (ULONG)GTMENUITEM_USERDATA(item);
             if (action >= NATIVE_SEARCH_ENGINE_FIRST)
                 LYWebSearchSelect(action - NATIVE_SEARCH_ENGINE_FIRST);
+#ifdef ALYNX_DOC_STYLES
+            else if (action == NATIVE_BEEP)
+                beep_on_prompt = (item->Flags & CHECKED) != 0;
+            else if (action >= NATIVE_SCHEME_FIRST && action <= NATIVE_SCHEME_LAST) {
+                scheme = (enum ColourScheme)(action - NATIVE_SCHEME_FIRST);
+                apply_colour_scheme();
+            }
+#endif
             else if (action == NATIVE_MODE_FILTER)
                 only_8bit_modes = (item->Flags & CHECKED) != 0;
             else if (action == NATIVE_CLONE_WORKBENCH)

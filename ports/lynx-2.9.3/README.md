@@ -26,11 +26,25 @@ read the original bytes.
   Markdown or 2 MiB of generated HTML the reader falls back to plain text.
   These limits apply to conversion buffers, not total browser memory.
 
+## Input and prompts
+
+Shift + Up/Down pages through the document. Shift + Left/Right still
+cycles public screens outside text entry. Click anywhere across a text
+field to focus it, including the empty part. Passwords remain masked.
+
+Questions that need a keypress, such as a cookie decision, use a contrasting
+status bar. **Settings > Other Settings > Beep on Prompt** also requests
+the system alert once per question. Its sound or flash depends on system
+preferences. Use Save Settings to persist the switch (ALynxBeepOnPrompt).
+
+The default HTTP User-Agent is `ALynx/2.0 (AmigaOS 3; m68k) Lynx/2.9.3`.
+Use `-useragent` to override it.
+
 ## Colour schemes
 
-Select **Settings > Display Settings > Colour Scheme...**. The requester
-shows the current choice. The change repaints the existing document in
-place. Use **Settings > Save Settings** to remember it across launches
+Open **Settings > Colour Scheme**. A checkmark shows the active palette.
+Selecting another scheme repaints the current page immediately.
+Use **Settings > Save Settings** to remember it across launches
 (`ENV:ALynxColourScheme` and `ENVARC:ALynxColourScheme`).
 
 - **Use WB Palette** uses the host screen's pens. On Own Screen it samples
@@ -46,6 +60,7 @@ place. Use **Settings > Save Settings** to remember it across launches
   eight-colour Own Screen. On shared screens it uses available pens.
 - **ALynx** is the default. Markdown uses dark red headings, green code
   and purple emphasis and quotations on an eight-colour Own Screen.
+  Selected links use white on blue and Find matches use white on dark red.
 
 Only Own Screen loads a palette. Workbench windows and other public
 screens use existing pens with contrast checks. The exact colours depend

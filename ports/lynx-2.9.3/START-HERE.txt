@@ -71,14 +71,27 @@ Check the screen name and Settings checkmark to distinguish the two.
     Switch to Window, resize and check the same links and line breaks.
     Try version.md as a longer example. No network is needed for either.
 
-11. Settings > Display Settings > Colour Scheme...
+11. Settings > Colour Scheme
     Try Use WB Palette, MagicWB, NComm ANSI and ALynx on TestMarkdown.md
     without leaving the page. Check links, Find, the quotation and the
     code sample. In NComm ANSI, look for a black background, white body
     text, cyan links and a yellow selection on an eight-colour Own Screen.
-    Cancel should leave the current scheme alone. Try a Workbench window
+    Check the tick moves with the active scheme. Try a Workbench window
     and a Public Screen. The host palette must stay unchanged.
     Save Settings and restart to verify the choice. ALynx is the default.
+
+12. Use Shift + Down and Shift + Up on TestMarkdown.md to page both
+    ways. Try a long document. Check Shift + Left/Right still cycles
+    public screens outside a field. Look for the date in About.
+
+13. In TestForm.html click near the right edge of each empty field.
+    Type dummy text and click another field. The first value should
+    remain visible, the password masked and the active field distinct.
+
+14. At a cookie or download question, check the contrasting status bar.
+    Toggle Settings > Other Settings > Beep on Prompt and repeat. The
+    system alert depends on your Sound preferences. Save and restart
+    to test persistence. Ordinary information should remain quiet.
 
 ALynx alone opens the configured homepage (DuckDuckGo Lite via HTTPS).
 On 68000/010, startup and Home use STARTFILE (local help by default)

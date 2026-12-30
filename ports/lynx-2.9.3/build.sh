@@ -65,10 +65,11 @@ patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/network.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/xfd.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/markdown.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/cpu.patch"
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/usability.patch"
 cp "$PORT/HTMarkdown.c" "$WORK/lynx2.9.3/src/"
 mkdir "$WORK/lynx" "$WORK/include"
 cp "$WORK/md4c-0.6.0/src/"*.h "$WORK/include/"
-cp "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
+cp gcc/alynx_version.h "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
 # Keep the front end, document readers, Lynx and linked runtime on one CPU baseline.
 cpu=68000
 flags="-mcrt=clib2 -m$cpu"
