@@ -43,7 +43,9 @@ into a fresh `work.*/lynx2.9.3` tree. Edits there disappear on the next build.
 See [68000 build measurements](optimization.md) for the compiler flags,
 module selection and Amiga-specific LTO exceptions.
 The experimental [SAS/C project](sasc/README.md) consumes that same prepared
-tree and has a standalone HTChunk comparison test.
+tree. Test 11 produced a working 68000 offline viewer under WinUAE.
+See the [SAS/C results](sasc/results.md) for size, rendering checks,
+HTChunk timings and the remaining work on the network profile.
 Keep changes in the following tracked files.
 
 | Task | Edit here | Boundary to preserve |

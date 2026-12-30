@@ -1,0 +1,306 @@
+--- a/inc/native_lynx.h
++++ b/inc/native_lynx.h
+@@ -2,6 +2,8 @@
+ #define ALYNX_NATIVE_LYNX_H
+ 
+-typedef struct _HTParentAnchor HTParentAnchor;
+-const char *NativeDocumentTitle(HTParentAnchor *anchor, const char **guide, const char **node);
++#ifndef HTANCHOR_H
++struct _HTParentAnchor;
++#endif
++const char *NativeDocumentTitle(struct _HTParentAnchor *anchor, const char **guide, const char **node);
+ extern char NativeStartfile[2048];
+ extern int NativeImplicitHome;
+--- a/ui/native_ui.c
++++ b/ui/native_ui.c
+@@ -674,5 +674,5 @@
+     struct Gadget *gadget, *previous;
+     const ULONG images[] = {UPIMAGE, DOWNIMAGE};
+-    ULONG heights[2];
++    ULONG heights[2] = {0, 0};
+     int bottom = w->BorderBottom;
+     int top = w->BorderTop + 1;
+@@ -798,5 +798,5 @@
+ {
+     char buf[32], *p = buf, *end;
+-    long v[4];
++    long v[4] = {0, 0, 0, 0};
+     int i, length = GetVar(name, buf, sizeof(buf), GVF_GLOBAL_ONLY);
+ 
+@@ -1763,5 +1763,5 @@
+ }
+ 
+-void NativeSetAddress(const char *address, HTParentAnchor *anchor)
++void NativeSetAddress(const char *address, struct _HTParentAnchor *anchor)
+ {
+     const char *prefix = ALYNX_DISPLAY_NAME;
+--- a/src/HTAmigaGuide.c
++++ b/src/HTAmigaGuide.c
+@@ -446,5 +446,6 @@
+     *status = HT_NOT_LOADED;
+     if (file) {
+-        struct GuideInput input = {file, NULL, 0, 0};
++        struct GuideInput input = {0};
++        input.fp = file;
+         if (named_guide || has_guide_header(&input))
+             *status = render_guide(&input, filename, wanted, anchor, format, sink);
+@@ -461,5 +462,6 @@
+ {
+     int result;
+-    struct GuideInput input = {file, NULL, 0, 0};
++    struct GuideInput input = {0};
++    input.fp = file;
+ 
+     if (format != WWW_PRESENT || !has_guide_header(&input))
+--- a/inc/packed_document.inc
++++ b/inc/packed_document.inc
+@@ -38,5 +38,7 @@
+         *status = HT_NOT_LOADED;
+     } else if (length > 0) {
+-        struct GuideInput input = {NULL, data, length, 0};
++        struct GuideInput input = {0};
++        input.bytes = data;
++        input.size = length;
+         if (has_guide_header(&input)) {
+             if (query) {
+--- a/md4c/entity.c
++++ b/md4c/entity.c
+@@ -2176,5 +2176,7 @@
+ entity_lookup(const char* name, size_t name_size)
+ {
+-    ENTITY_KEY key = { name, name_size };
++    ENTITY_KEY key;
++    key.name = name;
++    key.name_size = name_size;
+ 
+     return bsearch(&key,
+--- a/md4c/md4c-html.c
++++ b/md4c/md4c-html.c
+@@ -31,7 +31,6 @@
+ 
+ 
+-#ifdef _WIN32
+-    #define snprintf _snprintf
+-#endif
++/* SAS/C has sprintf. Only the four fixed integer formats below use
++ * it. Even with ten digits per unsigned, the 64/128 byte buffers fit. */
+ 
+ /* For falling through case labels in switch statements. */
+@@ -277,5 +276,5 @@
+     }
+ 
+-    snprintf(buf, sizeof(buf), "<ol start=\"%u\">\n", det->start);
++    sprintf(buf, "<ol start=\"%u\">\n", det->start);
+     RENDER_VERBATIM(r, buf);
+ }
+@@ -394,5 +393,5 @@
+     char buf[128];
+ 
+-    snprintf(buf, sizeof(buf), "<sup><a href=\"#fn-%u\" id=\"fnref-%u-%u\">%u</a></sup>",
++    sprintf(buf, "<sup><a href=\"#fn-%u\" id=\"fnref-%u-%u\">%u</a></sup>",
+              det->id, det->id, det->ref_id, det->id);
+     render_verbatim(r, buf, (MD_SIZE) strlen(buf));
+@@ -404,5 +403,5 @@
+     char buf[64];
+ 
+-    snprintf(buf, sizeof(buf), "<li id=\"fn-%u\">\n", det->id);
++    sprintf(buf, "<li id=\"fn-%u\">\n", det->id);
+     render_verbatim(r, buf, (MD_SIZE) strlen(buf));
+ }
+@@ -417,5 +416,5 @@
+         if(ref_index > 1)
+             RENDER_VERBATIM(r, " ");
+-        snprintf(buf, sizeof(buf), "<a href=\"#fnref-%u-%u\" class=\"footnote-backref\">&#8617;</a>",
++        sprintf(buf, "<a href=\"#fnref-%u-%u\" class=\"footnote-backref\">&#8617;</a>",
+                  det->id, ref_index);
+         render_verbatim(r, buf, (MD_SIZE) strlen(buf));
+@@ -620,10 +619,10 @@
+         void* userdata, unsigned parser_flags, unsigned renderer_flags)
+ {
+-    MD_HTML render = { process_output, userdata, renderer_flags, 0, { 0 } };
++    MD_HTML render = {0};
+     int i;
+ 
+     MD_PARSER parser = {
+         0,
+-        parser_flags,
++        0,
+         enter_block_callback,
+         leave_block_callback,
+@@ -635,4 +634,9 @@
+     };
+ 
++    render.process_output = process_output;
++    render.userdata = userdata;
++    render.flags = renderer_flags;
++    parser.flags = parser_flags;
++
+     /* Build map of characters which need escaping. */
+     for(i = 0; i < 256; i++) {
+--- a/md4c/md4c.c
++++ b/md4c/md4c.c
+@@ -25,5 +25,8 @@
+ 
+ #include <limits.h>
+-#include <stdbool.h>
++/* C90 does not provide stdbool.h. These names are local to MD4C. */
++typedef int bool;
++#define false 0
++#define true 1
+ 
+ #include <stdio.h>
+@@ -148,5 +151,5 @@
+         MD_REF_DEF* ref_defs;
+         MD_FOOTNOTE_DEF* footnote_defs;
+-    };
++    } records;
+     unsigned def_size;
+     unsigned n_defs;
+@@ -1720,5 +1723,5 @@
+     unsigned n_entries;
+     unsigned alloc_entries;
+-    MD_LABEL_HASH_ENTRY* entries[];
++    MD_LABEL_HASH_ENTRY* entries[1];
+ };
+ 
+@@ -1765,6 +1768,6 @@
+         return false;
+ 
+-    return (MD_LABEL_HASH_ENTRY*) bucket < (MD_LABEL_HASH_ENTRY*) table->defs  ||
+-           (MD_LABEL_HASH_ENTRY*) bucket >= (MD_LABEL_HASH_ENTRY*)((char*)table->defs + table->n_defs * table->def_size);
++    return (MD_LABEL_HASH_ENTRY*) bucket < (MD_LABEL_HASH_ENTRY*) table->records.defs  ||
++           (MD_LABEL_HASH_ENTRY*) bucket >= (MD_LABEL_HASH_ENTRY*)((char*)table->records.defs + table->n_defs * table->def_size);
+ }
+ 
+@@ -1792,5 +1795,5 @@
+      */
+     for(i = 0; i < table->n_defs; i++) {
+-        MD_LABEL_HASH_ENTRY* entry = (MD_LABEL_HASH_ENTRY*) ((char*) table->defs + i * table->def_size);
++        MD_LABEL_HASH_ENTRY* entry = (MD_LABEL_HASH_ENTRY*) ((char*) table->records.defs + i * table->def_size);
+         void** p_bucket = &table->buckets[entry->hash % table->n_buckets];
+         MD_LABEL_HASH_LIST* list;
+@@ -1815,5 +1818,5 @@
+ 
+             /* Make the bucket complex, i.e. able to hold more entries. */
+-            list = (MD_LABEL_HASH_LIST*) malloc(sizeof(MD_LABEL_HASH_LIST) +
++            list = (MD_LABEL_HASH_LIST*) malloc(offsetof(MD_LABEL_HASH_LIST, entries) +
+                         2 * sizeof(MD_LABEL_HASH_ENTRY*));
+             if(list == NULL) {
+@@ -1839,5 +1842,5 @@
+             size_t alloc_entries = list->alloc_entries + list->alloc_entries / 2;
+             MD_LABEL_HASH_LIST* list_tmp = (MD_LABEL_HASH_LIST*) realloc(list,
+-                        sizeof(MD_LABEL_HASH_LIST) + alloc_entries * sizeof(MD_LABEL_HASH_ENTRY*));
++                        offsetof(MD_LABEL_HASH_LIST, entries) + alloc_entries * sizeof(MD_LABEL_HASH_ENTRY*));
+             if(list_tmp == NULL) {
+                 MD_LOG("realloc() failed.");
+@@ -1957,5 +1960,5 @@
+                 ? table->alloc_defs + table->alloc_defs / 2
+                 : 8);
+-        new_defs = realloc(table->defs, new_alloc_defs * table->def_size);
++        new_defs = realloc(table->records.defs, new_alloc_defs * table->def_size);
+         if(new_defs == NULL) {
+             MD_LOG("realloc() failed.");
+@@ -1963,9 +1966,9 @@
+         }
+ 
+-        table->defs = new_defs;
++        table->records.defs = new_defs;
+         table->alloc_defs = (unsigned) new_alloc_defs;
+     }
+ 
+-    entry = (MD_LABEL_HASH_ENTRY*)((char*)table->defs + table->n_defs * table->def_size);
++    entry = (MD_LABEL_HASH_ENTRY*)((char*)table->records.defs + table->n_defs * table->def_size);
+     memset(entry, 0, table->def_size);
+     entry->label = label;
+@@ -1989,6 +1992,6 @@
+     OFF dest_beg;
+     OFF dest_end;
+-    unsigned char label_needs_free : 1;
+-    unsigned char title_needs_free : 1;
++    unsigned label_needs_free : 1;
++    unsigned title_needs_free : 1;
+ };
+ 
+@@ -2163,6 +2166,6 @@
+ 
+     for(i = 0; i < ctx->footnote_hashtable.n_defs; i++)
+-        free(ctx->footnote_hashtable.footnote_defs[i].content_lines);
+-    free(ctx->footnote_hashtable.footnote_defs);
++        free(ctx->footnote_hashtable.records.footnote_defs[i].content_lines);
++    free(ctx->footnote_hashtable.records.footnote_defs);
+ }
+ 
+@@ -2692,5 +2695,5 @@
+ 
+     for(i = 0; i < ctx->ref_def_hashtable.n_defs; i++) {
+-        MD_REF_DEF* def = &ctx->ref_def_hashtable.ref_defs[i];
++        MD_REF_DEF* def = &ctx->ref_def_hashtable.records.ref_defs[i];
+ 
+         if(def->label_needs_free)
+@@ -2700,5 +2703,5 @@
+     }
+ 
+-    free(ctx->ref_def_hashtable.ref_defs);
++    free(ctx->ref_def_hashtable.records.ref_defs);
+ }
+ 
+@@ -2773,11 +2776,6 @@
+  */
+ struct MD_MARK_tag {
+-    union {
+-        struct {
+-            OFF beg;
+-            OFF end;
+-        };
+-        void* pointer; /* Dummy marks can sometimes store a pointer */
+-    };
++    OFF beg;
++    OFF end;
+ 
+     /* For unresolved openers, 'next' may be used to form a stack of
+@@ -2915,9 +2913,13 @@
+ /* Sometimes, we need to store a pointer into the mark. It can only happen
+  * for dummy marks. */
++/* beg and end are the first two OFF fields. Their combined size is a
++ * lower bound on the space before prev. SAS/C cannot fold offsetof here. */
++typedef char md_dummy_has_room[2 * sizeof(OFF) >= sizeof(void*) ? 1 : -1];
++
+ static void
+ md_mark_store_ptr(MD_CTX* ctx, int mark_index, void* ptr)
+ {
+     MD_ASSERT(ctx->marks[mark_index].ch == 'D');
+-    ctx->marks[mark_index].pointer = ptr;
++    memcpy(&ctx->marks[mark_index], &ptr, sizeof(ptr));
+ }
+ 
+@@ -2925,6 +2927,8 @@
+ md_mark_get_ptr(MD_CTX* ctx, int mark_index)
+ {
++    void* ptr;
+     MD_ASSERT(ctx->marks[mark_index].ch == 'D');
+-    return ctx->marks[mark_index].pointer;
++    memcpy(&ptr, &ctx->marks[mark_index], sizeof(ptr));
++    return ptr;
+ }
+ 
+@@ -5376,5 +5380,5 @@
+ 
+ struct MD_BLOCK_tag {
+-    MD_BLOCKTYPE type  :  8;
++    unsigned type      :  8;
+     unsigned flags     :  8;
+ 
+@@ -7249,5 +7253,5 @@
+ 
+     /* Sort defs by index so we emit in reference order. */
+-    qsort(ctx->footnote_hashtable.defs, ctx->footnote_hashtable.n_defs,
++    qsort(ctx->footnote_hashtable.records.defs, ctx->footnote_hashtable.n_defs,
+           sizeof(MD_FOOTNOTE_DEF), md_footnote_def_cmp_index);
+ 
+@@ -7255,5 +7259,5 @@
+ 
+     for(i = 0; i < ctx->footnote_hashtable.n_defs; i++) {
+-        MD_FOOTNOTE_DEF* def = &ctx->footnote_hashtable.footnote_defs[i];
++        MD_FOOTNOTE_DEF* def = &ctx->footnote_hashtable.records.footnote_defs[i];
+         if(def->index == 0)
+             break;

@@ -1,87 +1,106 @@
-# ALynx 2 with SAS/C 6.x
+# ALynx 2 with SAS/C 6.58
 
-This experimental project targets SAS/C 6.58 and a 68000. It takes the
-current patched Lynx 2.9.3 sources, character tables, Intuition UI and
-Markdown reader from the same revision as the GCC build. The compiler,
-its libraries and third-party SDKs are separate. No objects from GCC or
-Peter's old SAS/C libraries are linked into the browser.
+**Test 11 runs in WinUAE.** The 68000 build of `ALynxLocal` links Lynx
+2.9.3, libwww-FM 2.14, the native Intuition interface and the four local
+readers. The first successful executable was 1,277,076 bytes. See
+[results.md](results.md) for the comparison with GCC, the earlier HTChunk
+timings and the porting history.
 
-## First test on the Amiga
+## Generate the Amiga project on Linux or WSL
 
-Unpack the prepared ZIP on a hard disk, open a Shell and change to the
-ALynxSC drawer. Use your normal SAS/C installation with SC, SMake, SLink
-and the standard includes and libraries assigned. Start with just these
-commands, without any networking SDKs.
-
-    Stack 262144
-    smake check
-
-Expect `PASS HTChunk, 10000 records` and, where available, a clock reading.
-On failure save the **first** compiler diagnostic and the SC version.
-If SMake itself is the problem, run the SC command from the ChunkTest rule
-in SMakefile, then run ChunkTest.
-
-The probe compiles the original HTChunk.c from libwww. Small headers in
-probe/ supply only the allocation, tracing and type definitions needed by
-this test. It exercises buffer growth, block writes, UTF-8 output and
-termination. It verifies every byte before reporting success.
-
-With a ZIP prepared using --references, run the three programs from
-the same Shell under identical CPU, JIT, memory and disk settings.
-
-    ChunkTest
-    ChunkO2
-    ChunkOs
-    List Chunk#?
-
-ChunkTest is your SAS/C build. ChunkO2 and ChunkOs are stripped 68000
-GCC builds with clib2. Record file sizes and the median of several runs.
-Divide ticks by ticks/sec for each program. Timer resolution and runtime
-libraries can dominate this short test. These results tell us about the
-buffer workload only. For browser workloads see optimization.md in the
-parent directory of the repository project.
-
-## Moving on to the browser
-
-Install AmigaOS 3 NDK headers, AmiTCP-compatible bsdsocket headers, the
-AmiSSL 6.2 SDK and xfdmaster development headers. Add their include roots
-to SCOPTIONS or merge their include trees under sdk/ so files such as
-sdk/proto/amissl.h and sdk/proto/xfdmaster.h resolve. Keep the matching
-SAS/C pragmas. Old net.lib and usr.lib are not dependencies.
-
-    smake render
-    smake all
-
-The first target builds SGML, HTML, GridText, UCAux and HTChunk using the
-full browser headers. The second compiles all modules and links ALynx in
-the project drawer, alongside lynx.cfg and lynx_help. After editing a
-shared header remove the generated obj/#?.o files before rebuilding.
-For the first run keep the large Shell stack and try local pages first.
-
-    ALynx -dump -nolist TestDisplay.html
-    ALynx -term=screen TestMarkdown.md
-
-**Port status** — The SAS/C compiler has not yet been run. The project is
-ready for compiler diagnostics. Expect some porting work before a complete
-executable links and runs. Check C99 constructs in MD4C, the availability
-of snprintf and Unix file functions, and the SDK library-base declarations.
-The profile starts from cross-configure results with clib2-specific options
-removed. The socket adapter uses native BSD handles and the AmiSSL SDK's
-D1 workaround. Verify those calls on a 68020+ before testing HTTPS.
-Check AmigaDOS paths, file URLs, temporary files and offline startup too.
-The GCC browser remains the reference for features and behaviour.
-
-## Regenerating on a build host
-
-From the repository root, follow the parent README for the GCC toolchain
-and AMISSL_SDK. Use the exact fresh directory shown by build.sh in place
-of work.XXXXXX, and a new output directory. Keep the checkout unchanged
-between the two commands.
+Use the toolchain and AMISSL_SDK setup in the parent directory's README.
+From the repository root, build the integrated GCC port once. Keep the
+checkout unchanged while generating the SAS/C project.
 
     sh ports/lynx-2.9.3/build.sh
-    python3 ports/lynx-2.9.3/sasc/prepare.py build-gcc/lynx293/work.XXXXXX build-gcc/ALynxSC --references
+    python3 ports/lynx-2.9.3/sasc/prepare.py build-gcc/lynx293/work.XXXXXX build-gcc/ALynxSC11 --references
 
-The generator uses the object names as the source list and adds the
-native support files. It writes explicit SMake rules, ALynx.lnk and a
-ZIP with one ALynxSC drawer. Omit --references for a source-only project.
-No Python, configure, GCC or downloads are required on the Amiga.
+Replace `work.XXXXXX` with the parent of the ALynx drawer on the
+`Distro` line. Choose a new output drawer and ZIP name for each run.
+The generator stages the patched sources, generated character tables,
+test documents, help, configuration and explicit SMake and SLink rules.
+It applies the SAS/C patches only to the staged copy.
+
+Transfer `build-gcc/ALynxSC11.zip` to the Amiga. Omit `--references` to
+leave out the four prebuilt GCC probes and the compare target. No GCC
+objects or historical SAS/C libraries enter the browser link. The
+repository's automated distribution build still produces the GCC browser.
+
+## Build the local viewer on the Amiga
+
+Extract to a fresh drawer on a hard disk. Use SAS/C 6.58 with SC, SMake,
+SLink, standard includes and libraries assigned, and the AmigaOS 3 NDK.
+No network, AmiSSL or XFD development headers are needed on the Amiga.
+From the extracted drawer run
+
+    Stack 262144
+    smake local
+
+Use the explicit `local` target. Plain `smake` selects the experimental
+network build. The local target compiles 167 objects under `offline/`
+with `ALYNX_LOCAL`, then SLink reads `Local.lnk` to create `ALynxLocal`.
+Keep the large Shell stack for the tests. The minimum stack is unknown.
+
+After a compiler failure, keep the first diagnostic and run
+
+    Execute CheckLocal
+
+This optional script checks the remaining sources with the same flags.
+It skips existing offline objects, writes only `bench/CheckLocal.o` and
+continues through return code 20. Search for `FAILED`. If SLink fails,
+keep its full list of unresolved symbols instead. After changing shared
+headers, rebuild in a fresh drawer to avoid stale objects.
+
+## Check the result
+
+    List ALynxLocal
+    Version ALynxLocal FILE FULL
+    ALynxLocal -version
+    ALynxLocal -dump -nolist TestDisplay.html
+    ALynxLocal -dump -nolist TestMarkdown.md
+    ALynxLocal -dump Test.doc
+    ALynxLocal -dump TestGuide
+    ALynxLocal -term=screen TestDisplay.html
+
+Check the expected output in [results.md](results.md). In Own Screen,
+follow the second-page link, go Back and use Project > Open File on
+`TestGuide`. Follow its chapter link. Starting without a URL uses the
+local STARTFILE. Workbench Window, resize and Public Screen need separate
+checks on this SAS/C build.
+
+The local profile omits network transports, XFD unpacking, directory
+browsing, changing the working directory, writing bookmarks and saving a
+homepage. Test with the supplied local documents.
+
+## Isolate a build problem
+
+| SMake target | What it checks |
+| --- | --- |
+| `check` | Build and run ChunkTest on 10,000 verified HTChunk records. |
+| `compare` | Build BenchSC, then run it and the two GCC references three times each in rotating order. Requires `--references`. |
+| `BenchSC` | Build the longer SAS/C timing probe alone. |
+| `markdown` | Build and run MarkdownTest with MD4C, the entity table and HTML renderer. Expect `PASS Markdown, 10 checks`. |
+| `readers` | Compile HTAmigaGuide, HTAutoDoc and HTMarkdown. |
+| `render` | Compile SGML, HTML, GridText, UCAux and HTChunk with Lynx headers. |
+| `core` | Compile 35 modules including forms, history, configuration and startup. |
+| `libwww` | Compile 20 library modules including URL, anchor and MIME handling. |
+| `intuition`, `curses` | Compile three native UI modules and 78 other frontend objects independently. |
+| `frontend` | Run intuition followed by curses. |
+
+The reader, renderer, core and libwww checks use `ALYNX_RENDER_ONLY`
+and deliberately repeat compilation into `bench/` to avoid SMake timestamp
+problems. The frontend targets use `obj/`. Never mix objects between
+`bench/`, `offline/` and `obj/`.
+
+## Experimental network target
+
+`smake all` describes a 175-object build of `ALynx` with `ALynx.lnk`.
+It has not been validated with SAS/C. It needs AmiTCP-compatible socket
+headers, the AmiSSL 6.2 SDK and xfdmaster development headers with SAS/C
+pragmas. Add include roots to SCOPTIONS or put the trees under `sdk/`
+so that files such as `sdk/proto/amissl.h` resolve.
+
+Check library bases, Unix runtime dependencies, temporary files, native
+BSD handles and the AmiSSL D1 workaround. Verify offline startup before
+testing HTTP, then HTTPS on a 68020 or newer. The existing GCC browser
+remains the reference for network behaviour.

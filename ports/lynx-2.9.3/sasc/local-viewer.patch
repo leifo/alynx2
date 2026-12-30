@@ -1,0 +1,495 @@
+--- a/inc/lynx_cfg.h
++++ b/inc/lynx_cfg.h
+@@ -433,6 +433,14 @@
+ #else
+ #include <stdint.h>
+ #endif
++#ifdef ALYNX_LOCAL
++#define ALYNX_RENDER_ONLY 1
++#define DISABLE_FTP 1
++#define DISABLE_GOPHER 1
++#define DISABLE_FINGER 1
++#undef HAVE_DIRENT_H
++#undef HAVE_READDIR
++#endif
+ #ifdef ALYNX_RENDER_ONLY
+ #undef TIME_WITH_SYS_TIME
+ #undef HAVE_SYS_TIME_H
+--- a/inc/native_compat.h
++++ b/inc/native_compat.h
+@@ -4,9 +4,16 @@
+ #include <signal.h>
+ #include <proto/exec.h>
+ #include <proto/dos.h>
++#if defined(ALYNX_LOCAL) && defined(__GNUC__) && !defined(__SASC)
++#define UtilityBase __UtilityBase
++#endif
+ #include <proto/utility.h>
+ #include <clib/alib_protos.h>
+ #undef __regargs
+ #define __regargs
+ #define ALYNX_293 1
+ 
++#if defined(ALYNX_LOCAL) && defined(__GNUC__) && !defined(__SASC)
++extern void __check_abort(void);
++#define chkabort __check_abort
++#endif
+--- a/inc/native_io.c
++++ b/inc/native_io.c
+@@ -36,3 +36,15 @@
+     *colon = '/';
+     return 1;
+ }
++
++#ifdef ALYNX_LOCAL
++unsigned LocalTaskId(void)
++{
++    return (unsigned) FindTask(NULL);
++}
++void LocalDelay(unsigned seconds)
++{
++    while (seconds--)
++        Delay(50);
++}
++#endif
+--- a/inc/native_loop.inc
++++ b/inc/native_loop.inc
+@@ -11,7 +11,13 @@
+  * before Lynx can treat #, percent or question marks as URL syntax. */
+ void NativeFileURL(char **target, const char *path)
+ {
+-    char *escaped = HTEscape(path, URL_PATH);
++    char *escaped;
++#ifdef ALYNX_LOCAL
++    char local[LY_MAXPATH];
++    if (strchr(path, ':') && NativePath(path, local, sizeof(local)))
++        path = local;
++#endif
++    escaped = HTEscape(path, URL_PATH);
+     LYLocalFileToURL(target, escaped);
+     FREE(escaped);
+ }
+@@ -143,6 +149,13 @@
+ static char pending_homepage[LY_HOMEPAGE_SIZE];
+ static int homepage_changed;
+ 
++#ifdef ALYNX_LOCAL
++static int LYSaveHomepage(const char *url)
++{
++    (void)url;
++    return 0;
++}
++#else
+ static int write_homepage(FILE *input, FILE *output, const char *url)
+ {
+     char buffer[501];
+@@ -236,6 +249,8 @@
+     return ok;
+ }
+ 
++#endif
++
+ static int prepare_homepage(char *url, size_t size)
+ {
+     const char prefix[] = "http://";
+@@ -333,11 +348,15 @@
+     }
+     case NATIVE_SET_HOMEPAGE: {
+         char url[LY_HOMEPAGE_SIZE];
++#ifdef ALYNX_LOCAL
++        HTInfoMsg("Homepage settings are disabled in this offline test.");
++        return LYK_DO_NOTHING;
++#endif
+         if (no_goto || LYValidate || no_option_save) {
+             HTInfoMsg("Changing the homepage is disallowed.");
+             return LYK_DO_NOTHING;
+         }
+-        snprintf(url, sizeof(url), "%s", NonNull(homepage));
++        LYStrNCpy(url, NonNull(homepage), sizeof(url) - 1);
+         if (NativePrompt("Set Homepage", "OK", url, sizeof(url), NULL, 0, 1)) {
+             if (prepare_homepage(url, sizeof(url))) {
+                 strcpy(pending_homepage, url);
+@@ -358,7 +377,8 @@
+             NativeSearchHelp();
+             return LYK_DO_NOTHING;
+         }
+-        snprintf(title, sizeof(title), "Search %s", engine);
++        strcpy(title, "Search ");
++        LYStrNCpy(title + 7, engine, sizeof(title) - 8);
+         if (NativePrompt(title, "Search", query, sizeof(query), NULL, 0, 0) &&
+             LYWebSearchRequest(query, &url, &post)) {
+             native_visit(url, post, force_load);
+--- a/inc/userdefs.h
++++ b/inc/userdefs.h
+@@ -1659,7 +1659,9 @@
+  * enabled, user will be able to visit any directory and view any file allowed
+  * according to file permissions or ACLs.
+  */
++#ifndef ALYNX_LOCAL
+ #define SUPPORT_CHDIR
++#endif
+ 
+ /*****************************
+  * MARK_HIDDEN_LINKS controls whether hidden links are shown with the title
+--- a/src/HTFWriter.c
++++ b/src/HTFWriter.c
+@@ -873,8 +873,10 @@
+ #ifdef VMS
+ 	    LYSystem(me->remove_command);
+ #else
+-	    (void) chmod(me->remove_command, 0600);	/* Ignore errors */
+-	    if (0 != unlink(me->remove_command)) {
++#ifndef ALYNX_LOCAL
++            (void) chmod(me->remove_command, 0600);	/* Ignore errors */
++#endif
++	    if (0 != remove(me->remove_command)) {
+ 		char buf[560];
+ 
+ 		sprintf(buf, "%.60s '%.400s': %.60s",
+--- a/src/LYBookmark.c
++++ b/src/LYBookmark.c
+@@ -363,6 +363,12 @@
+ void save_bookmark_link(const char *address,
+ 			const char *title)
+ {
++#ifdef ALYNX_LOCAL
++    /* The test viewer must not rewrite existing bookmarks via ftruncate. */
++    (void) address;
++    (void) title;
++    HTAlert("Saving bookmarks is disabled in this offline test.");
++#else
+     FILE *fp;
+     BOOLEAN first_time = FALSE;
+     const char *filename;
+@@ -734,6 +740,7 @@
+     FREE(bookmark_URL);
+     LYMBM_statusline(OPERATION_DONE);
+     LYSleepMsg();
++#endif
+ }
+ 
+ /*
+@@ -745,6 +752,11 @@
+ void remove_bookmark_link(int cur,
+ 			  char *cur_bookmark_page)
+ {
++#ifdef ALYNX_LOCAL
++    (void) cur;
++    (void) cur_bookmark_page;
++    HTAlert("Deleting bookmarks is disabled in this offline test.");
++#else
+     FILE *fp, *nfp;
+     char *buf = NULL;
+     int n;
+@@ -977,6 +989,7 @@
+     } else {
+ 	(void) LYRemoveTemp(newfile);
+     }
++#endif
+ }
+ 
+ /*
+--- a/src/LYCurses.c
++++ b/src/LYCurses.c
+@@ -2184,8 +2184,8 @@
+     int y, x;
+     size_t inx;
+ 
+-    (void) y;
+-    (void) y0;
++    (void) sizeof(y);
++    (void) sizeof(y0);
+ #ifdef USE_CURSES_PADS
+     /*
+      * If we've configured to use pads for left/right scrolling, that can
+--- a/src/LYMain.c
++++ b/src/LYMain.c
+@@ -1342,7 +1342,10 @@
+ 	StrAllocCat(lynx_temp_space, ":");
+     }
+ #else
+-    LYAddPathSep(&lynx_temp_space);
++#ifdef ALYNX_LOCAL
++    if (*lynx_temp_space && lynx_temp_space[strlen(lynx_temp_space)-1] != ':')
++#endif
++        LYAddPathSep(&lynx_temp_space);
+     StrAllocCopy(lynx_temp_space, HTSYS_name(lynx_temp_space));
+ #endif /* VMS */
+ 
+@@ -1541,8 +1544,10 @@
+ 	StrAllocCopy(lynx_cfg_file, LYNX_CFG_FILE);
+ 
+ #ifndef _WINDOWS		/* avoid the whole ~ thing for now */
++#ifndef ALYNX_LOCAL
+     if (lynx_cfg_file[0] != '/' && NativePath(lynx_cfg_file, filename, sizeof(filename)))
+         StrAllocCopy(lynx_cfg_file, filename);
++#endif
+     LYTildeExpand(&lynx_cfg_file, FALSE);
+ #endif
+ 
+--- a/src/LYStrings.c
++++ b/src/LYStrings.c
+@@ -6242,7 +6242,7 @@
+     const char **items;
+     int i, accepted, count = history ? HTList_count(history) : 0;
+ 
+-    snprintf(buffer, sizeof(buffer), "%s", isBEmpty(previous) ? "" : previous->str);
++    LYStrNCpy(buffer, isBEmpty(previous) ? "" : previous->str, sizeof(buffer) - 1);
+     items = count ? malloc(count * sizeof(*items)) : NULL;
+     if (!items)
+         count = 0;
+--- a/src/LYUtils.c
++++ b/src/LYUtils.c
+@@ -74,7 +74,12 @@
+ #ifdef _WINDOWS			/* 1998/04/30 (Thu) 19:04:25 */
+ #define GETPID()	(unsigned) (getpid() & 0xffff)
+ #else
++#ifdef ALYNX_LOCAL
++extern unsigned LocalTaskId(void);
++#define GETPID() LocalTaskId()
++#else
+ #define GETPID()	(unsigned) getpid()
++#endif
+ #endif /* _WINDOWS */
+ 
+ #ifdef FNAMES_8_3
+@@ -1663,6 +1668,9 @@
+  */
+ int LYReopenInput(void)
+ {
++#ifdef ALYNX_LOCAL
++    return 0; /* The Intuition window owns its input. */
++#else
+     int result = 0;
+     int fd;
+ 
+@@ -1709,6 +1717,7 @@
+ 	}
+     }
+     return result;
++#endif
+ }
+ 
+ /*
+@@ -1719,6 +1728,9 @@
+  */
+ int LYConsoleInputFD(int need_selectable)
+ {
++#ifdef ALYNX_LOCAL
++    return need_selectable ? INVSOC : fileno(stdin);
++#else
+     int fd = INVSOC;
+ 
+ #ifdef USE_SLANG
+@@ -1743,6 +1755,7 @@
+ 	}
+     }
+     return fd;
++#endif
+ }
+ 
+ static int fake_zap = 0;
+@@ -1843,6 +1856,8 @@
+ 	return (FALSE);
+ #endif /* DJGPP_KEYHANDLER */
+ 
++#elif defined(ALYNX_LOCAL)
++    return FALSE; /* No sockets to poll. */
+ #else /* Unix curses: */
+     {
+ 	struct timeval socket_timeout;
+@@ -5091,7 +5106,9 @@
+ {
+     char *result;
+ 
+-#ifdef HAVE_GETCWD
++#ifdef ALYNX_LOCAL
++    result = NativePath("", pathname, LY_MAXPATH) ? pathname : NULL;
++#elif defined(HAVE_GETCWD)
+     result = getcwd(pathname, (size_t) LY_MAXPATH);
+ #else
+     result = getwd(pathname);
+--- a/ui/native_ui.h
++++ b/ui/native_ui.h
+@@ -34,7 +34,9 @@
+ int NativeSelectPublic(enum NativeAction action);
+ int NativePrompt(const char *title, const char *accept, char *buffer, int size,
+                  const char *const *history, int count, int paste_enabled);
++#if !defined(HTANCHOR_H) && !defined(ALYNX_NATIVE_LYNX_H)
+ struct _HTParentAnchor;
++#endif
+ void NativeSetAddress(const char *address, struct _HTParentAnchor *anchor);
+ void NativeMarkLink(int row, int col, int length, int selected);
+ void NativeMarkField(int row, int col, int length, int active);
+--- a/www/HTAccess.c
++++ b/www/HTAccess.c
+@@ -185,6 +185,9 @@
+ 
+ static void HTAccessInit(void)	/* Call me once */
+ {
++#ifdef ALYNX_LOCAL
++    HTRegisterProtocol(&HTFile);
++#else
+     HTRegisterProtocol(&HTTP);
+     HTRegisterProtocol(&HTTPS);
+     HTRegisterProtocol(&HTFile);
+@@ -215,6 +218,7 @@
+     HTRegisterProtocol(&HTWAIS);
+ #endif /* DIRECT_WAIS */
+ #endif /* !DECNET */
++#endif /* ALYNX_LOCAL */
+     LYRegisterLynxProtocols();
+ }
+ #endif /* !NO_INIT */
+--- a/www/HTFile.c
++++ b/www/HTFile.c
+@@ -409,14 +409,16 @@
+ 	    case _S_IFIFO:
+ 		type = 'p';
+ 		break;
+-#else
++#elif defined(S_IFIFO)
+ 	    case S_IFIFO:
+ 		type = 'p';
+ 		break;
+ #endif
++#ifdef S_IFCHR
+ 	    case S_IFCHR:
+ 		type = 'c';
+ 		break;
++#endif
+ 	    case S_IFDIR:
+ 		type = 'd';
+ 		break;
+@@ -717,6 +719,16 @@
+ 	    (0 == strcasecomp(host, "localhost")) || !*host) {
+ 	    CTRACE((tfp, "Node `%s' means path `%s'\n", name, path));
+ 	    StrAllocCopy(result, HTSYS_name(path));
++#ifdef ALYNX_LOCAL
++            /* Convert a local /volume/file URL to the SAS/C DOS path. */
++            if (result && result[0] == '/') {
++                char *sep = strchr(result + 1, '/');
++                if (sep && sep > result + 1 && !strchr(result, ':')) {
++                    *sep = ':';
++                    memmove(result, result + 1, strlen(result));
++                }
++            }
++#endif
+ 	} else if (WWW_prefix) {
+ 	    HTSprintf0(&result, "%s%s%s", "/Net/", host, path);
+ 	    CTRACE((tfp, "Node `%s' means file `%s'\n", name, result));
+@@ -1814,7 +1826,7 @@
+ 	} else
+ #endif
+ 
+-#if !defined (VMS)
++#if !defined (VMS) && !defined(ALYNX_LOCAL)
+ 	{
+ 	    /*
+ 	     * On Unix, if it's not ftp and the directory cannot be read, don't
+@@ -3031,7 +3043,9 @@
+ 
+     if (!HTSecure) {		/* try local file system */
+ 	char *localname = HTLocalName(addr);
++#ifdef HAVE_READDIR
+         struct stat dir_info;
++#endif
+ 
+         if (localname && LYisLocalFile(addr) &&
+             (HTTryPackedDocument(addr, localname, format, anchor, format_out, sink, &status) ||
+@@ -3329,6 +3343,10 @@
+ #endif
+ static int VerifyProgram(const char *path)
+ {
++#ifdef ALYNX_LOCAL
++    (void) path;
++    return -1; /* No external viewers in the local test. */
++#else
+     int result = 0;
+     struct stat info;
+ 
+@@ -3342,6 +3360,7 @@
+ 	}
+     }
+     return result;
++#endif
+ }
+ #endif
+ 
+--- a/www/HTFormat.c
++++ b/www/HTFormat.c
+@@ -244,6 +244,7 @@
+  */
+ #define INPUT_BUFFER_SIZE 4096	/* Tradeoff */
+ static char input_buffer[INPUT_BUFFER_SIZE];
++#ifndef ALYNX_LOCAL
+ static char *input_pointer;
+ static char *input_limit;
+ static int input_file_number;
+@@ -327,6 +328,7 @@
+     return FROMASCII(ch);
+ }
+ #endif /* USE_SSL */
++#endif /* !ALYNX_LOCAL */
+ 
+ /* Match maintype to any MIME type starting with maintype, for example:
+  * image/gif should match image
+@@ -712,6 +714,7 @@
+ #endif /* DISP_PARTIAL */
+ }
+ 
++#ifndef ALYNX_LOCAL
+ /*	Push data from a socket down a stream
+  *	-------------------------------------
+  *
+@@ -940,6 +943,7 @@
+     HTFinishDisplayPartial();
+     return (rv);
+ }
++#endif /* !ALYNX_LOCAL */
+ 
+ /*	Push data from a file pointer down a stream
+  *	-------------------------------------
+@@ -1594,6 +1598,7 @@
+ }
+ #endif /* USE_ZSTD */
+ 
++#ifndef ALYNX_LOCAL
+ /*	Push data from a socket down a stream STRIPPING CR
+  *	--------------------------------------------------
+  *
+@@ -1701,6 +1706,7 @@
+     return rv;
+     /* Originally:  full: HT_LOADED;  partial: HT_INTERRUPTED;  no bytes: -1 */
+ }
++#endif /* !ALYNX_LOCAL */
+ 
+ /*	Parse a file given format and file pointer
+  *
+--- a/www/HTTCP.h
++++ b/www/HTTCP.h
+@@ -23,7 +23,9 @@
+  *           returns a pointer to a static string which must be copied if
+  *                it is to be kept.
+  */
++#ifndef ALYNX_LOCAL
+     extern const char *HTInetString(LY_SOCKADDR * mysin);
++#endif
+ 
+ /*      Encode INET status (as in sys/errno.h)                    inet_status()
+  *      ------------------
+--- a/www/HTUtils.h
++++ b/www/HTUtils.h
+@@ -705,7 +705,12 @@
+ #define CTRACE(p)         ((void)((TRACE) && ( LY_SHOWWHERE fprintf p )))
+ #define CTRACE2(m,p)      ((void)((m)     && ( LY_SHOWWHERE fprintf p )))
+ #define tfp TraceFP()
++#ifdef ALYNX_LOCAL
++extern void LocalDelay(unsigned seconds);
++#define CTRACE_SLEEP(secs) if (TRACE && LYTraceLogFP == NULL) LocalDelay((unsigned)secs)
++#else
+ #define CTRACE_SLEEP(secs) if (TRACE && LYTraceLogFP == NULL) sleep((unsigned)secs)
++#endif
+ #define CTRACE_FLUSH(fp)   if (TRACE) fflush(fp)
+ 
+ #include <www_tcp.h>

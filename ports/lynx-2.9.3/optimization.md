@@ -11,6 +11,10 @@ These measurements are from 30 December 2026 on the
 The earlier libnix browser built by the top-level `Makefile.gcc` retains
 its own settings.
 
+For the separate offline executable comparison and WinUAE HTChunk
+timings, see [SAS/C Test 11](sasc/results.md). That experiment uses a
+different module list and uniform GCC optimisation levels without LTO.
+
 ## Where the time goes
 
 We sampled the emulated program counter at intervals of roughly 2,800 to

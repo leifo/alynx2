@@ -27,6 +27,9 @@ For a quick offline test, unpack the browser ZIP and run
 [2.9.3 build and test instructions](ports/lynx-2.9.3/README.md) for Linux and WSL.
 The [porting notes](ports/lynx-2.9.3/portingnotes.md) cover the core upgrade.
 
+The [SAS/C 6.58 project](ports/lynx-2.9.3/sasc/README.md) builds a separate
+68000 offline viewer. See the [WinUAE results and GCC comparison](ports/lynx-2.9.3/sasc/results.md).
+
 The [classic build](GCC-BUILD.md) uses `Makefile.gcc` and the earlier core with
 HTML and character tables from Lynx 2.5 (02.05.1996).
 

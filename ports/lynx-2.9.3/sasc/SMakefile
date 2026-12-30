@@ -1,4 +1,4 @@
-# Run from the prepared ALynxSC drawer. prepare.py appends the browser rules.
+# Run from the prepared project drawer. prepare.py appends the browser rules.
 all: ALynx
 
 check: ChunkTest
@@ -6,3 +6,21 @@ check: ChunkTest
 
 ChunkTest: probe/ChunkTest.c probe/HTChunk.c probe/HTChunk.h probe/HTUtils.h probe/UCMap.h probe/LYLeaks.h
 	sc RESOPT CPU=68000 OPTIMIZE NOICONS INCLUDEDIR=probe LINK PROGRAMNAME=ChunkTest probe/ChunkTest.c
+
+BenchSC: probe/ChunkTest.c probe/HTChunk.c probe/HTChunk.h probe/HTUtils.h probe/UCMap.h probe/LYLeaks.h
+	sc RESOPT CPU=68000 OPTIMIZE NOICONS INCLUDEDIR=probe DEFINE ALYNX_BENCH LINK PROGRAMNAME=BenchSC probe/ChunkTest.c
+
+# Reader objects are isolated from the normal browser link, like render.
+readers:
+	sc DEFINE ALYNX_RENDER_ONLY OBJECTNAME=bench/HTAmigaGuide.o src/HTAmigaGuide.c
+	sc DEFINE ALYNX_RENDER_ONLY OBJECTNAME=bench/HTAutoDoc.o src/HTAutoDoc.c
+	sc DEFINE ALYNX_RENDER_ONLY OBJECTNAME=bench/HTMarkdown.o src/HTMarkdown.c
+
+# Standalone Markdown parser and HTML renderer. No SDK or network needed.
+markdown:
+	sc OBJECTNAME=bench/entity.o md4c/entity.c
+	sc OBJECTNAME=bench/md4c.o md4c/md4c.c
+	sc OBJECTNAME=bench/md4c-html.o md4c/md4c-html.c
+	sc OBJECTNAME=bench/MarkdownTest.o probe/MarkdownTest.c
+	slink NOICONS STRIPDEBUG WITH Markdown.lnk
+	MarkdownTest

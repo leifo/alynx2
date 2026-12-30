@@ -1,0 +1,330 @@
+--- a/native_ui.c
++++ b/native_ui.c
+@@ -160,4 +160,16 @@
+ };
+ 
++/* SAS/C 6.58 has no compound literals. Each argument is evaluated once. */
++static void set_menu_entry(struct NewMenu *entry, UBYTE type, STRPTR label,
++                           UWORD flags, LONG exclude, APTR action)
++{
++    entry->nm_Type = type;
++    entry->nm_Label = label;
++    entry->nm_CommKey = NULL;
++    entry->nm_Flags = flags;
++    entry->nm_MutualExclude = exclude;
++    entry->nm_UserData = action;
++}
++
+ static struct Menu *create_browser_menu(int own)
+ {
+@@ -169,50 +181,45 @@
+ 
+     memcpy(menus, browser_menu, sizeof(browser_menu));
+-    *next++ = (struct NewMenu){NM_SUB, "Clone Workbench Mode", NULL,
+-                              CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH)};
+-    *next++ = (struct NewMenu){NM_SUB, "Choose Screen Mode...", NULL, 0, 0,
+-                              ACTION(NATIVE_SCREEN_MODE)};
+-    *next++ = (struct NewMenu){NM_SUB, "Only 8-bit Modes", NULL,
+-                              CHECKIT | MENUTOGGLE | (only_8bit_modes ? CHECKED : 0), 0,
+-                              ACTION(NATIVE_MODE_FILTER)};
+-    *next++ = (struct NewMenu){NM_SUB, "Choose Public Screen...", NULL, 0, 0,
+-                              ACTION(NATIVE_CHOOSE_PUBLIC)};
+-    *next++ = (struct NewMenu){NM_SUB, "Reset Window", NULL,
+-                              own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW)};
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Clone Workbench Mode",
++                   CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH));
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Choose Screen Mode...",
++                   0, 0, ACTION(NATIVE_SCREEN_MODE));
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Only 8-bit Modes",
++                   CHECKIT | MENUTOGGLE | (only_8bit_modes ? CHECKED : 0), 0, ACTION(NATIVE_MODE_FILTER));
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Choose Public Screen...",
++                   0, 0, ACTION(NATIVE_CHOOSE_PUBLIC));
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Reset Window",
++                   own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW));
+ #ifdef ALYNX_DOC_STYLES
+     {
+         static const char *const labels[] = {"Use WB Palette", "MagicWB", "NComm ANSI", "ALynx"};
+-        *next++ = (struct NewMenu){NM_ITEM, "Colour Scheme", NULL, 0, 0, NULL};
++        set_menu_entry(next++, NM_ITEM, (STRPTR)"Colour Scheme", 0, 0, NULL);
+         for (i = 0; i <= SCHEME_ALYNX; ++i)
+-            *next++ = (struct NewMenu){NM_SUB, (STRPTR)labels[i], NULL,
++            set_menu_entry(next++, NM_SUB, (STRPTR)labels[i],
+                 CHECKIT | (i == scheme ? CHECKED : 0), 15UL & ~(1UL << i),
+-                ACTION(NATIVE_SCHEME_FIRST + i)};
+-    }
+-#endif
+-    *next++ = (struct NewMenu){NM_ITEM, "Search Settings", NULL, 0, 0, NULL};
++                ACTION(NATIVE_SCHEME_FIRST + i));
++    }
++#endif
++    set_menu_entry(next++, NM_ITEM, (STRPTR)"Search Settings", 0, 0, NULL);
+     for (i = 0; i < count; ++i) {
+-        *next++ = (struct NewMenu){
+-            NM_SUB, (STRPTR)LYWebSearchName(i), NULL,
+-            CHECKIT | (i == LYWebSearchCurrent() ? CHECKED : 0),
+-            engine_mask & ~(1UL << i), ACTION(NATIVE_SEARCH_ENGINE_FIRST + i)
+-        };
++        set_menu_entry(next++, NM_SUB, (STRPTR)LYWebSearchName(i),
++                   CHECKIT | (i == LYWebSearchCurrent() ? CHECKED : 0), engine_mask & ~(1UL << i), ACTION(NATIVE_SEARCH_ENGINE_FIRST + i));
+     }
+     if (count)
+-        *next++ = (struct NewMenu){NM_SUB, NM_BARLABEL, NULL, 0, 0, NULL};
+-    *next++ = (struct NewMenu){NM_SUB, "Configure in lynx.cfg...", NULL, 0, 0,
+-                              ACTION(NATIVE_SEARCH_CONFIG)};
+-    *next++ = (struct NewMenu){NM_ITEM, "Other Settings", NULL, 0, 0, NULL};
+-    *next++ = (struct NewMenu){NM_SUB, "Set Homepage...", NULL, 0, 0,
+-                              ACTION(NATIVE_SET_HOMEPAGE)};
+-    *next++ = (struct NewMenu){NM_SUB, "Warning Delay...", NULL, 0, 0,
+-                              ACTION(NATIVE_WARNING_DELAY)};
++        set_menu_entry(next++, NM_SUB, NM_BARLABEL, 0, 0, NULL);
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Configure in lynx.cfg...",
++                   0, 0, ACTION(NATIVE_SEARCH_CONFIG));
++    set_menu_entry(next++, NM_ITEM, (STRPTR)"Other Settings", 0, 0, NULL);
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Set Homepage...",
++                   0, 0, ACTION(NATIVE_SET_HOMEPAGE));
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Warning Delay...",
++                   0, 0, ACTION(NATIVE_WARNING_DELAY));
+ #ifdef ALYNX_DOC_STYLES
+-    *next++ = (struct NewMenu){NM_SUB, "Beep on Prompt", NULL,
+-        CHECKIT | MENUTOGGLE | (beep_on_prompt ? CHECKED : 0), 0, ACTION(NATIVE_BEEP)};
+-#endif
+-    *next++ = (struct NewMenu){NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL};
+-    *next++ = (struct NewMenu){NM_ITEM, "Save Settings", NULL, 0, 0,
+-                              ACTION(NATIVE_SAVE)};
+-    *next = (struct NewMenu){NM_END, NULL, NULL, 0, 0, NULL};
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Beep on Prompt",
++        CHECKIT | MENUTOGGLE | (beep_on_prompt ? CHECKED : 0), 0, ACTION(NATIVE_BEEP));
++#endif
++    set_menu_entry(next++, NM_ITEM, NM_BARLABEL, 0, 0, NULL);
++    set_menu_entry(next++, NM_ITEM, (STRPTR)"Save Settings", 0, 0, ACTION(NATIVE_SAVE));
++    set_menu_entry(next, NM_END, NULL, 0, 0, NULL);
+     return CreateMenus(menus, TAG_DONE);
+ }
+@@ -265,10 +272,6 @@
+     if (from <= 65535 && to <= 65535)
+         return ((unsigned long)value * to + from / 2) / from;
+-#ifdef __GNUC__
+-    return ((unsigned long long)value * to + from / 2) / from;
+-#else
+     /* SAS/C has no 64-bit integer type. */
+     return (int)((double)value * to / from + 0.5);
+-#endif
+ }
+ 
+@@ -569,11 +572,8 @@
+ #endif
+     /* Default screen palette: grey, black, white, blue. */
+-    static const UWORD pens[] = {
+-        [DETAILPEN] = 0, [BLOCKPEN] = 1,
+-        [TEXTPEN] = 1, [SHINEPEN] = 2, [SHADOWPEN] = 1,
+-        [FILLPEN] = 3, [FILLTEXTPEN] = 1, [BACKGROUNDPEN] = 0,
+-        [HIGHLIGHTTEXTPEN] = 3,
+-        [BARDETAILPEN] = 1, [BARBLOCKPEN] = 2, [BARTRIMPEN] = 1,
+-        [BARTRIMPEN + 1] = 0xffff
++    static const UWORD pens[BARTRIMPEN + 2] = {
++        0, 1, 1, 2, 1,    /* DETAIL, BLOCK, TEXT, SHINE, SHADOW */
++        3, 1, 0, 3,       /* FILL, FILLTEXT, BACKGROUND, HIGHLIGHTTEXT */
++        1, 2, 1, 0xffff   /* BARDETAIL, BARBLOCK, BARTRIM, end */
+     };
+ 
+@@ -731,5 +731,9 @@
+     const UWORD *pens = info->dri_Pens;
+     int i;
+-    const UWORD accent[] = {pens[HIGHLIGHTTEXTPEN], pens[FILLPEN], pens[SHINEPEN]};
++    UWORD accent[3];
++
++    accent[0] = pens[HIGHLIGHTTEXTPEN];
++    accent[1] = pens[FILLPEN];
++    accent[2] = pens[SHINEPEN];
+ 
+     view->link_pen = view->text_pen;
+@@ -1735,4 +1739,23 @@
+ }
+ 
++/* SAS/C 6.58 has no C99 snprintf. Keep the title bounded even for
++ * long file names, Guide titles and URLs with user information. */
++static void sc_title(char *dest, const char *prefix, const char *name,
++                     size_t count, const char *suffix)
++{
++    size_t room, len;
++
++    strcpy(dest, prefix); /* fixed ALYNX_DISPLAY_NAME */
++    strcat(dest, " - ");
++    len = strlen(dest);
++    room = TITLE_PART_SIZE - 1 - len;
++    if (count > room)
++        count = room;
++    memcpy(dest + len, name, count);
++    dest[len + count] = '\0';
++    if (suffix && room > count)
++        strncat(dest, suffix, room - count);
++}
++
+ void NativeSetAddress(const char *address, HTParentAnchor *anchor)
+ {
+@@ -1757,5 +1780,5 @@
+         strcpy(left, prefix);
+     } else if (guide) {
+-        snprintf(left, sizeof(left), "%s - %s", prefix, guide);
++        sc_title(left, prefix, guide, strlen(guide), NULL);
+         heading = node;
+     } else if (!strnicmp(name, "file://localhost/", 17)) {
+@@ -1766,5 +1789,5 @@
+                 name = p + 1;
+         length = end - name;
+-        snprintf(left, sizeof(left), "%s - %.*s", prefix, length, name);
++        sc_title(left, prefix, name, length, NULL);
+     } else {
+         const char *scheme = strstr(name, "://");
+@@ -1772,8 +1795,7 @@
+         const char *at = authority ? memchr(authority, '@', strcspn(authority, "/?#")) : NULL;
+         if (at)
+-            snprintf(left, sizeof(left), "%s - %.*s%s",
+-                     prefix, (int)(authority - name), name, at + 1);
++            sc_title(left, prefix, name, authority - name, at + 1);
+         else
+-            snprintf(left, sizeof(left), "%s - %s", prefix, name);
++            sc_title(left, prefix, name, strlen(name), NULL);
+     }
+     align_title(&display, left, heading, title);
+@@ -2054,9 +2076,11 @@
+ {
+     struct ScreenModeRequester *requester;
+-    struct Hook mode_filter = {.h_Entry = (HOOKFUNC)filter_screen_mode};
++    struct Hook mode_filter;
+     ULONG mode = configured_own_mode();
+     BOOL accepted;
+     int result = 0;
+ 
++    memset(&mode_filter, 0, sizeof(mode_filter));
++    mode_filter.h_Entry = (HOOKFUNC)filter_screen_mode;
+     if (only_8bit_modes && screen_mode_depth(mode) > MAX_INDEXED_DEPTH)
+         mode = INVALID_ID;
+@@ -2190,5 +2214,6 @@
+                 GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+         return 0;
+-    length = snprintf(warning_delay, sizeof(warning_delay), "%d", LYWarningDelayMs);
++    /* A signed 32-bit integer and terminator fit in 12 bytes. */
++    length = sprintf(warning_delay, "%d", LYWarningDelayMs);
+     return SetVar(LY_WARNING_DELAY_PREFS, warning_delay, length,
+                   GVF_GLOBAL_ONLY | GVF_SAVE_VAR) != 0;
+@@ -2196,5 +2221,5 @@
+ 
+ static int requester(const char *title, const char *format, const char *buttons,
+-                     CONST_APTR args)
++                     APTR args)
+ {
+     struct EasyStruct request;
+@@ -2202,7 +2227,7 @@
+     request.es_StructSize = sizeof(request);
+     request.es_Flags = 0;
+-    request.es_Title = title;
+-    request.es_TextFormat = format;
+-    request.es_GadgetFormat = buttons;
++    request.es_Title = (STRPTR)title;
++    request.es_TextFormat = (STRPTR)format;
++    request.es_GadgetFormat = (STRPTR)buttons;
+     return EasyRequestArgs(display.window, &request, NULL, args);
+ }
+@@ -2259,8 +2284,9 @@
+ {
+     char *text = decode_mail_address(address, length);
+-    ULONG args[] = { (ULONG)preview };
++    ULONG args[1];
+     const char *format = *preview ? "Open this address in your mail program:\n\n%s"
+                                    : "This mail link has no recipient.";
+ 
++    args[0] = (ULONG)preview;
+     if (requester(ALYNX_DISPLAY_NAME " - Mail Link", format,
+                   text ? "Copy Address|OK" : "OK", args) == 1 &&
+@@ -2274,6 +2300,6 @@
+     char title[40], value[16];
+ 
+-    snprintf(title, sizeof(title), "Warning Delay (0-%d ms)", LY_WARNING_DELAY_MAX_MS);
+-    snprintf(value, sizeof(value), "%d", LYWarningDelayMs);
++    sprintf(title, "Warning Delay (0-%d ms)", LY_WARNING_DELAY_MAX_MS);
++    sprintf(value, "%d", LYWarningDelayMs);
+     while (NativePrompt(title, "OK", value, sizeof(value), NULL, 0, 0)) {
+         if (LYSetWarningDelay(value))
+--- a/wgetch.c
++++ b/wgetch.c
+@@ -256,5 +256,6 @@
+ #endif
+   if(CursesType == AMMS_CURSES) {
+-#ifdef __GNUC__
++    /* ALynx 2 does not ship the old AMMS console or its key codes. */
++#if defined(__GNUC__) || defined(ALYNX_293)
+     return ERR;
+ #else
+--- a/acurses.h
++++ b/acurses.h
+@@ -168,5 +168,5 @@
+ extern int CursesDelay;
+ extern char CursesANSIColors[16];
+-extern char CursesResetColor[3]; // CUST,ANSI,AMMS
++extern char CursesResetColor[3]; /* CUST,ANSI,AMMS */
+ extern char *ENV_CURSESTYPE;
+ extern char *ENV_LINES;
+--- a/_data.c
++++ b/_data.c
+@@ -109,7 +109,7 @@
+ 
+ char CursesResetColor[3] = {
+-7, // CUST_CURSES
+-1, // ANSI_CURSES
+-7  // AMMS_CURSES
++7, /* CUST_CURSES */
++1, /* ANSI_CURSES */
++7  /* AMMS_CURSES */
+ };
+ 
+--- a/_doecho.c
++++ b/_doecho.c
+@@ -103,5 +103,5 @@
+       if(WinPtr->LnArry[CursorLine].ATTRS[CursorCol] & A_STANDOUT)
+ 	Buffer[2] = '7';
+-      write(1, Buffer, strlen(Buffer)); // WWW_FIX Tue Jul  4 13:33:07 1995 was missing
++      write(1, Buffer, strlen(Buffer)); /* WWW_FIX Tue Jul  4 13:33:07 1995 was missing */
+     }
+     write(1, &c, 1);
+--- a/_togcur.c
++++ b/_togcur.c
+@@ -45,5 +45,5 @@
+ {
+   if(CursesType == CUST_CURSES) {
+-//    SetDrMd(RPort, JAM2 | INVERSVID | COMPLEMENT);
++/* SetDrMd(RPort, JAM2 | INVERSVID | COMPLEMENT); */
+     SetDrMd(RPort, JAM2 | COMPLEMENT);
+     Move(RPort, TextOriginX + Col*FontWidth, TextOriginY + FontBase+Line*FontHeight);
+--- a/wattroff.c
++++ b/wattroff.c
+@@ -57,5 +57,5 @@
+   if ((WinPtr->_attrs & A_CLRPART) == (attr & A_CLRPART))
+ 	WinPtr->_attrs = (WinPtr->_attrs & A_ATRPART) | CursesResetColor[CursesType];
+-//	WinPtr->_attrs |= 7;
++/* WinPtr->_attrs |= 7; */
+ 
+   /* andere attribut-bits loeschen */
+@@ -63,8 +63,8 @@
+   WinPtr->_attrs = (WinPtr->_attrs & A_ATRPART) & ~(attr & A_ATRPART) | (WinPtr->_attrs & A_CLRPART);
+ 
+-//  WinPtr->_attrs &= ~attr;
++/* WinPtr->_attrs &= ~attr; */
+ 
+-//  if (!(WinPtr->_attrs & A_CLRPART))
+-//    WinPtr->_attrs |= 7;
++/* if (!(WinPtr->_attrs & A_CLRPART)) */
++/* WinPtr->_attrs |= 7; */
+ 
+   return OK;
+--- a/wclrtoeol.c
++++ b/wclrtoeol.c
+@@ -57,6 +57,6 @@
+   lnel=&WinPtr->LnArry[WinPtr->_cury];
+   memset(&(lnel->Line[WinPtr->_curx]),' ', WinPtr->_maxx-WinPtr->_curx+1);
+-//  memset(&(lnel->ATTRS[WinPtr->_curx]),WinPtr->_attrs, WinPtr->_maxx-WinPtr->_curx+1);// WWW_FIX Tue Jul  4 15:01:44 1995
+-  memset(&(lnel->ATTRS[WinPtr->_curx]),A_NORMAL|CursesResetColor[CursesType], WinPtr->_maxx-WinPtr->_curx+1);// WWW_FIX Tue Jul  4 15:01:44 1995
++/* memset(&(lnel->ATTRS[WinPtr->_curx]),WinPtr->_attrs, WinPtr->_maxx-WinPtr->_curx+1);// WWW_FIX Tue Jul  4 15:01:44 1995 */
++  memset(&(lnel->ATTRS[WinPtr->_curx]),A_NORMAL|CursesResetColor[CursesType], WinPtr->_maxx-WinPtr->_curx+1);/* WWW_FIX Tue Jul  4 15:01:44 1995 */
+ 
+   lnel->StartCol = min(WinPtr->_curx, lnel->StartCol);

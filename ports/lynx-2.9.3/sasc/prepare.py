@@ -10,6 +10,17 @@ PORT = HERE.parent
 ROOT = PORT.parents[1]
 WWW = Path('WWW/Library/Implementation')
 HOT = ('SGML', 'HTML', 'GridText', 'UCAux', 'HTChunk')
+# Compile-only checks. Keep optional network and platform backends out
+# of these groups, even where an SDK-free configuration yields an empty file.
+CORE = """LYHistory LYSearch LYForms LYList LYKeymap LYEditmap LYHash
+    LYJump LYMap LYCharSets LYCharUtils UCAuto UCdomap TRSTable DefaultStyle
+    LYStyle LYCurses LYPrettySrc LYShowInfo LYOptions LYCookie LYDownload
+    LYPrint LYTraversal LYReadCFG LYrcFile LYClean LYexit LYmktime parsdate
+    HTAlert HTInit LYWebSearch native_io LYMain""".split()
+LIBWWW = """HTAnchor HTAtom HTList HTBTree HTAssoc HTString HTParse HTStyle
+    HTPlain HTMLDTD HTMLGen HTMIME HTUU HTLex HTGroup HTRules HTAccess
+    HTAABrow HTAAProt HTWSRC""".split()
+
 
 
 def headers(source, target):
@@ -32,10 +43,12 @@ def edit(file, *changes):
 def adapt(out):
     inc, www, ui = out / 'inc', out / 'www', out / 'ui'
     cfg = inc / 'lynx_cfg.h'
+    # Window geometry comes from Curses/Intuition, not Unix TTY ioctls.
     flags = """ALLOCA ALLOCA_H ATOLL CTERMID GETGROUPS GETPWUID GETUID
         INTTYPES_H LANGINFO_CODESET LONG_LONG LSTAT MKDTEMP POPEN PWD_H SETUID
-        STDINT_H STRINGS_H SYSLOG_H SYS_FCNTL_H SYS_FILIO_H SYS_WAIT_H TERMIOS_H
-        TRUNCATE UNISTD_H UNSETENV USLEEP VASPRINTF WCHAR_H"""
+        STDINT_H STRINGS_H SYSLOG_H SYS_FCNTL_H SYS_FILIO_H SYS_IOCTL_H SYS_WAIT_H
+        TERMIOS_H SIZECHANGE
+        TRUNCATE UNISTD_H UNSETENV USLEEP VASPRINTF WCHAR_H SYS_PARAM_H"""
     edit(cfg, ('/PROGDIR/', 'PROGDIR:'), ('"/PROGDIR"', '"PROGDIR:"'))
     with cfg.open('a') as f:
         f.write('\n/* Exclude clib2 feature probes for SAS/C. */\n')
@@ -43,6 +56,34 @@ def adapt(out):
             f.write('#undef HAVE_' + flag + '\n')
         f.write('#undef USE_LOCALE_CHARSET\n')
         f.write('#ifdef __SASC\n#define intptr_t long\n#else\n#include <stdint.h>\n#endif\n')
+        f.write('''#ifdef ALYNX_RENDER_ONLY
+#undef TIME_WITH_SYS_TIME
+#undef HAVE_SYS_TIME_H
+#undef HAVE_SYS_TIMEB_H
+#undef HAVE_GETTIMEOFDAY
+#undef HAVE_FTIME
+#undef ALYNX_AMISSL
+#undef USE_OPENSSL_INCL
+#undef USE_SSL
+#endif
+''')
+
+    # SAS/C supplies off_t in stat.h, after the first declaration in HTUtils.
+    edit(www / 'HTUtils.h', ('extern off_t LYatoll', '#include <sys/stat.h>\nextern off_t LYatoll'))
+    # SAS/C 6.58 sees MIN as an implicit external function without sys/param.h.
+    # Keep the byte count bounded by both buffers in both build profiles.
+    edit(out / 'src/GridText.c',
+         ('MIN(previous->size, previous->ink_size)',
+          '(previous->size < previous->ink_size) ? previous->size : previous->ink_size'),
+         ('\treturn tq;', '\treturn (double) tq;'))
+    edit(out / 'src/LYStrings.h',
+         ('    struct _HTList;', '#ifndef HTLIST_H\n    struct _HTList;\n#endif'))
+
+    # NativeStartfile has a fixed capacity. SAS/C lacks C99 snprintf.
+    edit(out / 'src/LYMain.c',
+         ('snprintf(NativeStartfile, sizeof(NativeStartfile), "%s", startfile ? startfile : "");',
+          'strncpy(NativeStartfile, startfile ? startfile : "", sizeof(NativeStartfile) - 1);\n'
+          "    NativeStartfile[sizeof(NativeStartfile) - 1] = '\\0';"))
 
     # Use the actual curses header for UI sources and a BOOL wrapper for Lynx.
     (inc / 'amiga_tls.inc').unlink()  # HTTLS.c uses its local, adapted copy.
@@ -53,6 +94,8 @@ def adapt(out):
     edit(inc / 'native_compat.h', ('#include <strings.h>\n', ''),
          ('#include <unistd.h>\n', ''), ('#define UtilityBase __UtilityBase\n', ''),
          ('extern void __check_abort(void);\n#define chkabort __check_abort', ''))
+    subprocess.run(['patch', '-p1', '--batch', '--fuzz=0', '-i', str(HERE / 'ui-c90.patch')],
+                   cwd=ui, check=True)
     for src in ui.glob('*.c'):
         src.write_bytes(b'#include <native_compat.h>\n' + src.read_bytes())
     hook = 'static ULONG filter_screen_mode(register ULONG mode __asm("a1"))'
@@ -71,6 +114,9 @@ def adapt(out):
     for src in (out / 'md4c').glob('*.c'):
         src.write_bytes(src.read_bytes().replace(b'static inline ', b'static ')
                         .replace(b'#include <stdint.h>', b''))
+
+    subprocess.run(['patch', '-p1', '--batch', '--fuzz=0', '-i', str(HERE / 'readers-c90.patch')],
+                   cwd=out, check=True)
 
     # Keep the lazy open and CPU check. Replace only clib2 ownership and ABI.
     net = inc / 'native_network.c'
@@ -94,7 +140,21 @@ def adapt(out):
          ('!descriptor || !(descriptor->fd_Flags & FDF_IS_SOCKET)', 'fd < 0'),
          ('descriptor->fd_Socket', 'fd'),
          ('if (OPENSSL_init_ssl(0, NULL)', 'if (INIT_SSL()'))
-    edit(www / 'www_tcp.h', ('#endif /* TCP_H */', '#include <sc_socket.h>\n#endif /* TCP_H */'))
+    # The five render objects do not use sockets. Keep all real BSD and TLS
+    # declarations for the browser, without inventing dummy ABI definitions.
+    edit(www / 'www_tcp.h',
+         ('#define TCP_H\n', '''#define TCP_H
+#ifdef ALYNX_RENDER_ONLY
+#include <errno.h>
+#define INCLUDES_DONE
+#define TCP_INCLUDES_DONE
+#endif
+'''),
+         ('#include <sys/param.h>', '#ifdef HAVE_SYS_PARAM_H\n#include <sys/param.h>\n#endif'),
+         ('#ifdef SELECT\n#ifndef FD_SET', '#if defined(SELECT) && !defined(ALYNX_RENDER_ONLY)\n#ifndef FD_SET'),
+         ('typedef union {\n    struct sockaddr_in soc_in;',
+          '#ifndef ALYNX_RENDER_ONLY\ntypedef union {\n    struct sockaddr_in soc_in;'),
+         ('#endif /* TCP_H */', '#include <sc_socket.h>\n#endif /* !ALYNX_RENDER_ONLY */\n#endif /* TCP_H */'))
     edit(www / 'HTFTP.c', ('close(new_socket);', 'NETCLOSE(new_socket);'))
 
 
@@ -110,7 +170,7 @@ def generate(work, out):
             shutil.copytree(f, out / f.name)
         elif f.name not in ('ALynx', 'START-HERE.txt', 'Lynx-2.9.3.md'):
             shutil.copyfile(f, out / f.name)
-    for name in ('SCOPTIONS', 'SMakefile', 'README.md'):
+    for name in ('SCOPTIONS', 'SMakefile', 'Markdown.lnk', 'README.md', 'results.md'):
         shutil.copyfile(HERE / name, out / name)
     shutil.copytree(HERE / 'probe', out / 'probe')
     for ext in ('.h', '.c'):
@@ -157,6 +217,7 @@ def generate(work, out):
         shutil.copyfile(source, out / target)
     adapt(out)
     makefiles(out, sources)
+    local_viewer(out, sources)
 
 
 def edit_cache(path):
@@ -175,14 +236,36 @@ def makefiles(out, sources):
     if len(set(s.lower() for s in objects)) != len(sources):
         raise ValueError('Duplicate object name on AmigaDOS')
     with (out / 'SMakefile').open('a') as mk:
-        mk.write('\nrender: ' + ' '.join(objects[n] for n in HOT) + '\n\n')
-        mk.write('ALynx: ALynx.lnk')
+        paths = {Path(src).stem: src for src in sources}
+        # Always rebuild this small test. SMake 6.58 can stop before running
+        # SC if a previous bench/*.o has no usable AmigaDOS modification date.
+        for target, names in (('render', HOT), ('core', CORE), ('libwww', LIBWWW)):
+            mk.write(f'\n{target}:\n')
+            for name in names:
+                src = paths[name]
+                obj = 'bench/' + name + '.o'
+                mk.write(f'\tsc DEFINE ALYNX_RENDER_ONLY OBJECTNAME={obj} {src}\n')
+        mk.write('\n')
+        # These are regular browser objects. The UI needs NDK headers, but
+        # does not depend on the TCP/IP, AmiSSL or XFD development kits.
+        native = ('native_ui', 'native_appicon', 'native_clipboard')
+        mk.write('intuition: ' + ' '.join(objects[n] for n in native) + '\n\n')
+        mk.write('frontend: intuition curses\n\ncurses:')
+        for name, src in paths.items():
+            if src.startswith('ui/') and name not in native:
+                mk.write(' ' + chr(92) + '\n    ' + objects[name])
+        mk.write('\n\nALynx: ALynx.lnk')
         for obj in objects.values():
             mk.write(' ' + chr(92) + '\n    ' + obj)
         mk.write('\n\tslink NOICONS STRIPDEBUG WITH ALynx.lnk\n\n')
         for src in sources:
             obj = objects[Path(src).stem]
-            mk.write(f'{obj}: {src} SCOPTIONS\n\tsc OBJECTNAME={obj} {src}\n\n')
+            deps = ('inc/native_compat.h ui/acurses.h ui/curses.h ui/native_ui.h'
+                    if src.startswith('ui/') else 'inc/lynx_cfg.h www/HTUtils.h www/www_tcp.h')
+            mk.write(f'{obj}: {src} SCOPTIONS {deps}\n'
+                     f'\tsc OBJECTNAME={obj} {src}\n\n')
+    (out / 'bench').mkdir()
+    (out / 'bench/ReadMe').write_text('Compile-only rendering objects. Never link these into ALynx.\n')
     with (out / 'ALynx.lnk').open('w') as link:
         link.write('FROM LIB:c.o\n')
         for obj in objects.values():
@@ -191,14 +274,78 @@ def makefiles(out, sources):
     print(f'{len(objects)} browser objects, {len(HOT)} rendering objects')
 
 
+def local_viewer(out, sources):
+    """Build the local viewer in a private object directory, without SDKs."""
+    subprocess.run(['patch', '-p1', '--batch', '--fuzz=0', '-i', str(HERE / 'local-viewer.patch')],
+                   cwd=out, check=True)
+    shutil.copyfile(HERE / 'Local.c', out / 'inc/Local.c')
+    # Reuse the upstream URL parsing and number conversion even though the
+    # HTTP and FTP transports themselves are excluded from this link.
+    http = (out / 'www/HTTP.c').read_text()
+    ftp = (out / 'www/HTFTP.c').read_text()
+    end = http.index('\n', http.index('BOOL redirect_post_content ='))
+    helpers = http[http.index('BOOLEAN reloading ='):end] + '\n'
+    helpers += http[http.index('char *HTSkipToAt'):http.index("/*\n * Check if the user's options")]
+    start = ftp.index('#ifndef HAVE_ATOLL\noff_t LYatoll')
+    helpers += ftp[start:ftp.index('#endif', start) + 6] + '\n'
+    (out / 'inc/LocalURL.inc').write_text(helpers)
+    omitted = {'native_network', 'native_xfd', 'HTTCP', 'HTTLS', 'HTTP',
+               'HTGopher', 'HTFTP', 'HTFinger', 'HTTelnet'}
+    files = {Path(s).stem: s for s in sources if Path(s).stem not in omitted}
+    if len(files) + len(omitted) != len(sources) or 'Local' in files:
+        raise ValueError('Review the list of offline objects')
+    files['Local'] = 'inc/Local.c'
+    (out / 'offline').mkdir()
+    (out / 'offline/ReadMe').write_text('Private ALynxLocal objects. Never use these for ALynx.\n')
+    # Test the previously uncompiled modules before rebuilding the rest.
+    known = set(HOT) | set(CORE) | set(LIBWWW) | {'HTAmigaGuide', 'HTAutoDoc', 'HTMarkdown'}
+    new = [n for n, s in files.items() if n not in known and not s.startswith(('ui/', 'md4c/'))]
+    # Exercise HTFormat first after the socket errors in Test 10.
+    pivot = new.index('HTFormat')
+    new = new[pivot:] + new[:pivot]
+    order = new + [n for n in files if n not in new]
+    with (out / 'SMakefile').open('a') as mk:
+        mk.write('\nlocal: ALynxLocal\n\nALynxLocal: Local.lnk')
+        for n in order:
+            mk.write(' ' + chr(92) + '\n    offline/' + n + '.o')
+        mk.write('\n\tslink NOICONS STRIPDEBUG WITH Local.lnk\n\n')
+        for n, src in files.items():
+            mk.write(f'offline/{n}.o: {src} SCOPTIONS inc/lynx_cfg.h\n'
+                     f'\tsc DEFINE ALYNX_LOCAL OBJECTNAME=offline/{n}.o {src}\n\n')
+    # Optional AmigaDOS diagnostic after SMake stops. Never let a failed
+    # compilation leave a partial object in the browser's link directory.
+    with (out / 'CheckLocal').open('w') as script:
+        script.write('FailAt 21\n')
+        for n in order:
+            src = files[n]
+            script.write(f'If NOT EXISTS offline/{n}.o\n'
+                         f'  Echo "Checking {src}"\n'
+                         f'  sc DEFINE ALYNX_LOCAL OBJECTNAME=bench/CheckLocal.o {src}\n'
+                         f'  If ERROR\n    Echo "FAILED {src}"\n  EndIf\nEndIf\n')
+        script.write('Echo "CheckLocal finished. Compile only."\n')
+    with (out / 'Local.lnk').open('w') as link:
+        link.write('FROM LIB:c.o\n')
+        for n in files:
+            link.write(f'FROM offline/{n}.o\n')
+        link.write('TO ALynxLocal\nLIB LIB:scmieee.lib LIB:sc.lib LIB:amiga.lib\nBATCH\n')
+    print(f'{len(files)} local objects, {len(new)} early checks')
+
+
 def references(out):
     # These are standalone Amiga executables. They never enter ALynx.lnk.
     for opt in ('O2', 'Os'):
-        name = 'Chunk' + opt
-        subprocess.run(['m68k-amigaos-gcc', '-mcrt=clib2', '-m68000', '-std=c90',
-                        '-' + opt, '-Iprobe', 'probe/ChunkTest.c', '-o', name],
-                       cwd=out, check=True)
-        subprocess.run(['m68k-amigaos-strip', name], cwd=out, check=True)
+        for prefix, flags in [('Chunk', []), ('Bench', ['-DALYNX_BENCH'])]:
+            name = prefix + opt
+            subprocess.run(['m68k-amigaos-gcc', '-mcrt=clib2', '-m68000', '-std=c90',
+                            '-' + opt, *flags, '-Iprobe', 'probe/ChunkTest.c', '-o', name],
+                           cwd=out, check=True)
+            subprocess.run(['m68k-amigaos-strip', name], cwd=out, check=True)
+    with (out / 'SMakefile').open('a') as mk:
+        mk.write('compare: BenchSC\n')
+        names = ['BenchSC', 'BenchO2', 'BenchOs']
+        for i in range(3):
+            for name in names[i:] + names[:i]:
+                mk.write(f'\techo "{name}"\n\t{name}\n')
 
 
 def main():
@@ -206,12 +353,15 @@ def main():
     parser.add_argument('work', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--references', action='store_true',
-                        help='include two 68000 GCC builds of the isolated probe')
+                        help='include 68000 GCC references for the short probe and longer comparison')
     args = parser.parse_args()
     generate(args.work, args.output)
     if args.references:
         references(args.output)
     seen = set()
+    drawer = args.output.resolve().name
+    if len(drawer) > 30 or ':' in drawer:
+        raise ValueError(f'Invalid AmigaDOS drawer name: {drawer}')
     with zipfile.ZipFile(str(args.output) + '.zip', 'x', zipfile.ZIP_DEFLATED) as z:
         for path in sorted(args.output.rglob('*')):
             rel = path.relative_to(args.output)
@@ -219,7 +369,7 @@ def main():
                 raise ValueError(f'AmigaDOS filename conflict: {rel}')
             seen.add(str(rel).lower())
             if path.is_file():
-                z.write(path, 'ALynxSC/' + str(rel))
+                z.write(path, drawer + '/' + str(rel))
 
 
 if __name__ == '__main__':

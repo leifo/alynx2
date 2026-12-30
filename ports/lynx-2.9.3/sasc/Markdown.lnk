@@ -1,0 +1,8 @@
+FROM LIB:c.o
+FROM bench/MarkdownTest.o
+FROM bench/md4c.o
+FROM bench/md4c-html.o
+FROM bench/entity.o
+TO MarkdownTest
+LIB LIB:scmieee.lib LIB:sc.lib LIB:amiga.lib
+BATCH
