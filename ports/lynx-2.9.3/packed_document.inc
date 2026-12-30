@@ -49,10 +49,9 @@ int HTTryPackedDocument(const char *address, const char *path, HTFormat type,
             HTChunk chunk = {0};
             chunk.data = data;
             chunk.size = length;
-            if (type != WWW_HTML && !packed_html(data, length))
-                type = WWW_PLAINTEXT;
-            else
-                type = WWW_HTML;
+            if (type != HTAtom_for("text/markdown"))
+                type = (type == WWW_HTML || packed_html(data, length))
+                    ? WWW_HTML : WWW_PLAINTEXT;
             *status = HTParseMem(type, format, anchor, &chunk, sink);
             NativeXFDFree();
         }

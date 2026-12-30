@@ -136,6 +136,9 @@ static unsigned long lastATTR;
 
 #include <exec/types.h>
 #include "acurses.h"
+#ifdef ALYNX_DOC_STYLES
+#include "native_roles.h"
+#endif
 #include <proto/graphics.h>
 #include <dos.h>
 #include <string.h>
@@ -347,6 +350,11 @@ static void PrintCUST(
 	unsigned long style;
 
 	lnATTRS=lnal->ATTRS[j];
+#ifdef ALYNX_DOC_STYLES
+        /* Link, selection and editing feedback always take precedence. */
+        if (lnATTRS & (A_EDIT | A_STANDOUT | A_LINK))
+                lnATTRS &= ~A_CLRPART;
+#endif
 
 	if (lnATTRS & A_EDIT) {
 		SetAPen(RPort, NativeEditTextPen);
@@ -357,9 +365,29 @@ static void PrintCUST(
 	} else {
 		SetAPen(RPort, (lnATTRS & A_LINK) ? NativeLinkPen : NativeTextPen);
 		SetBPen(RPort, NativeBackgroundPen);
+#ifdef ALYNX_DOC_STYLES
+                if (NativeDocumentColours) {
+                        switch (lnATTRS & A_CLRPART) {
+                        case DOC_HEADING: SetAPen(RPort, PEN_HEADING); break;
+                        case DOC_CODE: SetAPen(RPort, PEN_CODE); break;
+                        case DOC_PRE:
+                                SetAPen(RPort, PEN_CODE);
+                                SetBPen(RPort, PEN_PRE_BG);
+                                break;
+                        case DOC_EM: case DOC_QUOTE: SetAPen(RPort, PEN_EM); break;
+                        }
+                }
+#endif
 	}
 	SetDrMd(RPort, JAM2);
 	style = FS_NORMAL;
+#ifdef ALYNX_DOC_STYLES
+        if ((lnATTRS & A_CLRPART) == DOC_EM)
+                style |= FSF_ITALIC;
+        if ((lnATTRS & A_CLRPART) == DOC_STRONG ||
+            (lnATTRS & A_CLRPART) == DOC_HEADING)
+                style |= FSF_BOLD;
+#endif
 	if (lnATTRS & A_BOLD)
 		style |= FSF_BOLD;
 	if (lnATTRS & (A_UNDERLINE | A_LINK))

@@ -15,9 +15,10 @@ From AmigaShell, CD to the unpacked drawer. First test local files.
   ALynx -version
   ALynx -term=window TestDisplay.html
   ALynx -term=screen TestDisplay.html
+  ALynx -term=screen TestMarkdown.md
   ALynx -term=screen=YourScreen TestDisplay.html
 
-For the third command with a display name, replace YourScreen with the
+For the last command, replace YourScreen with the
 name of an existing, unlocked public screen other than Workbench.
 If it is unavailable ALynx can fall back to a Workbench window.
 Check the screen name and Settings checkmark to distinguish the two.
@@ -59,6 +60,12 @@ Check the screen name and Settings checkmark to distinguish the two.
 9. Online. Try ALynx https://example.com/ then Right Amiga + S and
    search DuckDuckGo for amiga. Follow a result. Test an Aminet download
    to RAM: and Save anywhere on disk. Quit with Right Amiga + Q.
+
+10. Markdown. Open TestMarkdown.md on Own Screen with eight colours.
+    Check heading colours, bold, italics, links, code and the table.
+    Jump to Code from Contents. Use Back, visit the AutoDoc and return.
+    Switch to Window, resize and check the same links and line breaks.
+    Try version.md as a longer example. No network is needed for either.
 
 ALynx alone opens the configured homepage. The distributed lynx.cfg
 uses DuckDuckGo Lite and needs a network for that request. To start offline

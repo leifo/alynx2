@@ -37,6 +37,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "/fixture")
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif self.path in ("/manual", "/manual.md?test=1"):
+            body = b"# Manual\n\nRead the [next page](next.md).\n"
+            self.send_response(200)
+            mime = "text/markdown" if self.path == "/manual" else "text/plain"
+            self.send_header("Content-Type", mime + "; charset=UTF-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path == "/fixture":
             self.send_page()
         else:
@@ -152,6 +160,7 @@ def test_xfd(offline, work, library):
         "packed guide": (work / "TestGuide").read_bytes(),
         "packed.doc": (work / "Test.doc").read_bytes(),
         "packed.html": PAGE,
+        "packed.md": (work / "TestMarkdown.md").read_bytes(),
         "packed.txt": b"Ordinary compressed text.\n",
         "binary.txt": b"FORM\0\0\0\x04ILBM",
     }
@@ -167,6 +176,8 @@ def test_xfd(offline, work, library):
         raise SystemExit("Packed text missing")
     if "#autodoc-1" not in invoke(cmd, "-dump", "PKG:packed.doc"):
         raise SystemExit("Packed AutoDoc did not render")
+    if "packed.md#code" not in invoke(cmd, "-dump", "PKG:packed.md"):
+        raise SystemExit("Packed Markdown anchors failed")
     guide = invoke(cmd, "-dump", "PKG:packed guide")
     if "guide?node=chapter" not in guide or "Selected chapter" in guide:
         raise SystemExit(f"Packed Guide index failed: {guide!r}")
@@ -191,7 +202,7 @@ def main():
         work = Path(work)
         for name in ("ALynx", "lynx.cfg"):
             shutil.copyfile(args.package / name, work / name)
-        for name in ("TestGuide", "Test.doc", "TestDisplay.html"):
+        for name in ("TestGuide", "Test.doc", "TestDisplay.html", "TestMarkdown.md"):
             shutil.copyfile(args.package / name, work / name)
         (work / "fixture.html").write_bytes(PAGE)
         (work / "test #100%.html").write_bytes(PAGE)
@@ -229,6 +240,26 @@ def main():
             raise SystemExit("AutoDoc cross-references failed")
         print("PASS: PROGDIR, AmigaDOS paths, homepage, AmigaGuide nodes and AutoDoc links")
 
+        md = invoke(cmd, "-dump", "PKG:TestMarkdown.md")
+        for value in ("Contents", "TestMarkdown.md#type-and-colour",
+                      "/PKG/TestDisplay.html", "/PKG/TestGuide?node=chapter",
+                      "Grüße", "<b> & **stars**", "<b>This is not bold.</b>",
+                      "Right Amiga + 3"):
+            if value not in md:
+                raise SystemExit(f"Markdown missing {value!r} in {md!r}")
+        if md.count("TestMarkdown.md#code") != 2 or "**bold text**" in md:
+            raise SystemExit("Markdown headings, fragments or emphasis failed")
+        if "**bold text**" not in invoke(cmd, "-source", "PKG:TestMarkdown.md"):
+            raise SystemExit("Markdown source was lost")
+        sample = "# One\n\n## One\n\n**word**\n"
+        (work / "duplicate.MARKDOWN").write_text(sample, encoding="ascii")
+        (work / "unchanged.txt").write_text(sample, encoding="ascii")
+        if "#one-1" not in invoke(cmd, "-dump", "PKG:duplicate.MARKDOWN"):
+            raise SystemExit("Duplicate Markdown headings or uppercase suffix failed")
+        if "**word**" not in invoke(cmd, "-dump", "PKG:unchanged.txt"):
+            raise SystemExit("Unexpected Markdown detection in plain text")
+        print("PASS: Markdown, local links, headings, literal code, raw HTML and original source")
+
         for scheme in ("http", "https"):
             invoke(cmd, "-dump", f"{scheme}://127.0.0.1:1/", error="requires bsdsocket.library")
         print("PASS: no socket open for local files, clear error on an offline network request")
@@ -237,7 +268,12 @@ def main():
 
         cmd = online
         with serve() as port:
-            render(cmd, f"http://127.0.0.1:{port}/")
+            base = f"http://127.0.0.1:{port}/"
+            for path in ("manual", "manual.md?test=1"):
+                if base + "next.md" not in invoke(cmd, "-dump", base + path):
+                    raise SystemExit(f"HTTP Markdown failed for {path}")
+            print("PASS: HTTP text/markdown and .md served as text/plain")
+            render(cmd, base)
             render(cmd, f"http://127.0.0.1:{port}/form", post=True)
         print("PASS: HTTP/1.1 GET and POST via bsdsocket.library, redirect, and MIME charset")
         if args.amissl_runtime:

@@ -1,0 +1,315 @@
+--- a/src/HTInit.c
++++ b/src/HTInit.c
+@@ -18,6 +18,7 @@
+ #include <HTML.h>
+ #include <HTPlain.h>
+ extern HTConverter HTAutoDocPresent;
++extern HTConverter HTMarkdownPresent;
+ #include <HTMLGen.h>
+ #include <HTFile.h>
+ #include <HTFormat.h>
+@@ -183,6 +184,10 @@
+     SET_INTERNL("application/xhtml+xml", STR_SOURCE, HTPlainPresent, 1.0);
+     SET_INTERNL("text/css", STR_PRESENT, HTPlainPresent, 1.0);
+     SET_INTERNL(STR_HTML, STR_PRESENT, HTMLPresent, 1.0);
++    SET_INTERNL("text/markdown", STR_PRESENT, HTMarkdownPresent, 1.0);
++    SET_INTERNL("text/x-markdown", STR_PRESENT, HTMarkdownPresent, 1.0);
++    SET_INTERNL("text/markdown", STR_SOURCE, HTPlainPresent, 1.0);
++    SET_INTERNL("text/x-markdown", STR_SOURCE, HTPlainPresent, 1.0);
+     SET_INTERNL(STR_PLAINTEXT, STR_PRESENT, HTAutoDocPresent, 1.0);
+     SET_INTERNL("text/sgml", STR_PRESENT, HTMLPresent, 1.0);
+     SET_INTERNL("text/x-sgml", STR_PRESENT, HTMLPresent, 2.0);
+@@ -1377,6 +1382,8 @@
+ 	SET_SUFFIX1(".h",	STR_PLAINTEXT,			"8bit");
+ 	SET_SUFFIX1(".pl",	STR_PLAINTEXT,			"8bit");
+ 	SET_SUFFIX1(".text",	STR_PLAINTEXT,			"8bit");
++	SET_SUFFIX1(".md", "text/markdown", "8bit");
++	SET_SUFFIX1(".markdown", "text/markdown", "8bit");
+ 	SET_SUFFIX1(".txt",	STR_PLAINTEXT,			"8bit");
+ 
+ 	SET_SUFFIX1(".php",	STR_HTML,			"8bit");
+--- a/src/makefile.in
++++ b/src/makefile.in
+@@ -75,7 +75,7 @@
+ 
+ CHARTRANS_OBJS	= UCdomap$o UCAux$o UCAuto$o
+ OBJS		= \
+-	HTAmigaGuide$o HTAutoDoc$o LYebcdic$o \
++	HTAmigaGuide$o HTAutoDoc$o HTMarkdown$o LYebcdic$o \
+ 	LYClean$o LYShowInfo$o LYEdit$o LYStrings$o LYMail$o \
+ 	HTAlert$o GridText$o LYGetFile$o LYMain$o LYMainLoop$o \
+ 	LYCurses$o LYBookmark$o LYmktime$o LYUtils$o LYOptions$o \
+--- a/src/HTAutoDoc.c
++++ b/src/HTAutoDoc.c
+@@ -315,7 +315,17 @@
+ HTStream *HTAutoDocPresent(HTPresentation *pres, HTParentAnchor *anchor,
+                           HTStream *sink)
+ {
+-    HTStream *me = calloc(1, sizeof(*me));
++    extern HTConverter HTMarkdownPresent;
++    HTStream *me;
++    char *url = HTAnchor_address((HTAnchor *)anchor);
++    size_t n = url ? strcspn(url, "?#") : 0;
++    int markdown = (n >= 3 && !strncasecomp(url+n-3, ".md", 3)) ||
++                   (n >= 9 && !strncasecomp(url+n-9, ".markdown", 9));
++    FREE(url);
++    if (markdown)
++        return HTMarkdownPresent(pres, anchor, sink);
++
++    me = calloc(1, sizeof(*me));
+ 
+     if (!me)
+         return HTPlainPresent(pres, anchor, sink);
+--- a/src/HTML.h
++++ b/src/HTML.h
+@@ -137,6 +137,7 @@
+ 	HTStyle *old_style;
+ 	int current_default_alignment;
+ 	BOOL in_word;		/* Have just had a non-white char */
++	int markdown;
+ 	stack_element stack[MAX_NESTING];
+ 	stack_element *sp;	/* Style stack pointer */
+ 	BOOL stack_overrun;	/* Was MAX_NESTING exceeded? */
+--- a/src/HTML.c
++++ b/src/HTML.c
+@@ -43,6 +43,8 @@
+ #include <HTForms.h>
+ #include <HTNestedList.h>
+ #include <GridText.h>
++#include <native_roles.h>
++extern void HText_setNativeRole(HText *, unsigned char);
+ #include <LYStrings.h>
+ #include <LYUtils.h>
+ #include <LYMap.h>
+@@ -175,6 +177,36 @@
+ /*
+  *  If style really needs to be set, call this.
+  */
++static void update_markdown_role(HTStructured *me)
++{
++    stack_element *p;
++    unsigned char role = DOC_NORMAL;
++    if (!me->markdown || !me->text)
++        return;
++    for (p = me->sp; p < me->stack + MAX_NESTING - 1; ++p) {
++        switch (p->tag_number) {
++        case HTML_H1: case HTML_H2: case HTML_H3:
++        case HTML_H4: case HTML_H5: case HTML_H6:
++            role = DOC_HEADING;
++            break;
++        case HTML_PRE: role = DOC_PRE; break;
++        case HTML_CODE: role = DOC_CODE; continue;
++        case HTML_EM: case HTML_I:
++            if (!role) role = DOC_EM;
++            continue;
++        case HTML_B: case HTML_STRONG:
++            if (!role || role == DOC_EM) role = DOC_STRONG;
++            continue;
++        case HTML_BLOCKQUOTE:
++            if (!role) role = DOC_QUOTE;
++            continue;
++        default: continue;
++        }
++        break;
++    }
++    HText_setNativeRole(me->text, role);
++}
++
+ void actually_set_style(HTStructured * me)
+ {
+     if (!me->text) {		/* First time through */
+@@ -186,6 +218,7 @@
+ 			 HTAnchor_getUCInfoStage(me->node_anchor,
+ 						 UCT_STAGE_HTEXT));
+ 	me->text = HText_new2(me->node_anchor, me->target);
++	update_markdown_role(me);
+ 	HText_beginAppend(me->text);
+ 	HText_setStyle(me->text, me->new_style);
+ 	me->in_word = NO;
+@@ -5381,6 +5414,7 @@
+ 	(me->sp)--;
+ 	me->sp[0].style = me->new_style;	/* Stack new style */
+ 	me->sp[0].tag_number = ElementNumber;
++	update_markdown_role(me);
+ #ifdef USE_JUSTIFY_ELTS
+ 	if (wait_for_this_stacked_elt < 0 &&
+ 	    HTML_dtd.tags[ElementNumber].can_justify == FALSE)
+@@ -5579,6 +5613,7 @@
+ 		}
+ 	    }
+ 	    (me->sp)++;
++	    update_markdown_role(me);
+ 	    CTRACE2(TRACE_STYLE,
+ 		    (tfp,
+ 		     "HTML:end_element[%d]: Popped style from stack - %s (%s)\n",
+@@ -7435,6 +7470,7 @@
+     get_styles();
+ 
+     me->isa = &HTMLPresentation;
++    me->markdown = 0;
+     me->node_anchor = anchor;
+ 
+     me->CurrentA = NULL;
+@@ -7968,6 +8004,22 @@
+  *	Override this if you have a windows version
+  */
+ #ifndef GUI
++/* Cache Markdown before conversion. Refit must replay Markdown, never
++ * feed already generated HTML into the Markdown parser. */
++HTStream *MarkdownCache(HTParentAnchor *anchor, HTStream *target)
++{
++    if (!anchor->content_type)
++        StrAllocCopy(anchor->content_type, "text/markdown");
++    return CacheThru_new(anchor, target);
++}
++
++HTStream *MarkdownHTML(HTParentAnchor *anchor)
++{
++    HTStructured *html = HTML_new(anchor, WWW_PRESENT, NULL);
++    html->markdown = 1;
++    return SGML_new(&HTML_dtd, anchor, html, FALSE);
++}
++
+ HTStream *HTMLPresent(HTPresentation *pres GCC_UNUSED,
+ 		      HTParentAnchor *anchor,
+ 		      HTStream *sink GCC_UNUSED)
+--- a/src/GridText.c
++++ b/src/GridText.c
+@@ -7,6 +7,7 @@
+ 
+ #include <HTUtils.h>
+ #include <HTString.h>
++#include <native_roles.h>
+ #include <HTAccess.h>
+ #include <HTAnchor.h>
+ #include <HTParse.h>
+@@ -339,6 +340,8 @@
+     HTStyleChange *styles;
+     unsigned short numstyles;
+ #endif
++    unsigned char *ink;
++    unsigned short ink_size;
+     char data[1];		/* Space for terminator at least! */
+ } HTLine;
+ 
+@@ -438,6 +441,8 @@
+ struct _HText {
+     HTParentAnchor *node_anchor;
+ 
++    unsigned char native_role;
++    unsigned char *temp_ink[2];
+     HTLine *last_line;
+     HTLineTemp temp_line[2];
+     int Lines;			/* Number of them */
+@@ -525,6 +530,28 @@
+     return (void *) ALLOC_IN_POOL(&text->pool, size);
+ }
+ 
++/* Keep styles off the byte stream so wrapping, searches and anchors
++ * continue to use Lynx's original offsets. Allocate only on styled lines. */
++void HText_setNativeRole(HText *text, unsigned char role)
++{
++    text->native_role = dump_output_immediately ? DOC_NORMAL : role;
++}
++
++static void init_ink(HText *text, HTLine *line, unsigned size)
++{
++    int slot = (line == TEMP_LINE(text, 0)) ? 0 : 1;
++    if (line == TEMP_LINE(text, slot)) {
++        size = MAX_LINE + 2;
++        if (!text->temp_ink[slot])
++            text->temp_ink[slot] = ALLOC_IN_POOL(&text->pool, size);
++        line->ink = text->temp_ink[slot];
++    } else {
++        line->ink = ALLOC_IN_POOL(&text->pool, size);
++    }
++    memset(line->ink, 0, size);
++    line->ink_size = (unsigned short)size;
++}
++
+ static void HText_AddHiddenLink(HText *text, TextAnchor *textanchor);
+ 
+ #ifdef USE_JUSTIFY_ELTS
+@@ -1682,7 +1709,17 @@
+ #endif
+ 		}
+ 	    } else {
+-		LYaddstr(buffer);
++		size_t pos = (size_t)(data - line->data - 1);
++                if (line->ink && pos < line->ink_size && line->ink[pos] &&
++                    !intarget && NativeConsoleActive()) {
++                    unsigned char saved = LYwin->_attrs;
++                    LYwin->_attrs = (saved & ~(A_CLRPART | A_UNDERLINE)) |
++                                    line->ink[pos];
++                    LYaddstr(buffer);
++                    LYwin->_attrs = saved;
++                } else {
++                    LYaddstr(buffer);
++                }
+ 		LastDisplayChar = buffer[0];
+ 	    }
+ 	    i++;
+@@ -2752,6 +2789,8 @@
+ 	*prev_anchor = text->first_anchor;
+     head_processed = (*prev_anchor && (*prev_anchor)->line_num < line_number);
+     memcpy(mod_line, line, LINE_SIZE(0));
++    if (line->ink)
++        init_ink(text, mod_line, line->size + added_chars + 1);
+     t = newdata = mod_line->data;
+     ip = 0;
+     while (ip <= ninserts) {
+@@ -2797,8 +2836,12 @@
+ 	    /* Should not we include OFF-styles at curlim? */
+ 	    NStyle.sc_horizpos = CAST_POS(NStyle.sc_horizpos + shift);
+ #endif
+-	while (copied < pre)	/* Copy verbatim to byte == pre */
++	while (copied < pre) {	/* Copy verbatim to byte == pre */
++            if (mod_line->ink && copied - line->data < line->ink_size &&
++                t - newdata < mod_line->ink_size)
++                mod_line->ink[t - newdata] = line->ink[copied - line->data];
+ 	    *t++ = *copied++;
++        }
+ 	if (ip < ninserts) {	/* Insert spaces */
+ 	    int delta = newpos[ip] - oldpos[ip] - shift;
+ 
+@@ -3062,6 +3105,12 @@
+ 	    }
+ 	    ctrl_chars_on_this_line += utfxtra_on_this_line;
+ 
++            if (previous->ink && p >= previous->data &&
++                p - previous->data + plen <= previous->ink_size &&
++                line->size + plen <= MAX_LINE + 2) {
++                init_ink(text, line, MAX_LINE + 2);
++                memcpy(line->ink + line->size, previous->ink + (p - previous->data), plen);
++            }
+ 	    /* Add the data to the new line. -FM */
+ 	    for (i = 0, j = (int) strlen(linedata);
+ 		 (linedata[j++] = p[i++]) != '\0';
+@@ -3244,6 +3293,15 @@
+ 	    outofmem(__FILE__, "split_line_2");
+ 
+ 	memcpy(temp, previous, LINE_SIZE(previous->size));
++        if (previous->ink && previous->size) {
++            unsigned len = MIN(previous->size, previous->ink_size);
++            temp->ink = ALLOC_IN_POOL(&text->pool, len);
++            memcpy(temp->ink, previous->ink, len);
++            temp->ink_size = (unsigned short)len;
++        } else {
++            temp->ink = NULL;
++            temp->ink_size = 0;
++        }
+ #if defined(USE_COLOR_STYLE)
+ 	POOLallocstyles(temp->styles, previous->numstyles);
+ 	if (!temp->styles)
+@@ -4628,6 +4686,11 @@
+ 					       (font & HT_CAPITALS) ?
+ 					       TOUPPER(ch) : ch);
+ 	} else {
++            if (text->native_role && !line->ink &&
++                (line == TEMP_LINE(text, 0) || line == TEMP_LINE(text, 1)))
++                init_ink(text, line, MAX_LINE + 2);
++            if (line->ink && line->size < line->ink_size)
++                line->ink[line->size] = text->native_role;
+ 	    line->data[line->size++] =	/* Put character into line */
+ 		(char) (font & HT_CAPITALS ? TOUPPER(ch) : ch);
+ 	}

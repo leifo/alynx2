@@ -5,6 +5,29 @@ to the existing native ALynx console and Intuition front end. Workbench
 Window, Own Screen and named Public Screen share one browser session.
 The classic ALynx build stays available through Makefile.gcc.
 
+## Markdown preview
+
+Open `TestMarkdown.md` in the distribution with
+`ALynx -term=screen TestMarkdown.md`. Follow a heading in Contents,
+try the local links and use Back. Switch to a Workbench window and
+resize it. The original source is cached for reflow. Use `-source` to
+read the original bytes.
+
+- Recognises `.md`, `.markdown`, `text/markdown` and `text/x-markdown`.
+  Plain text responses also use the URL suffix. Ordinary .txt stays plain.
+- [MD4C 0.6.0](https://github.com/mity/md4c/tree/v0.6.0) renders CommonMark
+  with simple tables and URL autolinks. Raw HTML is shown literally.
+  Lynx handles layout, search, history and relative URLs. The first
+  heading supplies the title. Contents lists up to 128 headings with
+  simple ASCII fragment IDs. IDs may differ from GitHub for punctuation
+  or non-ASCII text.
+- Intuition uses bold and italic text. On Own Screen with eight or more
+  colours, headings use dark red, code green and emphasis and quotations
+  purple. Workbench and other public screens keep their palettes.
+- Leave Fast RAM for parsing and the source cache. Beyond 512 KiB of
+  Markdown or 2 MiB of generated HTML the reader falls back to plain text.
+  These limits apply to conversion buffers, not total browser memory.
+
 ## Build locally
 
 Use a Linux checkout, host GCC, make, sed, curl, patch, lha, tar with bzip2,
@@ -17,10 +40,11 @@ export AMISSL_SDK=/path/to/AmiSSL/Developer
 JOBS=8 sh ports/lynx-2.9.3/build.sh
 ```
 
-The script verifies the [upstream tarball](https://invisible-island.net/archives/lynx/tarballs/lynx2.9.3.tar.bz2)
-and [XFD developer archive](https://aminet.net/util/pack/xfdmaster_dev.lha)
+The script verifies the [upstream tarball](https://invisible-island.net/archives/lynx/tarballs/lynx2.9.3.tar.bz2),
+the [XFD developer archive](https://aminet.net/util/pack/xfdmaster_dev.lha)
+and [MD4C](https://codeload.github.com/mity/md4c/tar.gz/refs/tags/v0.6.0)
 against pinned SHA-256 values. Only the XFD C headers are extracted.
-For an offline build, put both archives in
+For an offline build, put all three archives (MD4C as `v0.6.0`) in
 `build-gcc/lynx293/downloads/` first. The script prints the final package
 directory and ZIP path. It creates a fresh work directory for each build.
 The optional first argument replaces the default output directory.
@@ -28,7 +52,7 @@ The optional first argument replaces the default output directory.
 ## Integration
 
 - The build stages the upstream sources, AmigaGuide and AutoDoc readers.
-  It applies the clib2, AmiSSL, Intuition, network and XFD patches in order.
+  It applies the clib2, AmiSSL, Intuition, network, XFD and Markdown patches.
   The legacy browser sources remain separate.
 - The display adapter handles GadTools events, ASL file and screen mode
   requesters, clipboard, scrollers, edge navigation and the title bar.
@@ -63,7 +87,7 @@ use the same reader for PowerPacker and other supported data formats.
 - Only data packers are eligible. ALynx refuses recognized executables,
   password-protected data and unpacked content containing a NUL byte.
   Installed XFD modules run native code. Use files and modules you trust.
-- Text, AutoDoc, HTML and AmigaGuide are read in memory. The original URL
+- Text, AutoDoc, HTML, Markdown and AmigaGuide are read in memory. The original URL
   remains the base for links. One packed Guide may stay in memory while
   following node links. No unpacked copy is written beside the source.
 - No XFD processing of HTTP responses or downloads. Archive browsing
@@ -88,7 +112,7 @@ the suite generates PP20 fixtures and verifies that inputs stay intact.
 
 The checks cover the actual 68k executable, version, 4 KiB initial shell
 stack, HTML and UTF-8 input, DOS paths, homepage, Guide nodes, AutoDoc
-links, HTTP redirects, GET and POST. TLS checks include a missing runtime,
+links, local and HTTP Markdown, HTTP redirects, GET and POST. TLS checks include a missing runtime,
 untrusted certificate, mismatched host and successful verified requests.
 
 ## Scope of this test build
@@ -103,7 +127,10 @@ untrusted certificate, mismatched host and successful verified requests.
   Amiga or WinUAE with a particular graphics card, system font and stack.
 
 The source of the Amiga integration is in
-[leifo/alynx2](https://github.com/leifo/alynx2/tree/lynx-2.9.3-xfd-offline).
+[leifo/alynx2](https://github.com/leifo/alynx2/tree/lynx-2.9.3-markdown).
 The ZIP contains BUILD.txt with the tested revision. Licensing information
 for the imported core is in the upstream COPYING and COPYHEADER files
 (packaged as Lynx-COPYING and Lynx-COPYHEADER), alongside the ALynx notices.
+
+MD4C is statically linked under the MIT license. The distribution includes
+its copyright and license in MD4C-LICENSE.txt.

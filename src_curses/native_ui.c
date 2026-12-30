@@ -59,6 +59,10 @@ struct Library *AslBase;
 struct Library *GadToolsBase;
 
 int TextOriginX, TextOriginY;
+#ifdef ALYNX_DOC_STYLES
+#include "native_roles.h"
+int NativeDocumentColours;
+#endif
 UWORD NativeTextPen, NativeBackgroundPen, NativeSelectPen, NativeSelectTextPen;
 UWORD NativeLinkPen, NativeEditPen, NativeEditTextPen;
 
@@ -431,6 +435,12 @@ static ULONG filter_screen_mode(register ULONG mode __asm("a1"))
 
 static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
 {
+#ifdef ALYNX_DOC_STYLES
+    static struct ColorSpec colours[] = {
+        {PEN_HEADING, 6, 0, 0}, {PEN_CODE, 0, 4, 2},
+        {PEN_EM, 4, 1, 6}, {PEN_PRE_BG, 12, 12, 12}, {-1, 0, 0, 0}
+    };
+#endif
     /* Default screen palette: grey, black, white, blue. */
     static const UWORD pens[] = {
         [DETAILPEN] = 0, [BLOCKPEN] = 1,
@@ -443,6 +453,9 @@ static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
 
     return OpenScreenTags(NULL, SA_DisplayID, mode, SA_Depth, depth,
                           SA_Font, &browser_font, SA_Type, CUSTOMSCREEN,
+#ifdef ALYNX_DOC_STYLES
+                          depth >= 3 ? SA_Colors : TAG_IGNORE, colours,
+#endif
                           depth >= 2 ? SA_Pens : TAG_IGNORE, pens,
                           SA_ShowTitle, TRUE, SA_Title, ALYNX_DISPLAY_NAME, TAG_DONE);
 }
@@ -718,6 +731,10 @@ static void install_display(void)
     FontWidth = font->tf_XSize;
     FontHeight = font->tf_YSize;
     FontBase = font->tf_Baseline;
+#ifdef ALYNX_DOC_STYLES
+    NativeDocumentColours = display.type == NATIVE_OWN_SCREEN &&
+                            display.draw_info->dri_Depth >= 3;
+#endif
     NativeTextPen = display.text_pen;
     NativeBackgroundPen = display.background_pen;
     NativeSelectPen = display.select_pen;

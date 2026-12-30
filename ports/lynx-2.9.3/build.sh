@@ -43,6 +43,10 @@ fetch() {
 fetch https://invisible-island.net/archives/lynx/tarballs/lynx2.9.3.tar.bz2 \
     174b7f2866a60f3247ba75f5c7dbb10b124aede4a1359312de15f3bfebd2050f
 
+# MD4C is statically linked. No runtime library or external viewer required.
+fetch https://codeload.github.com/mity/md4c/tar.gz/refs/tags/v0.6.0 \
+    4d151298125a81da3b2efa2e0eed8bdb7a9318569804e4fa4d7a2375ab83ef70
+
 # Only the SDK headers are used. The runtime remains optional.
 fetch https://aminet.net/util/pack/xfdmaster_dev.lha \
     0edea300a9d3cec6367dcb0d2db47e4756e23e88e67046d0e680ab8486dcf554
@@ -59,12 +63,19 @@ done
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/intuition.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/network.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/xfd.patch"
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/markdown.patch"
+cp "$PORT/HTMarkdown.c" "$WORK/lynx2.9.3/src/"
 mkdir "$WORK/lynx" "$WORK/include"
+cp "$WORK/md4c-0.6.0/src/"*.h "$WORK/include/"
 cp "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
-make -j"$jobs" -f Makefile.gcc BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" CPPFLAGS="-I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="-mcrt=clib2 -m68020 -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
+make -j"$jobs" -f Makefile.gcc BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" CPPFLAGS="-DALYNX_DOC_STYLES -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="-mcrt=clib2 -m68020 -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
 m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
 m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -Wall -c "$PORT/native_network.c" -o "$WORK/ui/native_network.o"
 m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -Wall -I"$WORK/xfd_Developer/Include/C" -c "$PORT/native_xfd.c" -o "$WORK/ui/native_xfd.o"
+for unit in md4c md4c-html entity; do
+    m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -std=gnu99 -fno-strict-aliasing \
+        -c "$WORK/md4c-0.6.0/src/$unit.c" -o "$WORK/ui/$unit.o"
+done
 cd "$WORK/lynx"
 export LC_ALL=C
 flags="-mcrt=clib2 -m68020"
@@ -92,7 +103,7 @@ cat >> lynx_cfg.h <<'EOF'
 #define HAVE_NAPMS 1
 #define ALYNX_293 1
 EOF
-sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_network.o $WORK/ui/native_xfd.o $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o -lunix -lnet -lm" makefile
+sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_network.o $WORK/ui/native_xfd.o $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o $WORK/ui/md4c-html.o $WORK/ui/md4c.o $WORK/ui/entity.o -lunix -lnet -lm" makefile
 make -j"$jobs"
 
 pkg="$work/ALynx"
@@ -100,6 +111,7 @@ mkdir -p "$pkg/lynx_help"
 m68k-amigaos-strip lynx -o "$pkg/ALynx"
 cp "$PORT/lynx.cfg" "$PORT/START-HERE.txt" "$PORT/tests/"* "$pkg/"
 cp "$ROOT/COPYING" "$ROOT/LICENSE-CURSES.md" "$ROOT/LICENSES.md" "$ROOT/version.md" "$pkg/"
+cp "$WORK/md4c-0.6.0/LICENSE.md" "$pkg/MD4C-LICENSE.txt"
 cp "$PORT/README.md" "$pkg/Lynx-2.9.3.md"
 cp "$ROOT/src_alynx/WWW/Copyright.txt" "$pkg/WWW-Copyright.txt"
 cp "$WORK/lynx2.9.3/COPYING" "$pkg/Lynx-COPYING"
