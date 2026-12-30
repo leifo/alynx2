@@ -42,6 +42,8 @@ The script extracts a verified [upstream archive](https://invisible-island.net/a
 into a fresh `work.*/lynx2.9.3` tree. Edits there disappear on the next build.
 See [68000 build measurements](optimization.md) for the compiler flags,
 module selection and Amiga-specific LTO exceptions.
+The experimental [SAS/C project](sasc/README.md) consumes that same prepared
+tree and has a standalone HTChunk comparison test.
 Keep changes in the following tracked files.
 
 | Task | Edit here | Boundary to preserve |
