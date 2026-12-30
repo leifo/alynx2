@@ -72,8 +72,10 @@ Check the screen name and Settings checkmark to distinguish the two.
     Try version.md as a longer example. No network is needed for either.
 
 11. Settings > Display Settings > Colour Scheme...
-    Try MagicWB, Workbench and ALynx on TestMarkdown.md without leaving
-    the page. Check links, Find, the quotation and the code sample.
+    Try Use WB Palette, MagicWB, NComm ANSI and ALynx on TestMarkdown.md
+    without leaving the page. Check links, Find, the quotation and the
+    code sample. In NComm ANSI, look for a black background, white body
+    text, cyan links and a yellow selection on an eight-colour Own Screen.
     Cancel should leave the current scheme alone. Try a Workbench window
     and a Public Screen. The host palette must stay unchanged.
     Save Settings and restart to verify the choice. ALynx is the default.

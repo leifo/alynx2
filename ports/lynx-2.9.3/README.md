@@ -33,7 +33,7 @@ shows the current choice. The change repaints the existing document in
 place. Use **Settings > Save Settings** to remember it across launches
 (`ENV:ALynxColourScheme` and `ENVARC:ALynxColourScheme`).
 
-- **Workbench** uses the host screen's pens. On Own Screen it samples
+- **Use WB Palette** uses the host screen's pens. On Own Screen it samples
   the Workbench colours when opened or selected. Reselect it after
   changing Workbench preferences.
 - **MagicWB** uses the eight colours from the `ClickForColors` CMAP in
@@ -41,6 +41,9 @@ place. Use **Settings > Save Settings** to remember it across launches
   Pen 0 is the darker background grey (#959595). Links are blue,
   the selection white on blue and Find matches black on salmon.
   Markdown uses black headings, light grey code and beige quotations.
+- **NComm ANSI** uses a black background, white text, cyan links,
+  yellow selection, turquoise headings and magenta Find matches on an
+  eight-colour Own Screen. On shared screens it uses available pens.
 - **ALynx** is the default. Markdown uses dark red headings, green code
   and purple emphasis and quotations on an eight-colour Own Screen.
 

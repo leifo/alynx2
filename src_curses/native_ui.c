@@ -95,6 +95,7 @@ struct NativeDisplay {
     UWORD link_pen, edit_pen, edit_text_pen;
 #ifdef ALYNX_DOC_STYLES
     ULONG initial_rgb[8 * 3];
+    UWORD own_scroll_pen;
     struct DocumentPens doc;
 #endif
 };
@@ -261,8 +262,12 @@ static void draw_own_scrollbar(const struct NativeDisplay *view)
     SetAPen(port, view->background_pen);
     RectFill(port, box.left, 0, right, bottom);
     if (view->scroll_visible < view->scroll_total) {
+#ifdef ALYNX_DOC_STYLES
+        SetAPen(port, view->own_scroll_pen);
+#else
         SetAPen(port, view->select_pen != view->background_pen ?
                      view->select_pen : view->text_pen);
+#endif
         RectFill(port, box.left + 1, box.top, right, box.top + box.thumb - 1);
         for (i = 0; i < 4; ++i) {
             RectFill(port, center - i, up + i, center + i, up + i);
@@ -1720,9 +1725,9 @@ void NativeChooseColourScheme(void)
 {
     ULONG args[] = {(ULONG)scheme_names[scheme]};
     int choice = requester(ALYNX_DISPLAY_NAME " - Colour Scheme",
-                           "Current scheme: %s", "Workbench|MagicWB|ALynx|Cancel", args);
+                           "Current scheme: %s", "Use WB Palette|MagicWB|NComm ANSI|ALynx|Cancel", args);
 
-    if (choice < 1 || choice > 3)
+    if (choice < 1 || choice > (int)COLOUR_SCHEME_COUNT)
         return;
     scheme = (enum ColourScheme)(choice - 1);
     configure_colours(&display, FALSE);
@@ -1730,8 +1735,10 @@ void NativeChooseColourScheme(void)
     SetBPen(RPort, NativeBackgroundPen);
     clearok(stdscr, TRUE);
     wrefresh(stdscr);
-    if (display.type == NATIVE_OWN_SCREEN)
+    if (display.type == NATIVE_OWN_SCREEN) {
+        RefreshGList(display.gadgets->head, display.window, NULL, -1);
         draw_own_scrollbar(&display);
+    }
 }
 #endif
 
