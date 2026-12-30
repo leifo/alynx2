@@ -1575,6 +1575,16 @@ open_file:
 			HTList_addObject(methods, put);
 		    }
 		}
+#if defined(AMIGA) && defined(ALYNX_GCC_COMPAT_H)
+                if (!strcmp(nodename, "localhost") &&
+                    HTTryAmigaGuideContent(fp, localname, anchor, format_out, sink)) {
+                    FREE(localname);
+                    FREE(nodename);
+                    fclose(fp);
+                    HTUseRawLatin = FALSE;
+                    return HT_LOADED;
+                }
+#endif
 		FREE(localname);
 		HTParseFile(format, format_out, anchor, fp, sink);
 		fclose(fp);

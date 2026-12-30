@@ -280,7 +280,7 @@ Try_Redirected_URL:
 			}
 			strcpy(recipient + i, i < length ? "..." : "");
 			if (LYNativeDisplay()) {
-			    NativeMailAddress(recipient);
+			    NativeMailAddress(recipient, address, length);
 			} else if (!dump_output_immediately) {
 			    char message[sizeof(recipient) + 32];
 

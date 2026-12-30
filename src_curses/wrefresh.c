@@ -136,6 +136,9 @@ static unsigned long lastATTR;
 
 #include <exec/types.h>
 #include "acurses.h"
+#ifdef ALYNX_DOC_STYLES
+#include "native_roles.h"
+#endif
 #include <proto/graphics.h>
 #include <dos.h>
 #include <string.h>
@@ -347,27 +350,90 @@ static void PrintCUST(
 	unsigned long style;
 
 	lnATTRS=lnal->ATTRS[j];
+#ifdef ALYNX_DOC_STYLES
+        /* Link, selection and editing feedback always take precedence. */
+        if (lnATTRS & (A_EDIT | A_STANDOUT | A_LINK))
+                lnATTRS &= ~A_CLRPART;
+        if ((lnATTRS & (A_EDIT | A_LINK)) == (A_EDIT | A_LINK)) {
+                if (lnATTRS & A_BOLD) {
+                        SetAPen(RPort, NativeDocumentPens.prompt_fg);
+                        SetBPen(RPort, NativeDocumentPens.prompt_bg);
+                } else if (lnATTRS & A_STANDOUT) {
+                        SetAPen(RPort, NativeDocumentPens.focus_fg);
+                        SetBPen(RPort, NativeDocumentPens.focus_bg);
+                } else {
+                        SetAPen(RPort, NativeDocumentPens.field_fg);
+                        SetBPen(RPort, NativeDocumentPens.field_bg);
+                }
+                lnATTRS = 0;
+        } else
+#endif
 
 	if (lnATTRS & A_EDIT) {
 		SetAPen(RPort, NativeEditTextPen);
 		SetBPen(RPort, NativeEditPen);
+#ifdef ALYNX_DOC_STYLES
+        /* Ordinary links are underlined by PrintCUST itself. Explicit
+         * underline on a link is reserved for the mouse preview. */
+        } else if ((lnATTRS & (A_LINK | A_UNDERLINE | A_STANDOUT)) ==
+                   (A_LINK | A_UNDERLINE)) {
+                SetAPen(RPort, NativeDocumentPens.hover_fg);
+                SetBPen(RPort, NativeDocumentPens.hover_bg);
+        /* Lynx marks Find hits with bold, reverse and underline. */
+        } else if ((lnATTRS & (A_LINK | A_STANDOUT | A_UNDERLINE | A_BOLD)) ==
+                   (A_STANDOUT | A_UNDERLINE | A_BOLD) &&
+                   NativeDocumentPens.match_fg != NativeDocumentPens.match_bg) {
+                SetAPen(RPort, NativeDocumentPens.match_fg);
+                SetBPen(RPort, NativeDocumentPens.match_bg);
+        } else if ((lnATTRS & A_STANDOUT) && !(lnATTRS & A_LINK) &&
+                   Line + WinPtr->_begy == NativeStatusRow()) {
+                SetAPen(RPort, NativeDocumentPens.info_fg);
+                SetBPen(RPort, NativeDocumentPens.info_bg);
+#endif
 	} else if (lnATTRS & A_STANDOUT) {
 		SetAPen(RPort, NativeSelectTextPen);
 		SetBPen(RPort, NativeSelectPen);
 	} else {
 		SetAPen(RPort, (lnATTRS & A_LINK) ? NativeLinkPen : NativeTextPen);
 		SetBPen(RPort, NativeBackgroundPen);
+#ifdef ALYNX_DOC_STYLES
+                switch (lnATTRS & A_CLRPART) {
+                case DOC_HEADING:
+                        SetAPen(RPort, NativeDocumentPens.heading);
+                        break;
+                case DOC_CODE:
+                case DOC_PRE:
+                        SetAPen(RPort, NativeDocumentPens.code);
+                        SetBPen(RPort, (lnATTRS & A_CLRPART) == DOC_PRE ?
+                                NativeDocumentPens.pre_bg : NativeDocumentPens.inline_bg);
+                        break;
+                case DOC_QUOTE:
+                        SetBPen(RPort, NativeDocumentPens.quote_bg);
+                        /* fall through */
+                case DOC_EM:
+                        SetAPen(RPort, NativeDocumentPens.emphasis);
+                        break;
+                }
+#endif
 	}
 	SetDrMd(RPort, JAM2);
 	style = FS_NORMAL;
+#ifdef ALYNX_DOC_STYLES
+        if ((lnATTRS & A_CLRPART) == DOC_EM)
+                style |= FSF_ITALIC;
+        if ((lnATTRS & A_CLRPART) == DOC_STRONG ||
+            (lnATTRS & A_CLRPART) == DOC_HEADING)
+                style |= FSF_BOLD;
+#endif
 	if (lnATTRS & A_BOLD)
 		style |= FSF_BOLD;
+	if (lnATTRS & A_LINK)
+		style &= ~FSF_BOLD;
 	if (lnATTRS & (A_UNDERLINE | A_LINK))
 		style |= FSF_UNDERLINED;
-	SetSoftStyle(RPort, style, ~0L);
-	Move(RPort, TextOriginX + (j+WinPtr->_begx) * FontWidth,
-		TextOriginY + FontBase + (Line+WinPtr->_begy) * FontHeight);
-	Text(RPort, &lnal->Line[j], i);
+	NativeDrawText(TextOriginX + (j+WinPtr->_begx) * FontWidth,
+		TextOriginY + FontBase + (Line+WinPtr->_begy) * FontHeight,
+		&lnal->Line[j], i, style);
 }
 #endif
 
@@ -610,6 +676,25 @@ wrefresh(WINDOW *WinPtr) 		/* A5 */
 	  if (len>0) {
 		do {
 	  	  int tlen;
+#ifdef ALYNX_DOC_STYLES
+                  /* Topaz underlines depend on neighbouring descenders.
+                   * Repaint the full link run even if a common prefix or
+                   * suffix was trimmed by _optimise(). */
+                  if (CursesType == CUST_CURSES &&
+                      (lnal->ATTRS[bp] & (A_EDIT | A_LINK)) == A_LINK) {
+                      int first = bp, end = bp + 1;
+                      while (first && lnal->ATTRS[first - 1] == lnal->ATTRS[bp])
+                          --first;
+                      while (end <= WinPtr->_maxx && lnal->ATTRS[end] == lnal->ATTRS[bp])
+                          ++end;
+                      printthis(end - first, first, WinPtr, lnal, Line);
+                      tlen = end - bp;
+                      lx += tlen;
+                      bp += tlen;
+                      len -= tlen;
+                      continue;
+                  }
+#endif
 		  tlen=printwhat(len,bp,WinPtr,lnal,Line);
 #ifdef DEBUGCONSOLE
 		  fprintf(dc,"pwl:%2d|",tlen);

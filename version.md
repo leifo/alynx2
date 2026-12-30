@@ -1,8 +1,16 @@
 # ALynx version history
 
-## ALynx 2 development (December 2026)
+## ALynx 2 with Lynx 2.9.3 (29.12.2026, experimental)
 
-The current native build is based on Lynx 2.4-FM. It incorporates the
+[Build a9ed323](https://github.com/leifo/alynx2/commit/a9ed323) connects
+the upstream Lynx 2.9.3 core to the native Workbench Window, Own Screen
+and Public Screen modes. All three ran under FS-UAE with AROS.
+The [porting notes](https://github.com/leifo/alynx2/blob/lynx-2.9.3-intuition/ports/lynx-2.9.3/portingnotes.md)
+record the core changes, shared UI, tests and outstanding hardware checks.
+
+## ALynx 2 development on the earlier core (December 2026)
+
+The original ALynx 2.0 release is based on Lynx 2.4-FM. It incorporates the
 HTML grammar, character tables and original user guide from Lynx 2.5
 (released 02.05.1996). `Project > Help` opens the ALynx 2 quick guide,
 which links to the Lynx 2.5 guide. The local start and help pages are

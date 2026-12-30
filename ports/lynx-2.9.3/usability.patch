@@ -1,0 +1,153 @@
+--- a/src/LYMain.c
++++ b/src/LYMain.c
+@@ -4,2 +4,3 @@
+ #include <HTUtils.h>
++#include <alynx_version.h>
+ #include <native_lynx.h>
+@@ -1269,12 +1270,4 @@
+
+-    StrAllocCopy(LYUserAgent, LYNX_NAME);
+-    StrAllocCat(LYUserAgent, "/");
+-    StrAllocCat(LYUserAgent, LYNX_VERSION);
+-    if (HTLibraryVersion) {
+-	StrAllocCat(LYUserAgent, " libwww-FM/");
+-	StrAllocCat(LYUserAgent, HTLibraryVersion);
+-    }
+-#ifdef USE_SSL
+-    append_ssl_version(&LYUserAgent, "/");
+-#endif /* USE_SSL */
++    StrAllocCopy(LYUserAgent, "ALynx/" ALYNX_VERSION " (AmigaOS 3; m68k) "
++                 LYNX_NAME "/" LYNX_VERSION);
+     StrAllocCopy(LYUserAgentDefault, LYUserAgent);
+--- a/src/LYStrings.c
++++ b/src/LYStrings.c
+@@ -2604,2 +2604,12 @@
+
++/* Only explicit questions get the attention signal. */
++int LYPromptKey(void)
++{
++    int key;
++    NativeQuestion(1);
++    key = LYgetch_single();
++    NativeQuestion(0);
++    return key;
++}
++
+ /*
+@@ -3983,2 +3993,4 @@
+      */
++    if (NativeEditingForm())
++        NativeMarkField(StartY, StartX, DpyWidth, 1);
+     LYmove(StartY, Offs2Col[EditAt - DpyStart]);
+--- a/src/LYStrings.h
++++ b/src/LYStrings.h
+@@ -56,2 +56,3 @@
+     extern int LYgetch_single(void);
++    extern int LYPromptKey(void);
+     extern int LYgetstr(char *inputline,
+--- a/src/LYUtils.c
++++ b/src/LYUtils.c
+@@ -1531,2 +1531,3 @@
+     }
++    NativeStatusAt(at_lineno);
+     LYmove(at_lineno, 0);
+--- a/src/LYForms.c
++++ b/src/LYForms.c
+@@ -2,2 +2,3 @@
+ #include <HTUtils.h>
++#include <native_ui.h>
+ #include <HTCJK.h>
+@@ -454,2 +455,7 @@
+ #endif /* TEXTFIELDS_MAY_NEED_ACTIVATION && INACTIVE_INPUT_STYLE_VH */
++    if (!redraw_only && NativeEditingForm()) {
++        int pos = NativeTakeFieldOffset(startcol);
++        if (pos >= 0)
++            edit->efEditAt = (pos < (int) edit->efBufInUse) ? pos : (int) edit->efBufInUse;
++    }
+     LYRefreshEdit(edit);
+--- a/src/HTAlert.c
++++ b/src/HTAlert.c
+@@ -532 +532 @@
+-	    int c = LYgetch_single();
++	    int c = LYPromptKey();
+@@ -935 +935 @@
+-	    ch = LYgetch_single();
++	    ch = LYPromptKey();
+@@ -1111 +1111 @@
+-	c = LYgetch_single();
++	c = LYPromptKey();
+--- a/src/HTFWriter.c
++++ b/src/HTFWriter.c
+@@ -1194 +1194 @@
+-	    c = LYgetch_single();
++	    c = LYPromptKey();
+--- a/src/LYCookie.c
++++ b/src/LYCookie.c
+@@ -2433 +2433 @@
+-		    ch = LYgetch_single();
++		    ch = LYPromptKey();
+--- a/src/LYMainLoop.c
++++ b/src/LYMainLoop.c
+@@ -1696 +1696 @@
+-		if ((c = LYgetch_single()) == 'D') {
++		if ((c = LYPromptKey()) == 'D') {
+@@ -1729 +1729 @@
+-		c = LYgetch_single();
++		c = LYPromptKey();
+@@ -1769 +1769 @@
+-	    if (LYgetch_single() == 'D') {
++	    if (LYPromptKey() == 'D') {
+@@ -3092 +3092 @@
+-	c = LYgetch_single();
++	c = LYPromptKey();
+@@ -3169 +3169 @@
+-		c = LYgetch_single();
++		c = LYPromptKey();
+@@ -7295 +7295 @@
+-		    ch2 = LYgetch_single();
++		    ch2 = LYPromptKey();
+@@ -8080,1 +8080,3 @@
++    if (NativeConsoleActive() && for_what == FOR_PANEL && !no_statusline)
++        NativePanelReady(curdoc.link);
+     /* turn off cursor since now it's probably on statusline -HV */
+--- a/src/GridText.c
++++ b/src/GridText.c
+@@ -10,2 +10,3 @@
+ #include <native_roles.h>
++#include <native_lynx.h>
+ #include <HTAccess.h>
+@@ -1735,4 +1736,7 @@
+-    /*
+-     * Add the return.
+-     */
+-    LYaddch('\n');
++    /* Amiga curses wraps immediately when the last column is filled.
++       A newline after a full-width row would advance twice and detach
++       the following text from the link and mouse coordinates. */
++    if (NativeConsoleActive())
++        LYmove(scrline + (no_title ? 0 : TITLE_LINES), 0);
++    else
++        LYaddch('\n');
+@@ -2471 +2475,4 @@
+-		UpdateNumLinks();
++		UpdateNumLinks();
++                /* Style the cells before display_page's first LYrefresh. */
++                if (NativeConsoleActive())
++                    NativeStyleLink(nlinks - 1, FALSE);
+--- a/src/LYUtils.c
++++ b/src/LYUtils.c
+@@ -5,2 +5,3 @@
+ #include <native_ui.h>
++#include <native_lynx.h>
+ #include <native_network.h>
+@@ -1154,1 +1155,10 @@
++    /* Intuition needs a change of attributes only. The terminal path
++       would write the label over the page again in terminal bold. */
++    if (NativeConsoleActive() && cur < nlinks &&
++        links[cur].type != WWW_FORM_LINK_TYPE) {
++        NativeStyleLink(cur, flag);
++        if (flag)
++            LYrefresh();
++        return;
++    }
+     CTRACE((tfp, "LYhighlight at(%2d,%2d) %s %d [%d]:%s\n",

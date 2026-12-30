@@ -1,0 +1,8 @@
+@database "ALynx test"
+@title "Test Guide"
+@node MAIN "Guide contents"
+@{"Open the chapter" LINK chapter}
+@endnode
+@node chapter "Chapter heading"
+Selected chapter in a guide without an extension.
+@endnode

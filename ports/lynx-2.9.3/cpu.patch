@@ -1,0 +1,90 @@
+--- a/WWW/Library/Implementation/HTTP.c
++++ b/WWW/Library/Implementation/HTTP.c
+@@ -12,6 +12,7 @@
+ 
+ #include <HTNews.h>
+ #include <HTTP.h>
++#include <native_network.h>
+ #include <LYUtils.h>
+ 
+ #define HTTP_PORT   80
+@@ -557,6 +558,13 @@
+     line_kept_clean = NULL;
+ 
+ #ifdef USE_SSL
++    /* Reject HTTPS before opening a socket, including proxy tunnels. */
++    if (!NativeHasTLSCPU() &&
++        (do_connect || did_connect || !strncasecomp(url, "https:", 6))) {
++        HTAlert(NATIVE_HTTPS_CPU_ERROR);
++        status = HT_NOT_LOADED;
++        goto done;
++    }
+     if (!StrNCmp(url, "https", 5))
+ 	status = HTDoConnect(url, "HTTPS", HTTPS_PORT, &s);
+     else
+--- a/src/LYMain.c
++++ b/src/LYMain.c
+@@ -3,6 +3,7 @@
+  */
+ #include <HTUtils.h>
+ #include <native_lynx.h>
++#include <native_network.h>
+ #include <HTTP.h>
+ #include <HTParse.h>
+ #include <HTAccess.h>
+@@ -1632,8 +1633,10 @@
+      */
+     read_cfg(lynx_cfg_file, "main program", 1, (FILE *) 0);
+     snprintf(NativeStartfile, sizeof(NativeStartfile), "%s", startfile ? startfile : "");
+-    if (non_empty(homepage))
++    if (NativeCanUseHome(homepage)) {
+         StrAllocCopy(startfile, homepage);
++        NativeImplicitHome = TRUE;
++    }
+ 
+     {
+ 	static char *client_keyfile = NULL;
+@@ -4342,6 +4345,7 @@
+ #endif
+ 	{
+             char local[LY_MAXPATH];
++            NativeImplicitHome = FALSE;
+             if (!strstr(arg_name, "://") && NativePath(arg_name, local, sizeof(local)))
+                 NativeFileURL(&startfile, local);
+             else
+--- a/src/LYMainLoop.c
++++ b/src/LYMainLoop.c
+@@ -5906,6 +5906,24 @@
+ 	    textinput_redrawn = FALSE;	/* for sure */
+ #endif
+ 
++            /* Keep the UI usable when the default HTTPS home cannot load
++             * (e.g. no AmiSSL). Never retry the URL as plain HTTP. */
++            if (first_file && !nhist && NativeImplicitHome &&
++                !dump_output_immediately && !LYCancelledFetch &&
++                (getresult == NOT_FOUND || getresult == NULLFILE) &&
++                homepage && !strncasecomp(homepage, "https:", 6) &&
++                !strcmp(startfile, homepage) &&
++                !strncasecomp(NativeStartfile, "file:", 5)) {
++                NativeImplicitHome = FALSE;
++                LYFreePostData(&newdoc);
++                set_address(&newdoc, NativeStartfile);
++                StrAllocCopy(startfile, NativeStartfile);
++                newdoc.isHEAD = FALSE;
++                newdoc.safe = FALSE;
++                newdoc.internal_link = FALSE;
++                goto try_again;
++            }
++
+ 	    switch (getresult) {
+ 
+ 	    case NOT_FOUND:
+@@ -6028,7 +6046,7 @@
+ 		    /*
+ 		     * If nhist = 0 then it must be the first file.
+ 		     */
+-		    if (first_file && homepage &&
++		    if (first_file && NativeCanUseHome(homepage) &&
+ 			!LYSameFilename(homepage, startfile)) {
+ 			/*
+ 			 * Couldn't return to the first file but there is a

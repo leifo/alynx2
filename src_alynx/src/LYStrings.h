@@ -5,7 +5,7 @@
 #include <string.h>
 #if defined(AMIGA) && !defined(AMMSONLY)
 #include "HTList.h"
-extern int LYPromptString(const char *, const char *, char *, int, HTList *);
+extern int LYPromptString(const char *, const char *, char *, int, HTList *, int);
 #endif
 #ifdef __STRICT_BSD__
 extern char *strstr();

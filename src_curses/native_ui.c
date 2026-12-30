@@ -1,13 +1,20 @@
 /* Intuition owns the chrome. The browser continues to render into Curses. */
 #include "acurses.h"
 #include "native_ui.h"
+#include "native_clipboard.h"
+#include "native_appicon.h"
 #include "alynx_version.h"
 #include "alynx_build.h"
 #include "LYWebSearch.h"
+#ifdef ALYNX_293
+#include "native_lynx.h"
+#else
 #include "HTUtils.h"
 #include "HTAnchor.h"
+#include "HTParse.h"
 #include "LYUtils.h"
 #include "LYHistory.h"
+#endif
 #include <graphics/displayinfo.h>
 #include <devices/inputevent.h>
 #include <graphics/gfxbase.h>
@@ -22,8 +29,11 @@
 #include <proto/gadtools.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <stdlib.h>
 
 #define PREFS_NAME "ALynxDisplay"
+#define WINDOW_PREFS "ALynxWindow"
+#define PUBLIC_WINDOW_PREFS "ALynxPublicWindow"
 #define CLONE_WORKBENCH_PREFS_NAME "ALynxCloneWorkbenchMode"
 #define MODE_FILTER_PREFS_NAME "ALynxOnly8BitModes"
 #define SEARCH_PREFS_NAME "ALynxSearchEngine"
@@ -39,8 +49,9 @@
 #define MIN_CLIENT_HEIGHT 58
 #define TEXT_LEFT_MARGIN 3
 #define MAX_INDEXED_DEPTH 8
-#define OWN_SCROLLBAR_WIDTH 12
-#define OWN_SCROLL_ARROW_HEIGHT 9
+#define OWN_SCROLLBAR_WIDTH 11
+#define OWN_SCROLL_GAP 1
+#define OWN_ARROW_ABOVE_BAR 18
 #define OWN_SCROLL_MIN_THUMB 8
 #define SCROLLER_MAX 32767
 #define TITLE_PART_SIZE 320
@@ -52,6 +63,10 @@ struct Library *AslBase;
 struct Library *GadToolsBase;
 
 int TextOriginX, TextOriginY;
+#ifdef ALYNX_DOC_STYLES
+#include "native_roles.h"
+struct DocumentPens NativeDocumentPens;
+#endif
 UWORD NativeTextPen, NativeBackgroundPen, NativeSelectPen, NativeSelectTextPen;
 UWORD NativeLinkPen, NativeEditPen, NativeEditTextPen;
 
@@ -69,12 +84,16 @@ struct NativeDisplay {
     struct NativeGadgets *gadgets;
     struct NativeGadgets *retired_gadgets;
     struct DrawInfo *draw_info;
+    struct RastPort styled;
+    int styled_tried;
     struct Gadget *scrollbar, *scroll_arrows[2];
     APTR arrow_images[2];
     int scroll_total, scroll_visible, scroll_top;
     int scroller_total, scroller_visible, scroller_top;
     int scroller_dragging;
     int own_scroll_grab;  /* Pointer offset within the thumb plus one. */
+    int own_arrow;        /* Captured direction (-1 up, +1 down), or zero. */
+    int own_arrow_inside;
     APTR visual;
     enum NativeAction type;
     int display_cols, display_rows;
@@ -82,16 +101,29 @@ struct NativeDisplay {
     int forward_available;
     UWORD text_pen, background_pen, select_pen, select_text_pen;
     UWORD link_pen, edit_pen, edit_text_pen;
+#ifdef ALYNX_DOC_STYLES
+    ULONG initial_rgb[8 * 3];
+    UWORD own_scroll_pen;
+    struct DocumentPens doc;
+#endif
 };
 
 static const struct TextAttr browser_font = {"topaz.font", 8, FS_NORMAL, FPF_ROMFONT};
 static struct TextFont *font;
 static struct NativeDisplay display;
+static struct IBox workbench_box, public_box;
 static ULONG own_mode = INVALID_ID;
 static int clone_workbench_mode = TRUE;
 static int only_8bit_modes = TRUE;
 static char public_name[PUBLIC_NAME_SIZE];
 static enum NativeAction pending_action;
+#ifdef ALYNX_DOC_STYLES
+enum ColourScheme { SCHEME_WORKBENCH, SCHEME_MAGICWB, SCHEME_NCOMM_ANSI, SCHEME_ALYNX };
+static enum ColourScheme scheme = SCHEME_ALYNX;
+#define BEEP_PREFS_NAME "ALynxBeepOnPrompt"
+static int beep_on_prompt = 1;
+static int clicked_col = -1;
+#endif
 static int browser_input, form_input, pending_refit;
 static int status_editing;
 static int pressed_link = -1, clicked_link = -1;
@@ -114,6 +146,7 @@ static const struct NewMenu browser_menu[] = {
     {NM_ITEM, "Reload", "R", 0, 0, ACTION(NATIVE_RELOAD)},
     {NM_ITEM, "Home", "H", 0, 0, ACTION(NATIVE_HOME)},
     {NM_ITEM, "Go to URL...", "G", 0, 0, ACTION(NATIVE_GOTO)},
+    {NM_ITEM, "Copy Link Address", "C", 0, 0, ACTION(NATIVE_COPY_LINK)},
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
     {NM_ITEM, "Find in Page...", "F", 0, 0, ACTION(NATIVE_FIND)},
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
@@ -126,9 +159,9 @@ static const struct NewMenu browser_menu[] = {
     {NM_ITEM, "Display Settings", NULL, 0, 0, NULL}
 };
 
-static struct Menu *create_browser_menu(void)
+static struct Menu *create_browser_menu(int own)
 {
-    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 13];
+    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 20];
     struct NewMenu *next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
     int count = LYWebSearchCount();
     ULONG engine_mask = (1UL << count) - 1;
@@ -144,6 +177,18 @@ static struct Menu *create_browser_menu(void)
                               ACTION(NATIVE_MODE_FILTER)};
     *next++ = (struct NewMenu){NM_SUB, "Choose Public Screen...", NULL, 0, 0,
                               ACTION(NATIVE_CHOOSE_PUBLIC)};
+    *next++ = (struct NewMenu){NM_SUB, "Reset Window", NULL,
+                              own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW)};
+#ifdef ALYNX_DOC_STYLES
+    {
+        static const char *const labels[] = {"Use WB Palette", "MagicWB", "NComm ANSI", "ALynx"};
+        *next++ = (struct NewMenu){NM_ITEM, "Colour Scheme", NULL, 0, 0, NULL};
+        for (i = 0; i <= SCHEME_ALYNX; ++i)
+            *next++ = (struct NewMenu){NM_SUB, (STRPTR)labels[i], NULL,
+                CHECKIT | (i == scheme ? CHECKED : 0), 15UL & ~(1UL << i),
+                ACTION(NATIVE_SCHEME_FIRST + i)};
+    }
+#endif
     *next++ = (struct NewMenu){NM_ITEM, "Search Settings", NULL, 0, 0, NULL};
     for (i = 0; i < count; ++i) {
         *next++ = (struct NewMenu){
@@ -161,6 +206,10 @@ static struct Menu *create_browser_menu(void)
                               ACTION(NATIVE_SET_HOMEPAGE)};
     *next++ = (struct NewMenu){NM_SUB, "Warning Delay...", NULL, 0, 0,
                               ACTION(NATIVE_WARNING_DELAY)};
+#ifdef ALYNX_DOC_STYLES
+    *next++ = (struct NewMenu){NM_SUB, "Beep on Prompt", NULL,
+        CHECKIT | MENUTOGGLE | (beep_on_prompt ? CHECKED : 0), 0, ACTION(NATIVE_BEEP)};
+#endif
     *next++ = (struct NewMenu){NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL};
     *next++ = (struct NewMenu){NM_ITEM, "Save Settings", NULL, 0, 0,
                               ACTION(NATIVE_SAVE)};
@@ -184,29 +233,48 @@ static int button_row_width(int first, int end)
     return width;
 }
 
-static int buttons_in_first_row(const struct Window *w)
+static int button_area_width(const struct NativeDisplay *view)
 {
-    int width = w->Width - w->BorderLeft - w->BorderRight;
-    return width >= button_row_width(0, BUTTON_COUNT) ? BUTTON_COUNT : 4;
+    const struct Window *w = view->window;
+    return w->Width - w->BorderLeft - w->BorderRight -
+           (view->type == NATIVE_OWN_SCREEN ? OWN_SCROLLBAR_WIDTH : 0);
 }
 
-static int button_top(const struct Window *w)
+static int buttons_in_first_row(const struct NativeDisplay *view)
 {
-    int rows = buttons_in_first_row(w) == BUTTON_COUNT ? 1 : 2;
+    return button_area_width(view) >= button_row_width(0, BUTTON_COUNT) ? BUTTON_COUNT : 4;
+}
+
+static int button_top(const struct NativeDisplay *view)
+{
+    const struct Window *w = view->window;
+    int rows = buttons_in_first_row(view) == BUTTON_COUNT ? 1 : 2;
     return w->Height - w->BorderBottom - rows * (font->tf_YSize + 7);
 }
 
 static int scale_scroll(int value, int from, int to)
 {
-    if (!from)
+    if (value <= 0 || from <= 0 || to <= 0)
         return 0;
+    if (value >= from)
+        return to;
     if (from == to)
         return value;
+    /* Round to the nearest pixel/line without depending on the 68k
+       floating-point runtime. Keep ordinary documents on the 32-bit path. */
+    if (from <= 65535 && to <= 65535)
+        return ((unsigned long)value * to + from / 2) / from;
+#ifdef __GNUC__
+    return ((unsigned long long)value * to + from / 2) / from;
+#else
+    /* SAS/C has no 64-bit integer type. */
     return (int)((double)value * to / from + 0.5);
+#endif
 }
 
 struct OwnScrollBox {
     int left, track, thumb, top;
+    int arrows_top, split, end;
 };
 
 static struct OwnScrollBox own_scroll_box(const struct NativeDisplay *view)
@@ -214,51 +282,116 @@ static struct OwnScrollBox own_scroll_box(const struct NativeDisplay *view)
     struct OwnScrollBox box;
 
     box.left = view->window->Width - OWN_SCROLLBAR_WIDTH;
-    box.track = max(0, button_top(view->window) - 2 * OWN_SCROLL_ARROW_HEIGHT);
+    box.arrows_top = max(0, button_top(view) - OWN_ARROW_ABOVE_BAR);
+    /* track is the exclusive bottom of the thumb area. */
+    box.track = max(0, box.arrows_top - OWN_SCROLL_GAP);
+    box.end = view->window->Height - view->window->BorderBottom;
+    box.split = box.arrows_top + (box.end - box.arrows_top) / 2;
     box.thumb = min(box.track, max(OWN_SCROLL_MIN_THUMB,
         scale_scroll(view->scroll_visible, view->scroll_total, box.track)));
     box.top = scale_scroll(view->scroll_top, view->scroll_total - view->scroll_visible,
                            box.track - box.thumb);
+    box.top = min(max(0, box.top), box.track - box.thumb);
     return box;
 }
 
-static void draw_own_scrollbar(const struct NativeDisplay *view)
+static UWORD own_scroll_colour(const struct NativeDisplay *view)
 {
-    struct OwnScrollBox box = own_scroll_box(view);
+#ifdef ALYNX_DOC_STYLES
+    return view->own_scroll_pen;
+#else
+    return view->select_pen != view->background_pen ? view->select_pen : view->text_pen;
+#endif
+}
+
+static int pen_contrast(const struct NativeDisplay *view, UWORD a, UWORD b);
+
+/* Share the exact bounds for drawing, pressing and cancelling at the edge. */
+static int own_arrow_at(const struct OwnScrollBox *box, int x, int y)
+{
+    if (x < box->left || x >= box->left + OWN_SCROLLBAR_WIDTH ||
+        y < box->arrows_top || y >= box->end)
+        return 0;
+    return y < box->split ? -1 : 1;
+}
+
+static void draw_own_arrow(const struct NativeDisplay *view,
+                           const struct OwnScrollBox *box, int direction)
+{
     struct RastPort *port = view->window->RPort;
-    int right = view->window->Width - 1;
-    int bottom = button_top(view->window) - 1;
-    int center = (box.left + right) / 2;
-    int up = box.track + 2;
-    int down = up + OWN_SCROLL_ARROW_HEIGHT;
-    ULONG old_pen = GetAPen(port);
-    ULONG old_mode = GetDrMd(port);
+    int left = box->left;
+    int top = direction < 0 ? box->arrows_top : box->split;
+    int end = direction < 0 ? box->split : box->end;
+    int pressed = view->own_arrow == direction && view->own_arrow_inside;
+    int center = left + OWN_SCROLLBAR_WIDTH / 2;
+    int y = top + (end - top - 4) / 2 + pressed;
+    UWORD face = view->background_pen, arrow = own_scroll_colour(view);
+    UWORD shine = view->draw_info->dri_Pens[SHINEPEN];
+    ULONG old_pen = GetAPen(port), old_mode = GetDrMd(port);
     int i;
 
-    if (!box.track)
-        return;
+    if (pressed) {
+        face = arrow;
+        arrow = pen_contrast(view, shine, face) > pen_contrast(view, view->text_pen, face)
+              ? shine : view->text_pen;
+    }
     SetDrMd(port, JAM2);
-    SetAPen(port, view->background_pen);
-    RectFill(port, box.left, 0, right, bottom);
-    if (view->scroll_visible < view->scroll_total) {
-        SetAPen(port, view->select_pen != view->background_pen ?
-                     view->select_pen : view->text_pen);
-        RectFill(port, box.left + 1, box.top, right, box.top + box.thumb - 1);
-        for (i = 0; i < 4; ++i) {
-            RectFill(port, center - i, up + i, center + i, up + i);
-            RectFill(port, center - i, down + 3 - i, center + i, down + 3 - i);
-        }
+    SetAPen(port, face);
+    RectFill(port, left, top, left + OWN_SCROLLBAR_WIDTH - 1, end - 1);
+    DrawBevelBox(port, left, top, OWN_SCROLLBAR_WIDTH, end - top,
+                 GT_VisualInfo, view->visual, GTBB_Recessed, pressed, TAG_DONE);
+    SetAPen(port, arrow);
+    for (i = 0; i < 4; ++i) {
+        int row = y + (direction < 0 ? i : 3 - i);
+        RectFill(port, center - i, row, center + i, row);
     }
     SetAPen(port, old_pen);
     SetDrMd(port, old_mode);
 }
 
-static void stop_own_scroll_drag(void)
+static void draw_own_scrollbar(const struct NativeDisplay *view, int redraw_buttons)
 {
-    if (display.own_scroll_grab) {
+    struct OwnScrollBox box = own_scroll_box(view);
+    struct RastPort *port = view->window->RPort;
+    int right = view->window->Width - 1;
+    ULONG old_pen = GetAPen(port);
+    ULONG old_mode = GetDrMd(port);
+
+    if (!box.track)
+        return;
+    SetDrMd(port, JAM2);
+    SetAPen(port, view->background_pen);
+    RectFill(port, box.left, 0, right, box.arrows_top - 1);
+    if (view->scroll_visible < view->scroll_total) {
+        SetAPen(port, own_scroll_colour(view));
+        RectFill(port, box.left, box.top, right, box.top + box.thumb - 1);
+        if (redraw_buttons) {
+            draw_own_arrow(view, &box, -1);
+            draw_own_arrow(view, &box, 1);
+        }
+    } else {
+        RectFill(port, box.left, box.arrows_top, right, box.end - 1);
+    }
+    SetAPen(port, old_pen);
+    SetDrMd(port, old_mode);
+}
+
+static void stop_own_scroll(void)
+{
+    if (display.own_scroll_grab || display.own_arrow) {
+        if (display.own_arrow_inside) {
+            struct OwnScrollBox box = own_scroll_box(&display);
+            display.own_arrow_inside = 0;
+            draw_own_arrow(&display, &box, display.own_arrow);
+        }
+        display.own_arrow = 0;
         display.own_scroll_grab = 0;
         display.scroller_dragging = 0;
+#ifdef ALYNX_DOC_STYLES
+        ReportMouse(browser_input, display.window);
+#else
         ReportMouse(FALSE, display.window);
+#endif
     }
 }
 
@@ -266,12 +399,12 @@ static int read_grid(struct NativeDisplay *view, int *cols, int *rows)
 {
     struct Window *w = view->window;
     int width = w->Width - w->BorderLeft - w->BorderRight - 6;
-    int height = button_top(w) - w->BorderTop - 5;
+    int height = button_top(view) - w->BorderTop - 5;
 
     if (width < MIN_CLIENT_WIDTH - 6 || height < 5 * font->tf_YSize)
         return 0;
     if (view->type == NATIVE_OWN_SCREEN)
-        width -= OWN_SCROLLBAR_WIDTH;
+        width -= OWN_SCROLLBAR_WIDTH + 1; /* keep the text margin */
     *cols = min(MAXCOLS, width / font->tf_XSize);
     *rows = min(MAXLINES, height / font->tf_YSize);
     return 1;
@@ -327,7 +460,7 @@ static void draw_chrome(struct NativeDisplay *view)
     if (view->type == NATIVE_OWN_SCREEN) {
         /* Prepend separately so FreeGadgets only frees the GadTools list. */
         AddGList(w, &view->gadgets->back_edge, 0, 1, NULL);
-        draw_own_scrollbar(view);
+        draw_own_scrollbar(view, TRUE);
     }
     GT_RefreshWindow(w, NULL);
     view->forward_available = -1;
@@ -352,6 +485,11 @@ static void close_display(struct NativeDisplay *view)
 {
     int i;
 
+    if (view->styled.BitMap) {
+        WaitBlit();
+        FreeBitMap(view->styled.BitMap);
+        view->styled.BitMap = NULL;
+    }
     if (view->window) {
         if (view->menu)
             ClearMenuStrip(view->window);
@@ -423,6 +561,12 @@ static ULONG filter_screen_mode(register ULONG mode __asm("a1"))
 
 static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
 {
+#ifdef ALYNX_DOC_STYLES
+    static struct ColorSpec colours[] = {
+        {4, 6, 0, 0}, {5, 0, 4, 2},
+        {6, 4, 1, 6}, {7, 12, 12, 12}, {-1, 0, 0, 0}
+    };
+#endif
     /* Default screen palette: grey, black, white, blue. */
     static const UWORD pens[] = {
         [DETAILPEN] = 0, [BLOCKPEN] = 1,
@@ -435,6 +579,9 @@ static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
 
     return OpenScreenTags(NULL, SA_DisplayID, mode, SA_Depth, depth,
                           SA_Font, &browser_font, SA_Type, CUSTOMSCREEN,
+#ifdef ALYNX_DOC_STYLES
+                          depth >= 3 ? SA_Colors : TAG_IGNORE, colours,
+#endif
                           depth >= 2 ? SA_Pens : TAG_IGNORE, pens,
                           SA_ShowTitle, TRUE, SA_Title, ALYNX_DISPLAY_NAME, TAG_DONE);
 }
@@ -460,7 +607,7 @@ static struct Gadget *create_button_row(const struct NativeDisplay *view,
     struct NativeGadgets *gadgets, struct Gadget *previous, int first, int end, int top)
 {
     const struct Window *w = view->window;
-    int width = w->Width - w->BorderLeft - w->BorderRight;
+    int width = button_area_width(view);
     int spare = max(0, width - button_row_width(first, end));
     int left = w->BorderLeft + 3;
     struct NewGadget new_gadget;
@@ -488,8 +635,8 @@ static struct NativeGadgets *create_gadgets(const struct NativeDisplay *view)
 {
     struct NativeGadgets *gadgets = calloc(1, sizeof(*gadgets));
     struct Gadget *previous;
-    int first_row = buttons_in_first_row(view->window);
-    int top = button_top(view->window);
+    int first_row = buttons_in_first_row(view);
+    int top = button_top(view);
 
     if (!gadgets)
         return NULL;
@@ -588,6 +735,7 @@ static void choose_text_pens(struct NativeDisplay *view, const struct DrawInfo *
     view->link_pen = view->text_pen;
     for (i = 0; i < (int)(sizeof(accent) / sizeof(*accent)); ++i) {
         if (accent[i] != view->text_pen &&
+            accent[i] != pens[SHINEPEN] &&
             pen_contrast(view, accent[i], view->background_pen) >= 25) {
             view->link_pen = accent[i];
             break;
@@ -619,11 +767,166 @@ static void choose_text_pens(struct NativeDisplay *view, const struct DrawInfo *
     }
 }
 
+#ifdef ALYNX_DOC_STYLES
+#include "native_colours.inc"
+#endif
+
+/* Store outer pixel coordinates, including the Intuition borders. A zero
+ * width requests the standard layout, recomputed on the target screen. */
+static struct IBox default_box(const struct Screen *screen, int full)
+{
+    struct IBox box;
+    box.Left = 0;
+    box.Top = screen->BarHeight + 1;
+    box.Width = full ? screen->Width : min(680, screen->Width);
+    box.Height = screen->Height - box.Top;
+    if (!full)
+        box.Height = min(280, box.Height);
+    return box;
+}
+
+static void read_window_box(const char *name, struct IBox *box)
+{
+    char buf[32], *p = buf, *end;
+    long v[4];
+    int i, length = GetVar(name, buf, sizeof(buf), GVF_GLOBAL_ONLY);
+
+    box->Width = 0;
+    if (length <= 0 || length >= (int)sizeof(buf) - 1)
+        return;
+    buf[length] = '\0';
+    for (i = 0; i < 4; ++i) {
+        v[i] = strtol(p, &end, 10);
+        if (end == p || v[i] < 0 || v[i] > 32767 ||
+            (i < 3 ? *end != ' ' : *end != '\0'))
+            return;
+        p = end + 1;
+    }
+    box->Left = v[0];
+    box->Top = v[1];
+    box->Width = v[2];
+    box->Height = v[3];
+}
+
+static int save_window_box(void)
+{
+    struct Window *w = display.window;
+    int wb = display.type == NATIVE_WORKBENCH;
+    struct IBox *saved = wb ? &workbench_box : &public_box;
+    struct IBox box;
+    char buf[32];
+    int length;
+
+    if (display.type == NATIVE_OWN_SCREEN)
+        return 1;
+    box = default_box(display.screen, FALSE);
+    if (w->LeftEdge == box.Left && w->TopEdge == box.Top &&
+        w->Width == box.Width && w->Height == box.Height) {
+        box.Width = 0;
+        length = sprintf(buf, "default");
+    } else {
+        box.Left = w->LeftEdge;
+        box.Top = w->TopEdge;
+        box.Width = w->Width;
+        box.Height = w->Height;
+        length = sprintf(buf, "%d %d %d %d", (int)box.Left, (int)box.Top,
+                         (int)box.Width, (int)box.Height);
+    }
+    if (!SetVar(wb ? WINDOW_PREFS : PUBLIC_WINDOW_PREFS, buf, length,
+                GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+        return 0;
+    *saved = box;
+    return 1;
+}
+
+static void reset_window(void)
+{
+    struct IBox box;
+
+    if (display.type == NATIVE_OWN_SCREEN)
+        return;
+    box = default_box(display.screen, FALSE);
+    if (display.type == NATIVE_WORKBENCH)
+        workbench_box.Width = 0;
+    else
+        public_box.Width = 0;
+    /* Intuition reports the new size asynchronously. Use the same refit
+     * path as dragging the size gadget, without reloading the document. */
+    ChangeWindowBox(display.window, box.Left, box.Top, box.Width, box.Height);
+}
+
+static int try_window(struct NativeDisplay *view, const struct IBox *box)
+{
+    struct Window *w;
+    int own = view->type == NATIVE_OWN_SCREEN;
+    int width = view->screen->Width;
+    int height = view->screen->Height;
+    int min_width = min(width, MIN_CLIENT_WIDTH + 32);
+    int min_height = min(height - view->screen->BarHeight - 1,
+                         MIN_CLIENT_HEIGHT + 35 + font->tf_YSize + 7);
+
+    if (box->Left < 0 || box->Top < 0 || box->Width < min_width ||
+        box->Height < min_height || box->Left > width - box->Width ||
+        box->Top > height - box->Height)
+        return 0;
+    view->window = w = OpenWindowTags(NULL,
+        own ? WA_CustomScreen : WA_PubScreen, view->screen,
+        WA_Left, box->Left, WA_Top, box->Top,
+        WA_Width, box->Width,
+        WA_Height, box->Height,
+        WA_MinWidth, min_width,
+        WA_MinHeight, min_height,
+        WA_MaxWidth, (ULONG)-1, WA_MaxHeight, (ULONG)-1,
+        WA_Title, own ? NULL : browser_title,
+        own ? WA_ScreenTitle : TAG_IGNORE, browser_title,
+        WA_Activate, TRUE, WA_Borderless, own, WA_DragBar, !own,
+        WA_DepthGadget, !own, WA_CloseGadget, !own, WA_SizeGadget, !own,
+        WA_SizeBRight, !own, WA_SmartRefresh, TRUE,
+        WA_NewLookMenus, TRUE,
+        WA_IDCMP, IDCMP_RAWKEY | IDCMP_MENUPICK | IDCMP_CLOSEWINDOW |
+                  IDCMP_NEWSIZE | IDCMP_REFRESHWINDOW |
+#ifdef ALYNX_DOC_STYLES
+                  IDCMP_ACTIVEWINDOW | IDCMP_INACTIVEWINDOW |
+                  IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS |
+                  (own ? IDCMP_GADGETUP
+#else
+                  (own ? IDCMP_GADGETUP | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE |
+                         IDCMP_INACTIVEWINDOW
+#endif
+                       : IDCMP_IDCMPUPDATE | SCROLLERIDCMP | ARROWIDCMP),
+        TAG_DONE);
+    if (!w)
+        return 0;
+    if (read_grid(view, &view->display_cols, &view->display_rows))
+        return 1;
+    CloseWindow(w);
+    view->window = NULL;
+    return 0;
+}
+
+static int open_fitting_window(struct NativeDisplay *view)
+{
+    struct IBox full = default_box(view->screen, TRUE);
+    struct IBox normal = default_box(view->screen, FALSE);
+    const struct IBox *saved = view->type == NATIVE_WORKBENCH ?
+                               &workbench_box : &public_box;
+
+    if (full.Width < MIN_CLIENT_WIDTH || full.Height < MIN_CLIENT_HEIGHT)
+        return 0;
+    if (view->type == NATIVE_OWN_SCREEN)
+        return try_window(view, &full);
+    if (saved->Width && try_window(view, saved))
+        return 1;
+    if (try_window(view, &normal))
+        return 1;
+    return (normal.Width != full.Width || normal.Height != full.Height) &&
+           try_window(view, &full);
+}
+
 static int open_display(struct NativeDisplay *view, enum NativeAction type,
                         ULONG mode, const char *name)
 {
     const int own = type == NATIVE_OWN_SCREEN;
-    ULONG height, width, top;
     struct DrawInfo *info;
     struct Window *w;
 
@@ -641,46 +944,25 @@ static int open_display(struct NativeDisplay *view, enum NativeAction type,
     info = view->draw_info = GetScreenDrawInfo(view->screen);
     if (!info)
         goto failed;
+#ifdef ALYNX_DOC_STYLES
+    configure_colours(view, TRUE);
+#else
     view->text_pen = info->dri_Pens[TEXTPEN];
     view->background_pen = info->dri_Pens[BACKGROUNDPEN];
     view->select_pen = info->dri_Pens[FILLPEN];
     view->select_text_pen = info->dri_Pens[FILLTEXTPEN];
     choose_text_pens(view, info);
+#endif
 
-    top = view->screen->BarHeight + 1;
-    width = view->screen->Width;
-    height = view->screen->Height - top;
-    if (width < MIN_CLIENT_WIDTH || height < MIN_CLIENT_HEIGHT)
+    if (!open_fitting_window(view))
         goto failed;
-
-    view->window = w = OpenWindowTags(NULL,
-        own ? WA_CustomScreen : WA_PubScreen, view->screen,
-        WA_Left, 0, WA_Top, top,
-        WA_Width, own ? width : min(680, width),
-        WA_Height, own ? height : min(280, height),
-        WA_MinWidth, min(width, MIN_CLIENT_WIDTH + 32),
-        WA_MinHeight, min(height, MIN_CLIENT_HEIGHT + 35 + font->tf_YSize + 7),
-        WA_MaxWidth, (ULONG)-1, WA_MaxHeight, (ULONG)-1,
-        WA_Title, own ? NULL : browser_title,
-        own ? WA_ScreenTitle : TAG_IGNORE, browser_title,
-        WA_Activate, TRUE, WA_Borderless, own, WA_DragBar, !own,
-        WA_DepthGadget, !own, WA_CloseGadget, !own, WA_SizeGadget, !own,
-        WA_SizeBRight, !own, WA_SmartRefresh, TRUE,
-        WA_NewLookMenus, TRUE,
-        WA_IDCMP, IDCMP_RAWKEY | IDCMP_MENUPICK | IDCMP_CLOSEWINDOW |
-                  IDCMP_NEWSIZE | IDCMP_REFRESHWINDOW |
-                  (own ? IDCMP_GADGETUP | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE |
-                         IDCMP_INACTIVEWINDOW
-                       : IDCMP_IDCMPUPDATE | SCROLLERIDCMP | ARROWIDCMP),
-        TAG_DONE);
-    if (!w || !read_grid(view, &view->display_cols, &view->display_rows))
-        goto failed;
+    w = view->window;
     SetFont(w->RPort, font);
     SetBPen(w->RPort, view->background_pen);
     view->gadgets = create_gadgets(view);
     if (!view->gadgets || (!own && !create_border_scrollbar(view)))
         goto failed;
-    view->menu = create_browser_menu();
+    view->menu = create_browser_menu(own);
     if (!view->menu || !LayoutMenus(view->menu, view->visual, GTMN_NewLookMenus, TRUE, TAG_DONE))
         goto failed;
     update_checks(view);
@@ -709,6 +991,9 @@ static void install_display(void)
     FontWidth = font->tf_XSize;
     FontHeight = font->tf_YSize;
     FontBase = font->tf_Baseline;
+#ifdef ALYNX_DOC_STYLES
+    NativeDocumentPens = display.doc;
+#endif
     NativeTextPen = display.text_pen;
     NativeBackgroundPen = display.background_pen;
     NativeSelectPen = display.select_pen;
@@ -717,6 +1002,54 @@ static void install_display(void)
     NativeEditPen = display.edit_pen;
     NativeEditTextPen = display.edit_text_pen;
     LCursorLine = LCursorCol = -1;
+}
+
+/* Soft bold and italic can paint outside the nominal Topaz cells.
+ * Curses tracks only those cells, so clip these runs to their advance
+ * width before they reach the window. Keep plain and link text direct. */
+#define STYLE_CELLS 32
+void NativeDrawText(int x, int baseline, const char *text, int count, ULONG style)
+{
+    struct RastPort *rp = &display.styled;
+
+    if (style & (FSF_BOLD | FSF_ITALIC)) {
+        if (!display.styled_tried) {
+            display.styled_tried = TRUE;
+            InitRastPort(rp);
+            rp->BitMap = AllocBitMap((STYLE_CELLS + 2) * FontWidth, FontHeight,
+                GetBitMapAttr(RPort->BitMap, BMA_DEPTH), 0, RPort->BitMap);
+            if (rp->BitMap) {
+                SetFont(rp, font);
+                SetDrMd(rp, JAM2);
+            }
+        }
+        if (rp->BitMap) {
+            ULONG fg = GetAPen(RPort), bg = GetBPen(RPort);
+            SetBPen(rp, bg);
+            SetSoftStyle(rp, style, ~0L);
+            while (count > 0) {
+                int cells = min(count, STYLE_CELLS);
+                int width = cells * FontWidth;
+                /* Leave a spare cell on each side for overhang. */
+                SetAPen(rp, bg);
+                RectFill(rp, 0, 0, width + 2 * FontWidth - 1, FontHeight - 1);
+                SetAPen(rp, fg);
+                Move(rp, FontWidth, FontBase);
+                Text(rp, text, cells);
+                BltBitMapRastPort(rp->BitMap, FontWidth, 0, RPort, x,
+                                 baseline - FontBase, width, FontHeight, 0xc0);
+                x += width;
+                text += cells;
+                count -= cells;
+            }
+            return;
+        }
+        /* Low memory: keep the text readable without risking spill. */
+        style &= ~(FSF_BOLD | FSF_ITALIC);
+    }
+    SetSoftStyle(RPort, style, ~0L);
+    Move(RPort, x, baseline);
+    Text(RPort, text, count);
 }
 
 int NativeConsoleActive(void)
@@ -753,8 +1086,8 @@ void NativeUpdateScroll(int top, int total, int visible)
     display.scroller_top = top_units;
     if (display.type == NATIVE_OWN_SCREEN) {
         if (visible == total)
-            stop_own_scroll_drag();
-        draw_own_scrollbar(&display);
+            stop_own_scroll();
+        draw_own_scrollbar(&display, was_disabled);
         return;
     }
     SetGadgetAttrs(display.scrollbar, display.window, NULL,
@@ -817,6 +1150,11 @@ int NativeOpen(const char *terminal)
         prefs[length] = '\0';
         LYSetWarningDelay(prefs);
     }
+#ifdef ALYNX_DOC_STYLES
+    read_scheme();
+    length = GetVar(BEEP_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
+    beep_on_prompt = length != 1 || prefs[0] != '0';
+#endif
     length = GetVar(MODE_FILTER_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
     only_8bit_modes = length != 1 || prefs[0] != '0';
     length = GetVar(CLONE_WORKBENCH_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
@@ -855,6 +1193,8 @@ int NativeOpen(const char *terminal)
     if (type == NATIVE_NONE)
         return 0;
 
+    read_window_box(WINDOW_PREFS, &workbench_box);
+    read_window_box(PUBLIC_WINDOW_PREFS, &public_box);
     length = GetVar(SEARCH_PREFS_NAME, search_engine, sizeof(search_engine), GVF_GLOBAL_ONLY);
     if (length > 0 && length < (int)sizeof(search_engine)) {
         search_engine[length] = '\0';
@@ -900,12 +1240,14 @@ int NativeOpen(const char *terminal)
     install_display();
     COLS = display.display_cols;
     LINES = display.display_rows;
+    NativeAppIconOpen();
     ScreenToFront(CursesScreen);
     return 1;
 }
 
 void NativeClose(void)
 {
+    NativeAppIconClose();
     close_display(&display);
     CursesWindow = NULL;
     CursesScreen = NULL;
@@ -976,7 +1318,7 @@ int NativeSwitchDisplay(enum NativeAction action, const char *name)
 }
 
 enum PromptID { PROMPT_FIELD = 1, PROMPT_ACCEPT, PROMPT_CANCEL,
-                PROMPT_PREV, PROMPT_NEXT };
+                PROMPT_PREV, PROMPT_NEXT, PROMPT_PASTE };
 
 struct NativePromptDialog {
     struct Window *window;
@@ -1007,15 +1349,29 @@ static struct Gadget *prompt_gadget(struct NativePromptDialog *dialog,
     return dialog->last;
 }
 
+static void paste_into_prompt(struct NativePromptDialog *dialog, int size)
+{
+    char *text = malloc(size);
+
+    if (text && NativePasteLine(text, size))
+        GT_SetGadgetAttrs(dialog->field, dialog->window, NULL,
+                          GTST_String, text, TAG_DONE);
+    else
+        DisplayBeep(display.screen);
+    free(text);
+    ActivateGadget(dialog->field, dialog->window, NULL);
+}
+
 static int run_prompt(const char *title, const char *accept, char *buffer,
                       int size, const char *const *items, int count,
-                      int selected)
+                      int selected, int paste_enabled)
 {
     struct NativePromptDialog dialog;
     struct IntuiMessage *message;
     struct List labels;
     struct Node *nodes = NULL;
     int list_mode = buffer == NULL;
+    int paste_space = paste_enabled ? 65 : 0;
     int width = min(436, display.screen->Width - 8);
     int line_height = font->tf_YSize + 6;
     int visible_rows = min(8, max(2, (display.screen->Height -
@@ -1075,8 +1431,11 @@ static int run_prompt(const char *title, const char *accept, char *buffer,
         dialog.window->Height)
         goto done;
     dialog.field = prompt_gadget(&dialog, list_mode ? LISTVIEW_KIND : STRING_KIND,
-                                 PROMPT_FIELD, NULL, 7, 7, width - 14,
+                                 PROMPT_FIELD, NULL, 7, 7, width - 14 - paste_space,
                                  field_height, field_tags);
+    if (paste_enabled)
+        prompt_gadget(&dialog, BUTTON_KIND, PROMPT_PASTE, "Paste",
+                      width - 65, 7, 58, line_height, NULL);
     prompt_gadget(&dialog, BUTTON_KIND, PROMPT_ACCEPT, accept,
                   7, buttons_y, 58, line_height, NULL);
     prompt_gadget(&dialog, BUTTON_KIND, PROMPT_CANCEL, "Cancel",
@@ -1119,6 +1478,8 @@ static int run_prompt(const char *title, const char *accept, char *buffer,
                        (event == IDCMP_RAWKEY && code == 0x45) ||
                        (!list_mode && id == PROMPT_FIELD && code == 0x1b)) {
                 finished = 1;
+            } else if (id == PROMPT_PASTE) {
+                paste_into_prompt(&dialog, size);
             } else if (list_mode && id == PROMPT_FIELD && code < count) {
                 selected = code;
             } else if (!list_mode && (id == PROMPT_PREV || id == PROMPT_NEXT)) {
@@ -1166,7 +1527,7 @@ done:
 }
 
 int NativePrompt(const char *title, const char *accept, char *buffer, int size,
-                 const char *const *history, int count)
+                 const char *const *history, int count, int paste_enabled)
 {
     int selected = -1;
     int i;
@@ -1177,7 +1538,7 @@ int NativePrompt(const char *title, const char *accept, char *buffer, int size,
             break;
         }
     }
-    return run_prompt(title, accept, buffer, size, history, count, selected) >= 0;
+    return run_prompt(title, accept, buffer, size, history, count, selected, paste_enabled) >= 0;
 }
 
 /* Copy names under Intuition's lock and open screens only after unlocking. */
@@ -1270,7 +1631,7 @@ int NativeSelectPublic(enum NativeAction action)
                 selected = i;
         }
         choice = run_prompt(ALYNX_DISPLAY_NAME " - Choose Public Screen", "Open", NULL, 0,
-                            labels, count, selected < 0 ? 0 : selected);
+                            labels, count, selected < 0 ? 0 : selected, 0);
         if (choice >= 0)
             result = switch_public(names[choice]);
         else
@@ -1346,6 +1707,9 @@ static void align_title(const struct NativeDisplay *view, char *left,
     InitRastPort(&port);
     SetFont(&port, view->draw_info->dri_Font);
     room = title_room(view);
+    /* Reserve space for Intuition's right-side window gadgets. */
+    if (view->type != NATIVE_OWN_SCREEN)
+        room -= TextLength(&port, "  ", 2);
     left_width = TextLength(&port, left, strlen(left));
     if (left_width > room) {
         if (fit_title_text(&port, left, room))
@@ -1374,7 +1738,7 @@ void NativeSetAddress(const char *address, HTParentAnchor *anchor)
 {
     const char *prefix = ALYNX_DISPLAY_NAME;
     const char *name = address;
-    const char *heading;
+    const char *heading, *guide, *node;
     int length;
     char left[TITLE_PART_SIZE];
     char title[sizeof(browser_title)];
@@ -1382,12 +1746,18 @@ void NativeSetAddress(const char *address, HTParentAnchor *anchor)
     if (!NativeConsoleActive())
         return;
     update_forward(&display);
+#ifdef ALYNX_293
+    heading = NativeDocumentTitle(anchor, &guide, &node);
+#else
     heading = HTAnchor_title(anchor);
+    guide = anchor ? anchor->guide_title : NULL;
+    node = anchor ? anchor->guide_node_title : NULL;
+#endif
     if (!name || !*name) {
         strcpy(left, prefix);
-    } else if (anchor && anchor->guide_title) {
-        snprintf(left, sizeof(left), "%s - %s", prefix, anchor->guide_title);
-        heading = anchor->guide_node_title;
+    } else if (guide) {
+        snprintf(left, sizeof(left), "%s - %s", prefix, guide);
+        heading = node;
     } else if (!strnicmp(name, "file://localhost/", 17)) {
         const char *end = name + strcspn(name, "#?");
         const char *p;
@@ -1425,7 +1795,7 @@ static void mark_cells(int row, int col, int length, UBYTE set, UBYTE clear)
         col < 0 || col >= COLS || length <= 0)
         return;
     line = &stdscr->LnArry[row];
-    end = min(COLS, col + length);
+    end = col + min(COLS - col, length);
     for (i = col; i < end; ++i)
         line->ATTRS[i] = (line->ATTRS[i] & ~clear) | set;
     line->StartCol = min(line->StartCol, col);
@@ -1435,12 +1805,202 @@ static void mark_cells(int row, int col, int length, UBYTE set, UBYTE clear)
 
 void NativeMarkLink(int row, int col, int length, int selected)
 {
+#ifdef ALYNX_DOC_STYLES
+    mark_cells(row, col, length, A_LINK | (selected == NATIVE_HOVER ?
+               A_UNDERLINE : selected ? A_STANDOUT : 0), 0xff);
+#else
     mark_cells(row, col, length, A_LINK | (selected ? A_STANDOUT : 0),
                selected ? 0 : A_STANDOUT);
+#endif
 }
+
+#ifdef ALYNX_DOC_STYLES
+/* A_EDIT and A_LINK cannot coincide in ordinary Lynx output. Reserve
+ * their combination for form cells and blocking questions. */
+void NativeMarkField(int row, int col, int length, int active)
+{
+    mark_cells(row, col, length, A_EDIT | A_LINK | (active ? A_STANDOUT : 0), 0xff);
+}
+
+int NativeEditingForm(void)
+{
+    return form_input;
+}
+
+int NativeTakeFieldOffset(int col)
+{
+    int offset = clicked_col - col;
+    clicked_col = -1;
+    return offset;
+}
+
+static int status_row = -1, prompt_signalled;
+
+/* Scoped to a single browser input wait. The link array can be replaced
+ * by the next navigation, scroll or reflow. Never retain URL pointers. */
+static struct {
+    int allowed, selected, link, row, col, dirty;
+    int status, width;
+    char text[MAXCOLS];
+    UBYTE attrs[MAXCOLS];
+} hover = {0, -1, -1, -1, -1, 0, -1, 0};
+
+static void clear_hover(void)
+{
+    if (hover.link >= 0 && hover.link != hover.selected)
+        NativeStyleLink(hover.link, FALSE);
+    hover.link = -1;
+    if (stdscr && hover.status >= 0 && hover.status < LINES && hover.width == COLS) {
+        struct lnel *line = &stdscr->LnArry[hover.status];
+        memcpy(line->Line, hover.text, COLS);
+        memcpy(line->ATTRS, hover.attrs, COLS);
+        mark_cells(hover.status, 0, COLS, 0, 0);
+    }
+    hover.status = -1;
+}
+
+static void suspend_hover(void)
+{
+    clear_hover();
+    hover.allowed = hover.dirty = 0;
+    hover.row = hover.col = -1;
+}
+
+void NativePanelReady(int selected)
+{
+    hover.selected = selected;
+    hover.allowed = 1;
+}
+
+/* Preview in the existing status row. Keep the Lynx cursor, original
+ * attributes and warning history untouched. Suppress URL userinfo. */
+static void preview_url(const char *url)
+{
+    struct lnel *line;
+    const char *host, *end, *after = NULL;
+    int i;
+
+    if (status_row < 0 || status_row >= LINES || COLS > MAXCOLS || COLS < 4)
+        return;
+    line = &stdscr->LnArry[status_row];
+    hover.status = status_row;
+    hover.width = COLS;
+    memcpy(hover.text, line->Line, COLS);
+    memcpy(hover.attrs, line->ATTRS, COLS);
+    host = url + strcspn(url, ":/?#");
+    if (!strncmp(host, "://", 3)) {
+        const char *p;
+        host += 3;
+        end = host + strcspn(host, "/?#");
+        for (p = host; p < end; ++p)
+            if (*p == '@')
+                after = p + 1;
+    }
+    memset(line->Line, ' ', COLS);
+    for (i = 0; i < COLS && *url; ++i) {
+        unsigned char ch;
+        if (url == host && after)
+            url = after;
+        if (!*url)
+            break;
+        ch = *url++;
+        line->Line[i] = ch < 32 || (ch >= 127 && ch < 160) ? '?' : ch;
+    }
+    if (*url)
+        memcpy(line->Line + COLS - 3, "...", 3);
+    mark_cells(status_row, 0, COLS, A_STANDOUT, 0xff);
+}
+
+/* Collapse queued pixel motion into one lookup for the final cell. */
+static void hover_position(int x, int y)
+{
+    int row = -1, col = -1;
+
+    if (!browser_input || !hover.allowed || form_input || pending_refit ||
+        status_editing || display.own_scroll_grab || display.own_arrow)
+        return;
+    if (x >= TextOriginX && y >= TextOriginY &&
+        x < TextOriginX + COLS * FontWidth && y < TextOriginY + LINES * FontHeight) {
+        row = (y - TextOriginY) / FontHeight;
+        col = (x - TextOriginX) / FontWidth;
+    }
+    if (row != hover.row || col != hover.col) {
+        hover.row = row;
+        hover.col = col;
+        hover.dirty = 1;
+    }
+}
+
+static void update_hover(void)
+{
+    const char *url;
+    int next;
+
+    if (!hover.dirty)
+        return;
+    hover.dirty = 0;
+    next = LYLinkAt(hover.row, hover.col);
+    url = NativeHoverURL(next);
+    if (!url || !*url)
+        next = -1;
+    if (next == hover.link)
+        return;
+    clear_hover();
+    hover.link = next;
+    if (next >= 0) {
+        if (next != hover.selected)
+            NativeStyleLink(next, NATIVE_HOVER);
+        preview_url(url);
+    }
+    wrefresh(stdscr);
+}
+
+int NativeStatusRow(void)
+{
+    return status_row;
+}
+
+void NativeStatusAt(int row)
+{
+    suspend_hover();
+    status_row = row;
+    prompt_signalled = 0;
+}
+
+void NativeQuestion(int waiting)
+{
+    static UBYTE saved[MAXCOLS];
+    static int width, row;
+    if (!NativeConsoleActive() || !stdscr)
+        return;
+    if (waiting) {
+        suspend_hover();
+        row = status_row;
+        width = 0;
+        if (row < 0 || row >= LINES || COLS > MAXCOLS)
+            return;
+        width = COLS;
+        memcpy(saved, stdscr->LnArry[row].ATTRS, width);
+        mark_cells(row, 0, width, A_EDIT | A_LINK | A_BOLD, 0xff);
+        wrefresh(stdscr);
+        if (!prompt_signalled && beep_on_prompt)
+            DisplayBeep(display.screen);
+        prompt_signalled = 1;
+    } else if (width && row == status_row && row < LINES && width == COLS) {
+        memcpy(stdscr->LnArry[row].ATTRS, saved, width);
+        mark_cells(row, 0, width, 0, 0);
+        wrefresh(stdscr);
+        width = 0;
+    }
+}
+#endif
 
 void NativeEditStatus(int row, int editing)
 {
+#ifdef ALYNX_DOC_STYLES
+    if (editing)
+        suspend_hover();
+#endif
     status_editing = editing;
     mark_cells(row, 0, COLS, editing ? A_EDIT : 0, editing ? 0 : A_EDIT);
 }
@@ -1483,7 +2043,7 @@ int NativeRefit(void)
         display.gadgets = replacement;
         display.scroller_dragging = 0;
         display.scroller_top = -1;
-        stop_own_scroll_drag();
+        stop_own_scroll();
         LCursorLine = LCursorCol = -1;
         draw_chrome(&display);
     }
@@ -1599,11 +2159,22 @@ int NativeSaveSettings(void)
     int length = sprintf(prefs, "%u %08lx %s", (unsigned)display.type,
                          own_mode, public_name);
 
-    if (!SetVar(PREFS_NAME, prefs, length, GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+    if (!save_window_box() ||
+        !SetVar(PREFS_NAME, prefs, length, GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
+#ifdef ALYNX_DOC_STYLES
+    if (!SetVar(COLOUR_PREFS_NAME, scheme_names[scheme], strlen(scheme_names[scheme]),
+                GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+        return 0;
+#endif
     if (!SetVar(CLONE_WORKBENCH_PREFS_NAME, clone_workbench_mode ? "1" : "0", 1,
                 GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
+#ifdef ALYNX_DOC_STYLES
+    if (!SetVar(BEEP_PREFS_NAME, beep_on_prompt ? "1" : "0", 1,
+                GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+        return 0;
+#endif
     if (!SetVar(MODE_FILTER_PREFS_NAME, only_8bit_modes ? "1" : "0", 1,
                 GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
@@ -1636,13 +2207,66 @@ static int requester(const char *title, const char *format, const char *buttons,
     return EasyRequestArgs(display.window, &request, NULL, args);
 }
 
-void NativeMailAddress(const char *recipient)
+#ifdef ALYNX_DOC_STYLES
+static void apply_colour_scheme(void)
 {
-    ULONG args[] = { (ULONG)recipient };
-    const char *format = *recipient ? "Open this address in your mail program:\n\n%s"
-                                    : "This mail link has no recipient.";
+    configure_colours(&display, FALSE);
+    install_display();
+    SetBPen(RPort, NativeBackgroundPen);
+    clearok(stdscr, TRUE);
+    wrefresh(stdscr);
+    if (display.type == NATIVE_OWN_SCREEN) {
+        RefreshGList(display.gadgets->head, display.window, NULL, -1);
+        draw_own_scrollbar(&display, TRUE);
+    }
+}
+#endif
 
-    requester(ALYNX_DISPLAY_NAME " - Mail Link", format, "OK", args);
+/* The URI address is already separated from the subject and other fields. */
+static char *decode_mail_address(const char *address, size_t length)
+{
+    char *text;
+    size_t i;
+
+    if (!length)
+        return NULL;
+    for (i = 0; i < length; ++i) {
+        if (address[i] == '%') {
+            if (length - i < 3 || !isxdigit((unsigned char)address[i + 1]) ||
+                !isxdigit((unsigned char)address[i + 2]) ||
+                (address[i + 1] == '0' && address[i + 2] == '0'))
+                return NULL;
+            i += 2;
+        }
+    }
+
+    text = malloc(length + 1);
+    if (!text)
+        return NULL;
+    memcpy(text, address, length);
+    text[length] = '\0';
+    HTUnEscape(text);
+    for (i = 0; text[i]; ++i) {
+        if ((unsigned char)text[i] < ' ' || text[i] == 127) {
+            free(text);
+            return NULL;
+        }
+    }
+    return text;
+}
+
+void NativeMailAddress(const char *preview, const char *address, size_t length)
+{
+    char *text = decode_mail_address(address, length);
+    ULONG args[] = { (ULONG)preview };
+    const char *format = *preview ? "Open this address in your mail program:\n\n%s"
+                                   : "This mail link has no recipient.";
+
+    if (requester(ALYNX_DISPLAY_NAME " - Mail Link", format,
+                  text ? "Copy Address|OK" : "OK", args) == 1 &&
+        text && !NativeCopyText(text))
+        requester(ALYNX_DISPLAY_NAME, "Could not copy the address.", "OK", NULL);
+    free(text);
 }
 
 void NativeWarningDelay(void)
@@ -1651,7 +2275,7 @@ void NativeWarningDelay(void)
 
     snprintf(title, sizeof(title), "Warning Delay (0-%d ms)", LY_WARNING_DELAY_MAX_MS);
     snprintf(value, sizeof(value), "%d", LYWarningDelayMs);
-    while (NativePrompt(title, "OK", value, sizeof(value), NULL, 0)) {
+    while (NativePrompt(title, "OK", value, sizeof(value), NULL, 0, 0)) {
         if (LYSetWarningDelay(value))
             return;
         requester(ALYNX_DISPLAY_NAME, "Enter a whole number in the range shown.", "OK", NULL);
@@ -1676,17 +2300,28 @@ void NativeAbout(void)
     requester("About " ALYNX_DISPLAY_NAME,
         ALYNX_DISPLAY_NAME " (" ALYNX_AMIGA_DATE ")\n"
         "Back to the roots. Back on the web.\n\n"
+#ifdef ALYNX_293
+        "Native build for AmigaOS 3.0 (68000+)\n"
+        "Intuition UI, bsdsocket.library, HTTPS via AmiSSL (020+)\n\n"
+#else
         "Intuition UI, bsdsocket.library, HTTPS via AmiSSL\n"
         "Native build for AmigaOS 3.0 (68020+)\n\n"
-        "Revived by Leif Oppermann. Build " ALYNX_BUILD_COMMIT ".\n\n"
+#endif
+        "Revived and updated by Leif Oppermann.\n"
+        "ALynx build: " ALYNX_BUILD_COMMIT "\n\n"
+#ifdef ALYNX_293
+        "Browser core: Lynx 2.9.3 (26.05.2026)\n"
+        "by Thomas E. Dickey and the lynx-dev community.\n\n"
+#else
+        /* Release date from Lynx 2.5 CHANGES. */
+        "Integrated HTML and character tables\n"
+        "from Lynx 2.5 (02.05.1996).\n\n"
+#endif
         /* Port date from src_alynx/src/version.h. */
         "Based on " ALYNX_LEGACY_PORT " (03.02.1996), Peter Marquardt's\n"
         /* FM snapshot date from src_alynx/distr/ALynx/CHANGES. */
         "Amiga port of " ALYNX_LYNX_BASE " (30.01.1996), developed\n"
         "by Foteos Macrides and Lynx contributors.\n\n"
-        /* Release date from Lynx 2.5 CHANGES. */
-        "Integrated HTML and character tables\n"
-        "from Lynx 2.5 (02.05.1996).\n\n"
         "Original Lynx by Lou Montulli, Michael Grobe\n"
         "and Charles Rezac at the University of Kansas",
         "OK", NULL);
@@ -1695,22 +2330,40 @@ void NativeAbout(void)
 void NativeBrowserInput(int enabled)
 {
     browser_input = enabled;
-    if (!enabled)
+#ifdef ALYNX_DOC_STYLES
+    if (NativeConsoleActive()) {
+        ReportMouse(enabled || display.own_scroll_grab, display.window);
+        if (!enabled)
+            suspend_hover();
+        else if (display.window->Flags & WFLG_WINDOWACTIVE)
+            hover_position(display.window->MouseX, display.window->MouseY);
+    }
+#endif
+    if (!enabled) {
         pressed_link = -1;
+        if (display.own_arrow)
+            stop_own_scroll();
+    }
 }
 
 void NativeFormInput(int editing)
 {
+#ifdef ALYNX_DOC_STYLES
+    if (editing)
+        suspend_hover();
+#endif
     form_input = editing;
 }
 
 int NativeShiftKey(UWORD code, UWORD qualifier)
 {
-    if ((code != 0x4f && code != 0x4e) ||
+    if ((code < 0x4c || code > 0x4f) ||
         !(qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ||
         (qualifier & (IEQUALIFIER_CONTROL | IEQUALIFIER_LALT | IEQUALIFIER_RALT |
                       IEQUALIFIER_LCOMMAND | IEQUALIFIER_RCOMMAND)))
         return 0;
+    if (code == 0x4c || code == 0x4d)
+        return browser_input ? (code == 0x4c ? KEY_PPAGE : KEY_NPAGE) : 0;
     if (browser_input && !form_input) {
         if (!(qualifier & IEQUALIFIER_REPEAT))
             pending_action = code == 0x4f ? NATIVE_PREV_PUBLIC : NATIVE_NEXT_PUBLIC;
@@ -1723,6 +2376,14 @@ int NativeShiftKey(UWORD code, UWORD qualifier)
 
 int NativeHasAction(void)
 {
+    if (NativeAppIconPoll()) {
+        ScreenToFront(CursesScreen);
+        WindowToFront(CursesWindow);
+        ActivateWindow(CursesWindow);
+    }
+    if (browser_input && pending_action == NATIVE_NONE && !pending_refit &&
+        NativeDropPending())
+        pending_action = NATIVE_DROP_FILE;
     return browser_input && (pending_action != NATIVE_NONE || pending_refit);
 }
 
@@ -1746,6 +2407,10 @@ struct IntuiMessage *NativeGetMessage(void)
 {
     struct IntuiMessage *message = GT_GetIMsg(CursesWindow->UserPort);
 
+#ifdef ALYNX_DOC_STYLES
+    if (!message)
+        update_hover();
+#endif
     /* GadTools can still decode queued events from a detached list. */
     if (!message && display.retired_gadgets) {
         free_gadget_lists(display.retired_gadgets);
@@ -1785,7 +2450,7 @@ static void move_own_scroll_drag(int mouse_y, int dragging)
               scale_scroll(thumb, travel, display.scroll_total - display.scroll_visible);
 
     if (!dragging)
-        stop_own_scroll_drag();
+        stop_own_scroll();
     if (browser_input && !pending_refit && (top != display.scroll_top || !dragging))
         queue_scroll(top, dragging);
 }
@@ -1795,6 +2460,15 @@ static int own_scroll_button(const struct IntuiMessage *message)
     struct OwnScrollBox box;
     int y = message->MouseY;
 
+    if (message->Code == SELECTUP && display.own_arrow) {
+        int direction = display.own_arrow;
+        box = own_scroll_box(&display);
+        stop_own_scroll();
+        if (browser_input && !pending_refit &&
+            own_arrow_at(&box, message->MouseX, y) == direction)
+            queue_scroll(display.scroll_top + direction, FALSE);
+        return 1;
+    }
     if (message->Code == SELECTUP && display.own_scroll_grab) {
         move_own_scroll_drag(y, FALSE);
         return 1;
@@ -1802,15 +2476,20 @@ static int own_scroll_button(const struct IntuiMessage *message)
     if (message->Code != SELECTDOWN || !browser_input || pending_refit)
         return 0;
     box = own_scroll_box(&display);
-    if (message->MouseX < box.left || message->MouseX >= display.window->Width ||
-        y < 0 || y >= button_top(display.window))
+    if (message->MouseX < box.left ||
+        message->MouseX >= display.window->Width || y < 0 || y >= box.end)
         return 0;
 
     pressed_link = -1;
     if (display.scroll_visible >= display.scroll_total)
         return 1;
-    if (y >= box.track) {
-        queue_scroll(display.scroll_top + (y < box.track + OWN_SCROLL_ARROW_HEIGHT ? -1 : 1), FALSE);
+    if (y >= box.track && y < box.arrows_top)
+        return 1;
+    if (y >= box.arrows_top) {
+        display.own_arrow = own_arrow_at(&box, message->MouseX, y);
+        display.own_arrow_inside = 1;
+        ReportMouse(TRUE, display.window);
+        draw_own_arrow(&display, &box, display.own_arrow);
     } else if (y >= box.top && y < box.top + box.thumb) {
         display.own_scroll_grab = y - box.top + 1;
         ReportMouse(TRUE, display.window);
@@ -1907,21 +2586,44 @@ void NativeProcessMessage(struct IntuiMessage *message)
         } else if (message->Code == SELECTUP) {
             if (pressed_link >= 0 && pressed_link == link_at_mouse(message)) {
                 clicked_link = pressed_link;
+#ifdef ALYNX_DOC_STYLES
+                clicked_col = (message->MouseX - TextOriginX) / FontWidth;
+#endif
                 pending_action = NATIVE_ACTIVATE_LINK;
             }
             pressed_link = -1;
         }
         break;
     case IDCMP_MOUSEMOVE:
-        if (display.own_scroll_grab)
+        if (display.own_arrow) {
+            struct OwnScrollBox box = own_scroll_box(&display);
+            int inside = own_arrow_at(&box, message->MouseX, message->MouseY) == display.own_arrow;
+            if (!(message->Qualifier & IEQUALIFIER_LEFTBUTTON))
+                stop_own_scroll();
+            else if (inside != display.own_arrow_inside) {
+                display.own_arrow_inside = inside;
+                draw_own_arrow(&display, &box, display.own_arrow);
+            }
+        } else if (display.own_scroll_grab)
             move_own_scroll_drag(message->MouseY,
                 (message->Qualifier & IEQUALIFIER_LEFTBUTTON) != 0);
+#ifdef ALYNX_DOC_STYLES
+        else
+            hover_position(message->MouseX, message->MouseY);
+        break;
+    case IDCMP_ACTIVEWINDOW:
+        hover_position(message->MouseX, message->MouseY);
+#endif
         break;
     case IDCMP_INACTIVEWINDOW:
-        stop_own_scroll_drag();
+#ifdef ALYNX_DOC_STYLES
+        hover_position(-1, -1);
+        pressed_link = -1;
+#endif
+        stop_own_scroll();
         break;
     case IDCMP_NEWSIZE:
-        stop_own_scroll_drag();
+        stop_own_scroll();
         pending_refit = 1;
         break;
     case IDCMP_REFRESHWINDOW:
@@ -1930,17 +2632,27 @@ void NativeProcessMessage(struct IntuiMessage *message)
             clearok(stdscr, TRUE);
             wrefresh(stdscr);
             if (display.type == NATIVE_OWN_SCREEN)
-                draw_own_scrollbar(&display);
+                draw_own_scrollbar(&display, TRUE);
         }
         GT_EndRefresh(CursesWindow, TRUE);
         break;
     case IDCMP_MENUPICK:
-        stop_own_scroll_drag();
+        stop_own_scroll();
         item = ItemAddress(display.menu, message->Code);
         if (item && GTMENUITEM_USERDATA(item)) {
             ULONG action = (ULONG)GTMENUITEM_USERDATA(item);
             if (action >= NATIVE_SEARCH_ENGINE_FIRST)
                 LYWebSearchSelect(action - NATIVE_SEARCH_ENGINE_FIRST);
+#ifdef ALYNX_DOC_STYLES
+            else if (action == NATIVE_BEEP)
+                beep_on_prompt = (item->Flags & CHECKED) != 0;
+            else if (action >= NATIVE_SCHEME_FIRST && action <= NATIVE_SCHEME_LAST) {
+                scheme = (enum ColourScheme)(action - NATIVE_SCHEME_FIRST);
+                apply_colour_scheme();
+            }
+#endif
+            else if (action == NATIVE_RESET_WINDOW && browser_input)
+                reset_window();
             else if (action == NATIVE_MODE_FILTER)
                 only_8bit_modes = (item->Flags & CHECKED) != 0;
             else if (action == NATIVE_CLONE_WORKBENCH)

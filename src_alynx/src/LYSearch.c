@@ -91,7 +91,7 @@ PUBLIC void textsearch ARGS4(document *,cur_doc,
         char query[sizeof(prev_target_buffer)];
         strcpy(query, prev_target_buffer);
         ch = LYPromptString("Find in Page", "Find", query,
-                            sizeof(query), search_queries);
+                            sizeof(query), search_queries, 0);
         if (ch < 0 || !*query)
             return;
         strcpy(prev_target, query);

@@ -1,0 +1,8 @@
+# Run from the prepared ALynxSC drawer. prepare.py appends the browser rules.
+all: ALynx
+
+check: ChunkTest
+	ChunkTest
+
+ChunkTest: probe/ChunkTest.c probe/HTChunk.c probe/HTChunk.h probe/HTUtils.h probe/UCMap.h probe/LYLeaks.h
+	sc RESOPT CPU=68000 OPTIMIZE NOICONS INCLUDEDIR=probe LINK PROGRAMNAME=ChunkTest probe/ChunkTest.c

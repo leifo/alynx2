@@ -101,7 +101,6 @@ struct _HTParentAnchor {
   BOOLEAN          underway;       /* Document about to be attached to it */
   BOOLEAN		isISMAPScript;	/* Script for clickable image map */
   BOOLEAN		isHEAD;		/* Document is headers from a HEAD request */
-  BOOLEAN       is_guide_entry; /* Entry node of an AmigaGuide */
   char *        guide_title;    /* Guide name for the Intuition title bar */
   char *        guide_node_title; /* Current node label */
   char *	FileCache;	/* Path to a disk-cached copy */

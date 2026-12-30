@@ -171,5 +171,24 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
     und unten endet die Bewegung an der Dokumentgrenze. In WinUAE
     muss das Host-Mausrad dem emulierten Mausgerät zugeordnet sein.
 
+12. **AutoDocs.** Eine lokale AutoDoc-Datei mit `TABLE OF CONTENTS` als
+    erster Zeile über **Project → Open File…** öffnen. Alternativ das
+    [AmigaGuide AutoDoc](https://wiki.amigaos.net/amiga/autodocs/amigaguide.doc.txt)
+    laden. Im Inhaltsverzeichnis auf **UnlockAmigaGuideBase** gehen.
+    Der Link soll zum passenden Abschnitt springen. Dort unter **SEE ALSO**
+    auf **LockAmigaGuideBase()** klicken. **Back** führt jeweils zur
+    vorherigen Position im selben Dokument zurück.
+
+13. **Zwischenablage.** Auf der Offline-Testseite einen Link markieren
+    und **Navigate → Copy Link Address** (rechte Amiga-Taste + **C**)
+    wählen. **Go to URL…** öffnen und **Paste** drücken. Die Zieladresse
+    erscheint im Eingabefeld. Erst **Open** lädt sie. Bei leerem Clipboard,
+    Grafikdaten oder zu langem Text bleibt das Feld unverändert.
+    Den Link **Test Copy Address** am Ende der Offline-Testseite öffnen.
+    **Copy Address** soll `alynx@example.invalid` ins Clipboard schreiben.
+    Mit **ConClip** lässt sich das Ergebnis in einer Shell mit rechter
+    Amiga-Taste + **V** einfügen. **OK** schließt den Requester, ohne das
+    Clipboard zu ändern.
+
 Bei Darstellungsfehlern helfen ein Foto, Amiga-Modell, Kickstart-Version
 und Screen Mode. Bei Netzfehlern helfen Test-URL und genaue Meldung.

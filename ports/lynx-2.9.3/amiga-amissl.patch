@@ -1,0 +1,61 @@
+--- a/WWW/Library/Implementation/HTTLS.h
++++ b/WWW/Library/Implementation/HTTLS.h
+@@ -15,10 +15,17 @@
+ 
+ #if defined(USE_OPENSSL_INCL)
+ 
++#ifdef ALYNX_AMISSL
++#undef BOOL
++#endif
+ #include <openssl/ssl.h>
+ #include <openssl/crypto.h>
+ #include <openssl/rand.h>
+ #include <openssl/err.h>
++#ifdef ALYNX_AMISSL
++#include <proto/amissl.h>
++#define BOOL BOOLEAN
++#endif
+ 
+ #elif defined(USE_GNUTLS_INCL)
+ 
+--- a/WWW/Library/Implementation/HTTLS.c
++++ b/WWW/Library/Implementation/HTTLS.c
+@@ -16,6 +16,10 @@
+ 
+ #ifdef USE_SSL
+ 
++#ifdef ALYNX_AMISSL
++#include "amiga_tls.inc"
++#else
++
+ #ifdef USE_OPENSSL_INCL
+ #include <openssl/x509v3.h>
+ #endif
+@@ -912,4 +916,5 @@
+     return NULL;
+ }
+ 
++#endif /* ALYNX_AMISSL */
+ #endif /* USE_SSL */
+--- a/WWW/Library/Implementation/HTTP.c
++++ b/WWW/Library/Implementation/HTTP.c
+@@ -607,6 +607,11 @@
+ 					   HTTLS_ANY_VERSION, max_version);
+ 
+ 	if (handle == NULL) {
++#ifdef ALYNX_AMISSL
++	    HTTP_NETCLOSE(s, handle);
++	    status = HT_NOT_LOADED;
++	    goto done;
++#else
+ 	    if (did_connect)
+ 		HTTP_NETCLOSE(s, handle);
+ 	    if (try_tls) {
+@@ -616,6 +621,7 @@
+ 	    }
+ 	    status = HT_NOT_LOADED;
+ 	    goto done;
++#endif /* ALYNX_AMISSL */
+ 	}
+     }
+ #endif /* USE_SSL */

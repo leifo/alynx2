@@ -1,0 +1,62 @@
+--- a/WWW/Library/Implementation/HTTCP.c
++++ b/WWW/Library/Implementation/HTTCP.c
+@@ -26,6 +26,7 @@
+ #include <HTParse.h>
+ #include <HTAlert.h>
+ #include <HTTCP.h>
++#include <native_network.h>
+ #include <LYGlobalDefs.h>	/* added for no_suspend */
+ #include <LYUtils.h>
+ 
+@@ -1269,7 +1270,7 @@
+ 
+ BOOLEAN LYCheckHostByName(char *host)
+ {
+-    LYNX_HOSTENT *data = LYGetHostByName(host);
++    LYNX_HOSTENT *data = NativeNetworkOpen() ? LYGetHostByName(host) : NULL;
+     BOOLEAN result = (data != NULL);
+ 
+     FREE_NSL_FORK(data);
+@@ -1709,7 +1710,9 @@
+ 
+     if (hostname)
+ 	return;			/* Already done */
+-    gethostname(name, namelength);	/* Without domain */
++    /* Local file URLs must work before a TCP/IP stack is running. */
++    if (!NativeNetworkActive() || gethostname(name, namelength) < 0)
++        strcpy(name, "localhost");
+     StrAllocCopy(hostname, name);
+ #ifdef LY_FIND_LEAKS
+     atexit(free_HTTCP_hostname);
+@@ -1836,7 +1839,11 @@
+     struct sockaddr_in *soc_in = &sock_A;
+ #endif
+ 
+-    *s = -1;			/* nothing is open yet */
++    *s = -1;
++    if (!NativeNetworkOpen()) {
++        HTAlert("Network access requires bsdsocket.library V3 or later.");
++        return HT_ERROR;
++    }
+ 
+     /* In case of a present SOCKS5 proxy, marshal */
+     if (socks5_proxy == NULL)
+--- a/src/LYUtils.c
++++ b/src/LYUtils.c
+@@ -3,6 +3,7 @@
+  */
+ #include <HTUtils.h>
+ #include <native_ui.h>
++#include <native_network.h>
+ #include <HTTCP.h>
+ #include <HTParse.h>
+ #include <HTAccess.h>
+@@ -1763,7 +1764,7 @@
+ 
+     /* clib2 select(0) reports the shell, while wgetch waits on an
+      * unrelated Intuition port. Never consume a user event during I/O. */
+-    if (NativeConsoleActive())
++    if (NativeConsoleActive() || !NativeNetworkActive())
+         return TRUE;
+ 
+     if (LYHaveCmdScript())	/* we may be running from a script */

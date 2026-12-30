@@ -14,6 +14,10 @@ extern HTStream* HTPlainPresent PARAMS((
         HTStream *              sink));
 
 
+#if defined(AMIGA) && defined(ALYNX_GCC_COMPAT_H)
+extern HTConverter HTAutoDocPresent;
+#endif
+
 #endif
 
 /*

@@ -16,7 +16,6 @@ struct GuideNode {
     char *prev;
     char *next;
     char *toc;
-    int is_entry;
     long start;
     long end;
 };
@@ -24,6 +23,31 @@ struct GuideNode {
 static int guide_suffix(const char *path, size_t length)
 {
     return length >= 6 && !strncasecomp(path + length - 6, ".guide", 6);
+}
+
+/* The database directive must be on the first nonblank line. */
+static int has_guide_header(FILE *file)
+{
+    static const char header[] = "@database";
+    char prefix[512];
+    size_t i, length, line_start = 0;
+
+    if (fseek(file, 0, SEEK_SET) != 0)
+        return 0;
+    length = fread(prefix, 1, sizeof(prefix), file);
+    rewind(file);
+    for (i = 0; i < length; ++i) {
+        char ch = prefix[i];
+
+        if (ch == '\n' || ch == '\r')
+            line_start = i + 1;
+        else if (ch != ' ' && ch != '\t')
+            break;
+    }
+    return i == line_start && length - i >= sizeof(header) &&
+        !strncasecomp(prefix + i, header, sizeof(header) - 1) &&
+        (prefix[i + sizeof(header) - 1] == ' ' ||
+         prefix[i + sizeof(header) - 1] == '\t');
 }
 
 static int read_line(FILE *file, HTChunk *line)
@@ -139,7 +163,6 @@ static int find_node(FILE *file, HTChunk *line, const char *wanted,
     }
     if (capture)
         node->end = offset;
-    node->is_entry = node->start == entry_start;
     return database && node->name && node->start >= 0 && node->end >= node->start;
 }
 
@@ -172,7 +195,7 @@ static void put_link(HTStream *stream, const char *base, const char *label,
     if (separator) {
         *separator++ = '\0';
         /* AmigaGuide's file/node syntax names a local guide. */
-        if (!guide_suffix(target, strlen(target))) {
+        if (!*target || strstr(target, "://") || !strncmp(target, "//", 2)) {
             put_html(stream, label, strlen(label));
             return;
         }
@@ -239,49 +262,26 @@ static void render_line(HTStream *stream, const char *base, char *line)
     put_html(stream, line, strlen(line));
 }
 
-int HTTryAmigaGuide(const char *address, const char *path,
-                   HTParentAnchor *anchor, HTFormat format, HTStream *sink,
-                   int *status)
+static int render_guide(FILE *file, const char *filename, const char *wanted,
+                        HTParentAnchor *anchor, HTFormat format, HTStream *sink)
 {
-    size_t path_length = strcspn(path, "?");
-    const char *query = strchr(address, '?');
-    char *base = NULL, *filename, *wanted = NULL, *guide_title = NULL;
+    char *base = NULL, *guide_title = NULL;
     const char *title, *document_title, *guide_label;
     struct GuideNode node = {0};
     HTChunk *line;
     HTStream *stream;
-    FILE *file;
+    int status = HT_NOT_LOADED;
 
-    if (!guide_suffix(path, path_length) || (query && strncmp(query, "?node=", 6)))
-        return 0;
-    if (query) {
-        StrAllocCopy(wanted, query + 6);
-        HTUnEscape(wanted);
-    }
-    StrAllocCopy(base, address);
-    base[strcspn(base, "?#")] = '\0';
-    filename = HTLocalName(base);
-    REQoff();
-    file = fopen(filename, "r");
-    REQon();
-    if (!file) {
-        *status = HT_NOT_LOADED;
-        goto done;
-    }
-    if (format != WWW_PRESENT) {
-        *status = HTParseFile(WWW_PLAINTEXT, format, anchor, file, sink);
-        fclose(file);
-        goto done;
-    }
+    if (format != WWW_PRESENT)
+        return HTParseFile(WWW_PLAINTEXT, format, anchor, file, sink);
 
     line = HTChunkCreate(512);
-    *status = HT_NOT_LOADED;
     if (!find_node(file, line, wanted, &node, &guide_title) ||
         fseek(file, node.start, SEEK_SET) != 0)
-        goto close_guide;
+        goto done;
     stream = HTStreamStack(WWW_HTML, format, sink, anchor);
     if (!stream)
-        goto close_guide;
+        goto done;
 
     LYAmigaFileURL(&base, filename);
     guide_label = guide_title && *guide_title ? guide_title : (const char *)FilePart(filename);
@@ -325,19 +325,61 @@ int HTTryAmigaGuide(const char *address, const char *path,
     }
     stream->isa->put_string(stream, "</p></body></html>");
     stream->isa->_free(stream);
-    anchor->is_guide_entry = node.is_entry;
     StrAllocCopy(anchor->guide_title, guide_label);
     StrAllocCopy(anchor->guide_node_title, title);
-    *status = HT_LOADED;
+    status = HT_LOADED;
 
-close_guide:
-    HTChunkFree(line);
-    fclose(file);
 done:
+    HTChunkFree(line);
     clear_node(&node);
     free(guide_title);
+    free(base);
+    return status;
+}
+
+int HTTryAmigaGuide(const char *address, const char *path,
+                   HTParentAnchor *anchor, HTFormat format, HTStream *sink,
+                   int *status)
+{
+    int named_guide = guide_suffix(path, strcspn(path, "?"));
+    const char *query = strchr(address, '?');
+    char *base = NULL, *filename, *wanted = NULL;
+    FILE *file;
+
+    /* Node URLs must be opened without their query string. */
+    if (query ? strncmp(query, "?node=", 6) != 0 : !named_guide)
+        return 0;
+    if (query) {
+        StrAllocCopy(wanted, query + 6);
+        HTUnEscape(wanted);
+    }
+    StrAllocCopy(base, address);
+    base[strcspn(base, "?#")] = '\0';
+    filename = HTLocalName(base);
+    REQoff();
+    file = fopen(filename, "r");
+    REQon();
+    *status = HT_NOT_LOADED;
+    if (file) {
+        if (named_guide || has_guide_header(file))
+            *status = render_guide(file, filename, wanted, anchor, format, sink);
+        fclose(file);
+    }
     free(wanted);
     free(filename);
     free(base);
     return 1;
+}
+
+int HTTryAmigaGuideContent(FILE *file, const char *filename,
+                          HTParentAnchor *anchor, HTFormat format, HTStream *sink)
+{
+    int result;
+
+    if (format != WWW_PRESENT || !has_guide_header(file))
+        return 0;
+    result = render_guide(file, filename, NULL, anchor, format, sink);
+    if (result != HT_LOADED)
+        rewind(file);
+    return result == HT_LOADED;
 }

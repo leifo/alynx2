@@ -1,0 +1,75 @@
+--- a/WWW/Library/Implementation/www_tcp.h
++++ b/WWW/Library/Implementation/www_tcp.h
+@@ -752,7 +752,9 @@
+ #ifndef __MVS__			/* S/390 -- gil -- 1373 */
+ #include <sys/param.h>
+ #endif /* __MVS__ */
++#if !defined(__amigaos__) || !defined(HAVE_FCNTL_H)
+ #include <sys/file.h>		/* For open() etc */
++#endif
+ 
+ #if defined(NeXT) || defined(sony_news)
+ #ifndef mode_t
+--- a/WWW/Library/Implementation/HTUtils.h
++++ b/WWW/Library/Implementation/HTUtils.h
+@@ -285,7 +285,7 @@
+ #endif
+ 
+ #if defined(UNIX)
+-#  if (defined(__BEOS__) || defined(__CYGWIN__) || defined(__DJGPP__) || defined(__EMX__) || defined(__MINGW32__))
++#  if (defined(__amigaos__) || defined(__BEOS__) || defined(__CYGWIN__) || defined(__DJGPP__) || defined(__EMX__) || defined(__MINGW32__))
+ #    define SINGLE_USER_UNIX	/* well, at least they try */
+ #  else
+ #    define MULTI_USER_UNIX
+--- a/userdefs.h
++++ b/userdefs.h
+@@ -366,7 +366,11 @@
+  * the "TMPDIR" (unix), or "TEMP" or "TMP" (Windows,DOS,OS/2)
+  * variable.
+  */
++#ifdef __amigaos__
++#define TEMP_SPACE "/T/"
++#else
+ #define TEMP_SPACE "/tmp/"
++#endif
+ 
+ /********************************
+  * Comment this line out to disable code that implements command logging
+--- a/src/LYUtils.c
++++ b/src/LYUtils.c
+@@ -66,9 +66,7 @@
+ #include <sys/exceptn.h>
+ #endif /* __DJGPP__ */
+ 
+-#ifndef NO_GROUPS
+ #include <HTFile.h>
+-#endif
+ 
+ #ifdef _WINDOWS			/* 1998/04/30 (Thu) 19:04:25 */
+ #define GETPID()	(unsigned) (getpid() & 0xffff)
+@@ -5189,7 +5187,11 @@
+ 		/*
+ 		 * Use /tmp; it should be writable.
+ 		 */
++#ifdef __amigaos__
++		StrAllocCopy(HomeDir, "/T");
++#else
+ 		StrAllocCopy(HomeDir, "/tmp");
++#endif
+ 	    }
+ #endif
+ #endif /* VMS */
+--- a/src/LYMain.c
++++ b/src/LYMain.c
+@@ -1039,6 +1039,11 @@
+     LYSetTextDomain();
+ }
+ 
++#ifdef __CLIB2__
++/* Request an adequate shell stack from the Amiga C runtime at startup. */
++unsigned long __stack_size = 128UL * 1024UL;
++#endif
++
+ /*
+  * Wow!  Someone wants to start up Lynx.
+  */
