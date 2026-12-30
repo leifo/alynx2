@@ -4,6 +4,7 @@
 typedef struct _HTParentAnchor HTParentAnchor;
 const char *NativeDocumentTitle(HTParentAnchor *anchor, const char **guide, const char **node);
 extern char NativeStartfile[2048];
+extern int NativeImplicitHome;
 void NativeFileURL(char **target, const char *path);
 int NativePath(const char *name, char *out, int size);
 int LYLinkAt(int row, int col);

@@ -2,12 +2,14 @@
 
 **Back to the roots. Back on the web.**
 
-ALynx 2 is a native text-mode web browser for AmigaOS 3.0+ (68020+).
+ALynx 2 is a native text-mode web browser for AmigaOS 3.0+ (68000+).
 This branch pairs **Lynx 2.9.3** with an Intuition interface that runs
 in a Workbench window, on its own screen or on a public screen.
 
-Read local HTML, AmigaGuide and AutoDoc files offline. Web access uses
-bsdsocket.library, with HTTPS via AmiSSL 6.2.
+Read local HTML, Markdown, AmigaGuide and AutoDoc files offline. HTTP
+uses bsdsocket.library. The same executable enables HTTPS automatically
+on a 68020 or newer with AmiSSL 6.2. On a 68000 or 68010 the default
+HTTPS homepage gives way to local help. Fast RAM is recommended.
 
 ## Build and test
 

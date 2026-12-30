@@ -73,7 +73,7 @@ The optional first argument replaces the default output directory.
 ## Integration
 
 - The build stages the upstream sources, AmigaGuide and AutoDoc readers.
-  It applies the clib2, AmiSSL, Intuition, network, XFD and Markdown patches.
+  It applies the clib2, AmiSSL, Intuition, network, XFD, Markdown and CPU patches.
   The legacy browser sources remain separate.
 - The display adapter handles GadTools events, ASL file and screen mode
   requesters, clipboard, scrollers, edge navigation and the title bar.
@@ -92,7 +92,11 @@ The optional first argument replaces the default output directory.
 
 Supply a local file on the command line or configure a local homepage
 such as `HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html`. With no
-argument the supplied configuration requests DuckDuckGo Lite, an online page.
+argument the supplied configuration requests DuckDuckGo Lite on 68020+.
+On a 68000 or 68010, startup and Home use STARTFILE whenever the configured
+homepage uses HTTPS. Local and HTTP homepages work on every CPU. On 68020+
+the interactive browser can fall back to a local STARTFILE if its implicit
+HTTPS homepage fails. Explicit HTTPS requests never fall back to HTTP.
 Local documents, Help and links to other local files need no TCP/IP stack.
 The first network lookup or connection opens bsdsocket.library V3+.
 If unavailable, ALynx reports the error and retries on the next request.
@@ -131,14 +135,14 @@ Both runtime options are optional. Local tests disable bsdsocket.library
 and check the library manager log for open attempts. With XFD installed
 the suite generates PP20 fixtures and verifies that inputs stay intact.
 
-The checks cover the actual 68k executable, version, 4 KiB initial shell
+The checks run one executable on 68000 and 68020 and cover version, 4 KiB initial shell
 stack, HTML and UTF-8 input, DOS paths, homepage, Guide nodes, AutoDoc
 links, local and HTTP Markdown, HTTP redirects, GET and POST. TLS checks include a missing runtime,
 untrusted certificate, mismatched host and successful verified requests.
 
 ## Scope of this test build
 
-- Target AmigaOS 3.0+ on a 68020 or newer. Use Fast RAM.
+- Target AmigaOS 3.0+ on a 68000 or newer. Use Fast RAM. HTTPS needs a 68020+ and AmiSSL 6.2.
 - The display uses the Amiga Latin-1 character set. Expect substitutions
   for unsupported Unicode characters. This build has no JavaScript engine.
 - External Unix decompressors and mail programs are not required.

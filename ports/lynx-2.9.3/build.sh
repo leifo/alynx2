@@ -64,21 +64,24 @@ patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/intuition.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/network.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/xfd.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/markdown.patch"
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/cpu.patch"
 cp "$PORT/HTMarkdown.c" "$WORK/lynx2.9.3/src/"
 mkdir "$WORK/lynx" "$WORK/include"
 cp "$WORK/md4c-0.6.0/src/"*.h "$WORK/include/"
 cp "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
-make -j"$jobs" -f Makefile.gcc BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" CPPFLAGS="-DALYNX_DOC_STYLES -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="-mcrt=clib2 -m68020 -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
-m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
-m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -Wall -c "$PORT/native_network.c" -o "$WORK/ui/native_network.o"
-m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -Wall -I"$WORK/xfd_Developer/Include/C" -c "$PORT/native_xfd.c" -o "$WORK/ui/native_xfd.o"
+# Keep the front end, document readers, Lynx and linked runtime on one CPU baseline.
+cpu=68000
+flags="-mcrt=clib2 -m$cpu"
+make -j"$jobs" -f Makefile.gcc CPU="$cpu" BUILD="$WORK/ui" BUILD_COMMIT="$commit" BUILD_DATE="$date" BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" CPPFLAGS="-DALYNX_DOC_STYLES -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" CFLAGS="$flags -std=gnu89 -fcommon -O2 -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o"
+m68k-amigaos-gcc $flags -O2 -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
+m68k-amigaos-gcc $flags -O2 -Wall -c "$PORT/native_network.c" -o "$WORK/ui/native_network.o"
+m68k-amigaos-gcc $flags -O2 -Wall -I"$WORK/xfd_Developer/Include/C" -c "$PORT/native_xfd.c" -o "$WORK/ui/native_xfd.o"
 for unit in md4c md4c-html entity; do
-    m68k-amigaos-gcc -mcrt=clib2 -m68020 -O2 -std=gnu99 -fno-strict-aliasing \
+    m68k-amigaos-gcc $flags -O2 -std=gnu99 -fno-strict-aliasing \
         -c "$WORK/md4c-0.6.0/src/$unit.c" -o "$WORK/ui/$unit.o"
 done
 cd "$WORK/lynx"
 export LC_ALL=C
-flags="-mcrt=clib2 -m68020"
 cf_cv_have_utmp=no ac_cv_func_initscr=yes ac_cv_func_cbreak=yes ac_cv_func_napms=yes \
 CC=m68k-amigaos-gcc CPPFLAGS="-I$WORK/include -I$ROOT/src_curses" CFLAGS="$flags -O2 -DNOSIGHUP -DNOUSERS -DNO_GROUPS -fno-strict-aliasing" LDFLAGS="$flags" LIBS='-lunix -lnet -lm' \
  ../lynx2.9.3/configure --build="$("$build_cc" -dumpmachine)" --host=m68k-amigaos --with-build-cc="$build_cc" \

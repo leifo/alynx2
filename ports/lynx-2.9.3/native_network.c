@@ -3,6 +3,8 @@
  * clib2's normal file descriptors, select and socket functions. */
 #include "native_network.h"
 #include <errno.h>
+#include <exec/execbase.h>
+#include <strings.h>
 #include <proto/exec.h>
 #include <utility/tagitem.h>
 #include <libraries/bsdsocket.h>
@@ -12,6 +14,16 @@ int h_errno;
 #define BSDSOCKET_BASE_NAME __SocketBase
 #include <proto/bsdsocket.h>
 extern void __close_all_files(void);
+
+int NativeHasTLSCPU(void)
+{
+    return (SysBase->AttnFlags & AFF_68020) != 0;
+}
+
+int NativeCanUseHome(const char *url)
+{
+    return url && *url && (NativeHasTLSCPU() || strncasecmp(url, "https:", 6) != 0);
+}
 
 int NativeNetworkActive(void)
 {

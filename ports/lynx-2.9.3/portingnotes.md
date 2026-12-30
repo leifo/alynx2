@@ -1,6 +1,7 @@
 ---
 project: "ALynx 2"
-target: "AmigaOS 3.0+, m68k 68020+"
+target: "AmigaOS 3.0+, m68k 68000+"
+https_requires: "68020+, AmiSSL 6.2, bsdsocket.library V3+"
 status: "experimental"
 date: "2026-12-29"
 branch: "lynx-2.9.3-intuition"
@@ -166,3 +167,21 @@ that delivery. Rebuilding with another date or revision changes the binary.
    offset hunks. Run the smoke suite with TLS and all three display checks
    against the extracted ZIP. Record the new commit and test environment
    separately from this baseline.
+
+## 68000 baseline and optional HTTPS (30 December 2026)
+
+- The 2.9.3 build passes the same CPU flags to every target object,
+  configure and the final link. This selects the 68000 clib2 multilib.
+  The historical Makefile.gcc target retains its own defaults.
+- [native_network.c](native_network.c) checks Exec AttnFlags (AFF_68020).
+  [cpu.patch](cpu.patch) guards the HTTP connection including redirects
+  and CONNECT. [amiga_tls.inc](amiga_tls.inc) repeats the check before
+  opening any AmiSSL library. No AmiSSL libraries or certificates are bundled.
+- The configured homepage stays intact. On 68000/010 a secure homepage
+  selects STARTFILE for startup and the Home button. On 68020+ only a
+  failed implicit HTTPS start in interactive mode can trigger a local
+  fallback. Explicit secure URLs must fail visibly when unavailable.
+- Run [smoke.py](smoke.py) against the same executable on both CPUs.
+  Include --amissl-runtime to check real TLS and --xfd-library for packed
+  documents. For a graphical 68000 check use an up-to-date AROS ROM.
+  The older bundled FS-UAE ROM hit an address error in ROM at 0xF9E5A9.

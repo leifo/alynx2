@@ -1,6 +1,7 @@
 /* AmiSSL adapter for the clib2 build. HTTP.c still owns the file descriptor. */
 #undef BOOL
 #include <utility/tagitem.h>
+#include <native_network.h>
 #include <proto/exec.h>
 #include <proto/amisslmaster.h>
 #include <libraries/amisslmaster.h>
@@ -40,6 +41,10 @@ static BOOL init_amissl(void)
         { TAG_DONE, 0 }
     };
 
+    if (!NativeHasTLSCPU()) {
+        HTAlert(NATIVE_HTTPS_CPU_ERROR);
+        return FALSE;
+    }
     if (context)
         return TRUE;
     if (!__SocketBase) {

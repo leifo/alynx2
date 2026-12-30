@@ -4,6 +4,7 @@
 #include <native_clipboard.h>
 #include <native_appicon.h>
 #include <native_lynx.h>
+#include <native_network.h>
 #include <LYWebSearch.h>
 
 /* NameFromLock has already resolved the DOS volume. Escape file names
@@ -107,6 +108,7 @@ static int native_nearest_link(void)
 
 #define LY_HOMEPAGE_SIZE 489
 char NativeStartfile[2048];
+int NativeImplicitHome;
 static char pending_homepage[LY_HOMEPAGE_SIZE];
 static int homepage_changed;
 
@@ -272,7 +274,7 @@ static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN 
     case NATIVE_GOTO: return LYK_GOTO;
     case NATIVE_FIND: return LYK_WHEREIS;
     case NATIVE_HOME:
-        native_visit(non_empty(homepage) ? homepage : NativeStartfile, NULL, force_load);
+        native_visit(NativeCanUseHome(homepage) ? homepage : NativeStartfile, NULL, force_load);
         return LYK_DO_NOTHING;
     case NATIVE_DROP_FILE:
     case NATIVE_OPEN_FILE: {

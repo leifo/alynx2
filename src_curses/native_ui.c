@@ -1813,8 +1813,13 @@ void NativeAbout(void)
     requester("About " ALYNX_DISPLAY_NAME,
         ALYNX_DISPLAY_NAME "\n"
         "Back to the roots. Back on the web.\n\n"
+#ifdef ALYNX_293
+        "Native build for AmigaOS 3.0 (68000+)\n"
+        "Intuition UI, bsdsocket.library, HTTPS via AmiSSL (020+)\n\n"
+#else
         "Intuition UI, bsdsocket.library, HTTPS via AmiSSL\n"
         "Native build for AmigaOS 3.0 (68020+)\n\n"
+#endif
         "Revived and modernised by Leif Oppermann.\n"
         "ALynx build: " ALYNX_BUILD_COMMIT " (" ALYNX_AMIGA_DATE ")\n\n"
 #ifdef ALYNX_293

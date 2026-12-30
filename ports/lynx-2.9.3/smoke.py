@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import threading
 
+CPU_ERROR = "HTTPS requires a 68020"
 HEADING = "Lynx 2.9.3 on Amiga"
 PAGE = (
     '<!doctype html><html lang="de"><head><meta charset="utf-8">'
@@ -32,9 +33,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.request_version != "HTTP/1.1":
             self.send_error(505, "HTTP/1.1 required")
-        elif self.path == "/":
+        elif self.path in ("/", "/secure"):
             self.send_response(302)
-            self.send_header("Location", "/fixture")
+            self.send_header("Location", "/fixture" if self.path == "/" else "https://127.0.0.1:1/")
             self.send_header("Content-Length", "0")
             self.end_headers()
         elif self.path in ("/manual", "/manual.md?test=1"):
@@ -77,6 +78,8 @@ def serve(ssl_context=None):
 
 def invoke(cmd, *params, input_bytes=None, error=None):
     result = subprocess.run(cmd + list(params), input=input_bytes, capture_output=True, timeout=30)
+    if b"open_lib: 'amissl" in result.stderr and "68000" in cmd:
+        raise SystemExit("AmiSSL was opened on a 68000")
     if "bsdsocket.library=mode:off" in cmd:
         opened = b"open_lib: 'bsdsocket.library'" in result.stderr
         if error == "requires bsdsocket.library" and not opened:
@@ -130,7 +133,11 @@ def test_tls(cmd, work, runtime):
     ]
     with serve(tls) as port:
         url = f"https://127.0.0.1:{port}"
-        invoke(cmd, "-dump", "-nolist", url, error="HTTPS requires AmiSSL.")
+        low_cpu = cmd_tls.copy()
+        low_cpu[low_cpu.index("-C") + 1] = "68000"
+        low_cpu[1:1] = ["-l", "libmgr:info"]
+        invoke(low_cpu, "-dump", url, error=CPU_ERROR)
+        print("PASS: installed AmiSSL remains unopened on 68000")
         invoke(cmd_tls, "-dump", "-nolist", url, error="certificate verification")
         shutil.copyfile(cert, private_runtime / "Certs" / f"{subject_hash}.0")
         render(cmd_tls, url)
@@ -138,7 +145,6 @@ def test_tls(cmd, work, runtime):
         invoke(cmd_tls, "-dump", "-nolist", f"https://localhost:{port}",
                error="certificate verification")
     print("PASS: verified HTTPS GET and POST, untrusted certificate and wrong hostname rejected")
-    print("PASS: missing AmiSSL reports an error")
 
 
 def pp20(data):
@@ -198,6 +204,12 @@ def main():
     parser.add_argument("--amissl-runtime", type=Path, help="directory with Libs/ and Certs/")
     parser.add_argument("--xfd-library", type=Path, help="native 68k xfdmaster.library")
     args = parser.parse_args()
+    for cpu in ("68000", "68020"):
+        print(f"Testing the same ALynx executable on {cpu}")
+        test_cpu(args, cpu)
+
+
+def test_cpu(args, cpu):
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
         for name in ("ALynx", "lynx.cfg"):
@@ -211,7 +223,7 @@ def main():
             "HOMEPAGE:file://localhost/PKG/fixture.html\n"
             "CHARACTER_SET:iso-8859-1\n", encoding="ascii")
         cmd = [
-            args.vamos, "-C", "68020", "-m", "8192", "-s", "4",
+            args.vamos, "-C", cpu, "-m", "8192", "-s", "4",
             "-V", f"PKG:{work}", "-a", "PROGDIR:PKG:", "-a", "T:PKG:", "--", "PKG:ALynx",
         ]
 
@@ -260,8 +272,14 @@ def main():
             raise SystemExit("Unexpected Markdown detection in plain text")
         print("PASS: Markdown, local links, headings, literal code, raw HTML and original source")
 
-        for scheme in ("http", "https"):
-            invoke(cmd, "-dump", f"{scheme}://127.0.0.1:1/", error="requires bsdsocket.library")
+        invoke(cmd, "-dump", "http://127.0.0.1:1/", error="requires bsdsocket.library")
+        offline_error = CPU_ERROR if cpu == "68000" else "requires bsdsocket.library"
+        invoke(cmd, "-dump", "https://127.0.0.1:1/", error=offline_error)
+        if cpu == "68000":
+            shutil.copytree(args.package / "lynx_help", work / "lynx_help")
+            if "Lynx help files" not in invoke(cmd, "-dump"):
+                raise SystemExit("The local start page did not replace the HTTPS homepage")
+            print("PASS: default local startup and HTTPS rejection before socket or AmiSSL open")
         print("PASS: no socket open for local files, clear error on an offline network request")
         if args.xfd_library:
             test_xfd(cmd, work, args.xfd_library)
@@ -273,10 +291,16 @@ def main():
                 if base + "next.md" not in invoke(cmd, "-dump", base + path):
                     raise SystemExit(f"HTTP Markdown failed for {path}")
             print("PASS: HTTP text/markdown and .md served as text/plain")
+            if cpu == "68000":
+                invoke(cmd, "-dump", base + "secure", error=CPU_ERROR)
+                print("PASS: HTTP redirect to HTTPS refused on 68000")
+            else:
+                invoke(cmd, "-dump", base.replace("http:", "https:"), error="HTTPS requires AmiSSL.")
+                print("PASS: missing AmiSSL reports an error on 68020")
             render(cmd, base)
             render(cmd, f"http://127.0.0.1:{port}/form", post=True)
         print("PASS: HTTP/1.1 GET and POST via bsdsocket.library, redirect, and MIME charset")
-        if args.amissl_runtime:
+        if args.amissl_runtime and cpu == "68020":
             test_tls(cmd, work, args.amissl_runtime)
 
 
