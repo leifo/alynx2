@@ -359,6 +359,14 @@ static void PrintCUST(
 	if (lnATTRS & A_EDIT) {
 		SetAPen(RPort, NativeEditTextPen);
 		SetBPen(RPort, NativeEditPen);
+#ifdef ALYNX_DOC_STYLES
+        /* Lynx marks Find hits with bold, reverse and underline. */
+        } else if ((lnATTRS & (A_LINK | A_STANDOUT | A_UNDERLINE | A_BOLD)) ==
+                   (A_STANDOUT | A_UNDERLINE | A_BOLD) &&
+                   NativeDocumentPens.match_fg != NativeDocumentPens.match_bg) {
+                SetAPen(RPort, NativeDocumentPens.match_fg);
+                SetBPen(RPort, NativeDocumentPens.match_bg);
+#endif
 	} else if (lnATTRS & A_STANDOUT) {
 		SetAPen(RPort, NativeSelectTextPen);
 		SetBPen(RPort, NativeSelectPen);
@@ -366,16 +374,22 @@ static void PrintCUST(
 		SetAPen(RPort, (lnATTRS & A_LINK) ? NativeLinkPen : NativeTextPen);
 		SetBPen(RPort, NativeBackgroundPen);
 #ifdef ALYNX_DOC_STYLES
-                if (NativeDocumentColours) {
-                        switch (lnATTRS & A_CLRPART) {
-                        case DOC_HEADING: SetAPen(RPort, PEN_HEADING); break;
-                        case DOC_CODE: SetAPen(RPort, PEN_CODE); break;
-                        case DOC_PRE:
-                                SetAPen(RPort, PEN_CODE);
-                                SetBPen(RPort, PEN_PRE_BG);
-                                break;
-                        case DOC_EM: case DOC_QUOTE: SetAPen(RPort, PEN_EM); break;
-                        }
+                switch (lnATTRS & A_CLRPART) {
+                case DOC_HEADING:
+                        SetAPen(RPort, NativeDocumentPens.heading);
+                        break;
+                case DOC_CODE:
+                case DOC_PRE:
+                        SetAPen(RPort, NativeDocumentPens.code);
+                        SetBPen(RPort, (lnATTRS & A_CLRPART) == DOC_PRE ?
+                                NativeDocumentPens.pre_bg : NativeDocumentPens.inline_bg);
+                        break;
+                case DOC_QUOTE:
+                        SetBPen(RPort, NativeDocumentPens.quote_bg);
+                        /* fall through */
+                case DOC_EM:
+                        SetAPen(RPort, NativeDocumentPens.emphasis);
+                        break;
                 }
 #endif
 	}

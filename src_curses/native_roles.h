@@ -6,10 +6,11 @@
 enum NativeRole {
     DOC_NORMAL, DOC_HEADING, DOC_CODE, DOC_PRE, DOC_EM, DOC_QUOTE, DOC_STRONG
 };
-enum NativePen {
-    PEN_HEADING = 4, PEN_CODE, PEN_EM, PEN_PRE_BG
+struct DocumentPens {
+    unsigned short heading, code, emphasis, inline_bg, pre_bg, quote_bg;
+    unsigned short match_fg, match_bg;
 };
-extern int NativeDocumentColours;
+extern struct DocumentPens NativeDocumentPens;
 extern int NativeConsoleActive(void);
 
 #endif

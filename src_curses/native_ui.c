@@ -61,7 +61,7 @@ struct Library *GadToolsBase;
 int TextOriginX, TextOriginY;
 #ifdef ALYNX_DOC_STYLES
 #include "native_roles.h"
-int NativeDocumentColours;
+struct DocumentPens NativeDocumentPens;
 #endif
 UWORD NativeTextPen, NativeBackgroundPen, NativeSelectPen, NativeSelectTextPen;
 UWORD NativeLinkPen, NativeEditPen, NativeEditTextPen;
@@ -93,6 +93,10 @@ struct NativeDisplay {
     int forward_available;
     UWORD text_pen, background_pen, select_pen, select_text_pen;
     UWORD link_pen, edit_pen, edit_text_pen;
+#ifdef ALYNX_DOC_STYLES
+    ULONG initial_rgb[8 * 3];
+    struct DocumentPens doc;
+#endif
 };
 
 static const struct TextAttr browser_font = {"topaz.font", 8, FS_NORMAL, FPF_ROMFONT};
@@ -140,7 +144,7 @@ static const struct NewMenu browser_menu[] = {
 
 static struct Menu *create_browser_menu(void)
 {
-    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 13];
+    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 14];
     struct NewMenu *next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
     int count = LYWebSearchCount();
     ULONG engine_mask = (1UL << count) - 1;
@@ -156,6 +160,10 @@ static struct Menu *create_browser_menu(void)
                               ACTION(NATIVE_MODE_FILTER)};
     *next++ = (struct NewMenu){NM_SUB, "Choose Public Screen...", NULL, 0, 0,
                               ACTION(NATIVE_CHOOSE_PUBLIC)};
+#ifdef ALYNX_DOC_STYLES
+    *next++ = (struct NewMenu){NM_SUB, "Colour Scheme...", NULL, 0, 0,
+                              ACTION(NATIVE_COLOUR_SCHEME)};
+#endif
     *next++ = (struct NewMenu){NM_ITEM, "Search Settings", NULL, 0, 0, NULL};
     for (i = 0; i < count; ++i) {
         *next++ = (struct NewMenu){
@@ -437,8 +445,8 @@ static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
 {
 #ifdef ALYNX_DOC_STYLES
     static struct ColorSpec colours[] = {
-        {PEN_HEADING, 6, 0, 0}, {PEN_CODE, 0, 4, 2},
-        {PEN_EM, 4, 1, 6}, {PEN_PRE_BG, 12, 12, 12}, {-1, 0, 0, 0}
+        {4, 6, 0, 0}, {5, 0, 4, 2},
+        {6, 4, 1, 6}, {7, 12, 12, 12}, {-1, 0, 0, 0}
     };
 #endif
     /* Default screen palette: grey, black, white, blue. */
@@ -641,6 +649,10 @@ static void choose_text_pens(struct NativeDisplay *view, const struct DrawInfo *
     }
 }
 
+#ifdef ALYNX_DOC_STYLES
+#include "native_colours.inc"
+#endif
+
 static int open_display(struct NativeDisplay *view, enum NativeAction type,
                         ULONG mode, const char *name)
 {
@@ -663,11 +675,15 @@ static int open_display(struct NativeDisplay *view, enum NativeAction type,
     info = view->draw_info = GetScreenDrawInfo(view->screen);
     if (!info)
         goto failed;
+#ifdef ALYNX_DOC_STYLES
+    configure_colours(view, TRUE);
+#else
     view->text_pen = info->dri_Pens[TEXTPEN];
     view->background_pen = info->dri_Pens[BACKGROUNDPEN];
     view->select_pen = info->dri_Pens[FILLPEN];
     view->select_text_pen = info->dri_Pens[FILLTEXTPEN];
     choose_text_pens(view, info);
+#endif
 
     top = view->screen->BarHeight + 1;
     width = view->screen->Width;
@@ -732,8 +748,7 @@ static void install_display(void)
     FontHeight = font->tf_YSize;
     FontBase = font->tf_Baseline;
 #ifdef ALYNX_DOC_STYLES
-    NativeDocumentColours = display.type == NATIVE_OWN_SCREEN &&
-                            display.draw_info->dri_Depth >= 3;
+    NativeDocumentPens = display.doc;
 #endif
     NativeTextPen = display.text_pen;
     NativeBackgroundPen = display.background_pen;
@@ -843,6 +858,9 @@ int NativeOpen(const char *terminal)
         prefs[length] = '\0';
         LYSetWarningDelay(prefs);
     }
+#ifdef ALYNX_DOC_STYLES
+    read_scheme();
+#endif
     length = GetVar(MODE_FILTER_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
     only_8bit_modes = length != 1 || prefs[0] != '0';
     length = GetVar(CLONE_WORKBENCH_PREFS_NAME, prefs, sizeof(prefs), GVF_GLOBAL_ONLY);
@@ -1657,6 +1675,11 @@ int NativeSaveSettings(void)
 
     if (!SetVar(PREFS_NAME, prefs, length, GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
+#ifdef ALYNX_DOC_STYLES
+    if (!SetVar(COLOUR_PREFS_NAME, scheme_names[scheme], strlen(scheme_names[scheme]),
+                GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
+        return 0;
+#endif
     if (!SetVar(CLONE_WORKBENCH_PREFS_NAME, clone_workbench_mode ? "1" : "0", 1,
                 GVF_GLOBAL_ONLY | GVF_SAVE_VAR))
         return 0;
@@ -1691,6 +1714,26 @@ static int requester(const char *title, const char *format, const char *buttons,
     request.es_GadgetFormat = buttons;
     return EasyRequestArgs(display.window, &request, NULL, args);
 }
+
+#ifdef ALYNX_DOC_STYLES
+void NativeChooseColourScheme(void)
+{
+    ULONG args[] = {(ULONG)scheme_names[scheme]};
+    int choice = requester(ALYNX_DISPLAY_NAME " - Colour Scheme",
+                           "Current scheme: %s", "Workbench|MagicWB|ALynx|Cancel", args);
+
+    if (choice < 1 || choice > 3)
+        return;
+    scheme = (enum ColourScheme)(choice - 1);
+    configure_colours(&display, FALSE);
+    install_display();
+    SetBPen(RPort, NativeBackgroundPen);
+    clearok(stdscr, TRUE);
+    wrefresh(stdscr);
+    if (display.type == NATIVE_OWN_SCREEN)
+        draw_own_scrollbar(&display);
+}
+#endif
 
 /* The URI address is already separated from the subject and other fields. */
 static char *decode_mail_address(const char *address, size_t length)

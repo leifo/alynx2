@@ -13,7 +13,8 @@ enum NativeAction {
     NATIVE_SEARCH, NATIVE_SEARCH_CONFIG, NATIVE_WARNING_DELAY, NATIVE_SCROLL,
     NATIVE_ACTIVATE_LINK, NATIVE_OPEN_FILE, NATIVE_HOME, NATIVE_SET_HOMEPAGE,
     NATIVE_FORWARD, NATIVE_MODE_FILTER, NATIVE_CLONE_WORKBENCH,
-    NATIVE_COPY_LINK, NATIVE_DROP_FILE, NATIVE_SEARCH_ENGINE_FIRST
+    NATIVE_COPY_LINK, NATIVE_DROP_FILE, NATIVE_COLOUR_SCHEME,
+    NATIVE_SEARCH_ENGINE_FIRST
 };
 
 int NativeConsoleActive(void);
@@ -41,6 +42,7 @@ int NativeDownloadPath(const char *initial_drawer, const char *filename,
                        char *path, int size);
 void NativeAbout(void);
 void NativeSearchHelp(void);
+void NativeChooseColourScheme(void);
 void NativeWarningDelay(void);
 void NativeMailAddress(const char *preview, const char *address, size_t length);
 

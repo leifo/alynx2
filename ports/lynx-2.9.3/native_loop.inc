@@ -360,6 +360,9 @@ static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN 
     case NATIVE_ABOUT:
         NativeAbout();
         return LYK_DO_NOTHING;
+    case NATIVE_COLOUR_SCHEME:
+        NativeChooseColourScheme();
+        return LYK_DO_NOTHING;
     case NATIVE_WARNING_DELAY:
         NativeWarningDelay();
         return LYK_DO_NOTHING;

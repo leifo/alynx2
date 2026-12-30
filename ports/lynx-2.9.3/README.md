@@ -21,12 +21,33 @@ read the original bytes.
   heading supplies the title. Contents lists up to 128 headings with
   simple ASCII fragment IDs. IDs may differ from GitHub for punctuation
   or non-ASCII text.
-- Intuition uses bold and italic text. On Own Screen with eight or more
-  colours, headings use dark red, code green and emphasis and quotations
-  purple. Workbench and other public screens keep their palettes.
+- Intuition uses bold and italic text. See Colour schemes below.
 - Leave Fast RAM for parsing and the source cache. Beyond 512 KiB of
   Markdown or 2 MiB of generated HTML the reader falls back to plain text.
   These limits apply to conversion buffers, not total browser memory.
+
+## Colour schemes
+
+Select **Settings > Display Settings > Colour Scheme...**. The requester
+shows the current choice. The change repaints the existing document in
+place. Use **Settings > Save Settings** to remember it across launches
+(`ENV:ALynxColourScheme` and `ENVARC:ALynxColourScheme`).
+
+- **Workbench** uses the host screen's pens. On Own Screen it samples
+  the Workbench colours when opened or selected. Reselect it after
+  changing Workbench preferences.
+- **MagicWB** uses the eight colours from the `ClickForColors` CMAP in
+  [MagicWB 2.1p](https://aminet.net/package/util/wb/MagicWB21p).
+  Pen 0 is the darker background grey (#959595). Links are blue,
+  the selection white on blue and Find matches black on salmon.
+  Markdown uses black headings, light grey code and beige quotations.
+- **ALynx** is the default. Markdown uses dark red headings, green code
+  and purple emphasis and quotations on an eight-colour Own Screen.
+
+Only Own Screen loads a palette. Workbench windows and other public
+screens use existing pens with contrast checks. The exact colours depend
+on the host palette and hardware. Low-depth screens keep usable text
+when no suitable accent is available. ANSI and dump output are unchanged.
 
 ## Build locally
 
