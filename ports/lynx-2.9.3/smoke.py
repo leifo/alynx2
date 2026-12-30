@@ -313,6 +313,11 @@ def test_cpu(args, cpu):
             if "Lynx help files" not in invoke(cmd, "-dump"):
                 raise SystemExit("The local start page did not replace the HTTPS homepage")
             print("PASS: default local startup and HTTPS rejection before socket or AmiSSL open")
+        else:
+            startup = invoke(cmd, "-dump", error="requires bsdsocket.library")
+            if "https://lite.duckduckgo.com/lite/" not in startup:
+                raise SystemExit("Default startup did not request DuckDuckGo Lite")
+            print("PASS: default startup requests DuckDuckGo Lite")
         print("PASS: no socket open for local files, clear error on an offline network request")
         if args.xfd_library:
             test_xfd(cmd, work, args.xfd_library)

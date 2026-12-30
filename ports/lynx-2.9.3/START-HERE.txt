@@ -32,7 +32,8 @@ Check the screen name and Settings checkmark to distinguish the two.
    releasing to cancel. Check the title and URL after following a link.
    On TestMarkdown.md hold the lower right corner. The down button
    should highlight. Release to scroll one line. Try the up arrow,
-   drag off to cancel, then test dragging the thumb at the right edge.
+   drag off to cancel, then drag the thumb all the way down. Check for
+   one clear pixel row above the up button and matching widths.
 3. Public Screen. Settings > Display Settings > Choose Public Screen.
    Select an existing public screen. Use Right Amiga + 3 to return to
    the chosen screen and Shift + Left/Right to cycle. Right Amiga + 1
@@ -101,6 +102,8 @@ Check the screen name and Settings checkmark to distinguish the two.
     to test persistence. Ordinary information should remain quiet.
 
 ALynx alone opens the configured homepage (DuckDuckGo Lite via HTTPS).
+If you kept an older lynx.cfg, use Settings > Other Settings > Set Homepage
+to enter https://lite.duckduckgo.com/lite/ and choose Settings > Save Settings.
 On 68000/010, startup and Home use STARTFILE (local help by default)
 instead of an HTTPS homepage. Your saved homepage stays intact. If the
 default HTTPS page fails on 68020+, interactive startup tries local help.

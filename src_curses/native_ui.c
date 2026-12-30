@@ -46,9 +46,8 @@
 #define MIN_CLIENT_HEIGHT 58
 #define TEXT_LEFT_MARGIN 3
 #define MAX_INDEXED_DEPTH 8
-#define OWN_SCROLLBAR_WIDTH 12
-/* Use the existing right text margin and extend down through the toolbar. */
-#define OWN_ARROW_WIDTH (OWN_SCROLLBAR_WIDTH + 3)
+#define OWN_SCROLLBAR_WIDTH 11
+#define OWN_SCROLL_GAP 1
 #define OWN_ARROW_ABOVE_BAR 18
 #define OWN_SCROLL_MIN_THUMB 8
 #define SCROLLER_MAX 32767
@@ -232,7 +231,7 @@ static int button_area_width(const struct NativeDisplay *view)
 {
     const struct Window *w = view->window;
     return w->Width - w->BorderLeft - w->BorderRight -
-           (view->type == NATIVE_OWN_SCREEN ? OWN_ARROW_WIDTH : 0);
+           (view->type == NATIVE_OWN_SCREEN ? OWN_SCROLLBAR_WIDTH : 0);
 }
 
 static int buttons_in_first_row(const struct NativeDisplay *view)
@@ -249,16 +248,27 @@ static int button_top(const struct NativeDisplay *view)
 
 static int scale_scroll(int value, int from, int to)
 {
-    if (!from)
+    if (value <= 0 || from <= 0 || to <= 0)
         return 0;
+    if (value >= from)
+        return to;
     if (from == to)
         return value;
+    /* Round to the nearest pixel/line without depending on the 68k
+       floating-point runtime. Keep ordinary documents on the 32-bit path. */
+    if (from <= 65535 && to <= 65535)
+        return ((unsigned long)value * to + from / 2) / from;
+#ifdef __GNUC__
+    return ((unsigned long long)value * to + from / 2) / from;
+#else
+    /* SAS/C has no 64-bit integer type. */
     return (int)((double)value * to / from + 0.5);
+#endif
 }
 
 struct OwnScrollBox {
     int left, track, thumb, top;
-    int arrow_left, split, end;
+    int arrows_top, split, end;
 };
 
 static struct OwnScrollBox own_scroll_box(const struct NativeDisplay *view)
@@ -266,14 +276,16 @@ static struct OwnScrollBox own_scroll_box(const struct NativeDisplay *view)
     struct OwnScrollBox box;
 
     box.left = view->window->Width - OWN_SCROLLBAR_WIDTH;
-    box.track = max(0, button_top(view) - OWN_ARROW_ABOVE_BAR);
-    box.arrow_left = view->window->Width - OWN_ARROW_WIDTH;
+    box.arrows_top = max(0, button_top(view) - OWN_ARROW_ABOVE_BAR);
+    /* track is the exclusive bottom of the thumb area. */
+    box.track = max(0, box.arrows_top - OWN_SCROLL_GAP);
     box.end = view->window->Height - view->window->BorderBottom;
-    box.split = box.track + (box.end - box.track) / 2;
+    box.split = box.arrows_top + (box.end - box.arrows_top) / 2;
     box.thumb = min(box.track, max(OWN_SCROLL_MIN_THUMB,
         scale_scroll(view->scroll_visible, view->scroll_total, box.track)));
     box.top = scale_scroll(view->scroll_top, view->scroll_total - view->scroll_visible,
                            box.track - box.thumb);
+    box.top = min(max(0, box.top), box.track - box.thumb);
     return box;
 }
 
@@ -291,8 +303,8 @@ static int pen_contrast(const struct NativeDisplay *view, UWORD a, UWORD b);
 /* Share the exact bounds for drawing, pressing and cancelling at the edge. */
 static int own_arrow_at(const struct OwnScrollBox *box, int x, int y)
 {
-    if (x < box->arrow_left || x >= box->arrow_left + OWN_ARROW_WIDTH ||
-        y < box->track || y >= box->end)
+    if (x < box->left || x >= box->left + OWN_SCROLLBAR_WIDTH ||
+        y < box->arrows_top || y >= box->end)
         return 0;
     return y < box->split ? -1 : 1;
 }
@@ -301,12 +313,12 @@ static void draw_own_arrow(const struct NativeDisplay *view,
                            const struct OwnScrollBox *box, int direction)
 {
     struct RastPort *port = view->window->RPort;
-    int left = box->arrow_left;
-    int top = direction < 0 ? box->track : box->split;
+    int left = box->left;
+    int top = direction < 0 ? box->arrows_top : box->split;
     int end = direction < 0 ? box->split : box->end;
     int pressed = view->own_arrow == direction && view->own_arrow_inside;
-    int center = left + OWN_ARROW_WIDTH / 2;
-    int y = top + (end - top - 5) / 2 + pressed;
+    int center = left + OWN_SCROLLBAR_WIDTH / 2;
+    int y = top + (end - top - 4) / 2 + pressed;
     UWORD face = view->background_pen, arrow = own_scroll_colour(view);
     UWORD shine = view->draw_info->dri_Pens[SHINEPEN];
     ULONG old_pen = GetAPen(port), old_mode = GetDrMd(port);
@@ -319,12 +331,12 @@ static void draw_own_arrow(const struct NativeDisplay *view,
     }
     SetDrMd(port, JAM2);
     SetAPen(port, face);
-    RectFill(port, left, top, left + OWN_ARROW_WIDTH - 1, end - 1);
-    DrawBevelBox(port, left, top, OWN_ARROW_WIDTH, end - top,
+    RectFill(port, left, top, left + OWN_SCROLLBAR_WIDTH - 1, end - 1);
+    DrawBevelBox(port, left, top, OWN_SCROLLBAR_WIDTH, end - top,
                  GT_VisualInfo, view->visual, GTBB_Recessed, pressed, TAG_DONE);
     SetAPen(port, arrow);
-    for (i = 0; i < 5; ++i) {
-        int row = y + (direction < 0 ? i : 4 - i);
+    for (i = 0; i < 4; ++i) {
+        int row = y + (direction < 0 ? i : 3 - i);
         RectFill(port, center - i, row, center + i, row);
     }
     SetAPen(port, old_pen);
@@ -343,16 +355,16 @@ static void draw_own_scrollbar(const struct NativeDisplay *view, int redraw_butt
         return;
     SetDrMd(port, JAM2);
     SetAPen(port, view->background_pen);
-    RectFill(port, box.left, 0, right, box.track - 1);
+    RectFill(port, box.left, 0, right, box.arrows_top - 1);
     if (view->scroll_visible < view->scroll_total) {
         SetAPen(port, own_scroll_colour(view));
-        RectFill(port, box.left + 1, box.top, right, box.top + box.thumb - 1);
+        RectFill(port, box.left, box.top, right, box.top + box.thumb - 1);
         if (redraw_buttons) {
             draw_own_arrow(view, &box, -1);
             draw_own_arrow(view, &box, 1);
         }
     } else {
-        RectFill(port, box.arrow_left, box.track, right, box.end - 1);
+        RectFill(port, box.left, box.arrows_top, right, box.end - 1);
     }
     SetAPen(port, old_pen);
     SetDrMd(port, old_mode);
@@ -382,7 +394,7 @@ static int read_grid(struct NativeDisplay *view, int *cols, int *rows)
     if (width < MIN_CLIENT_WIDTH - 6 || height < 5 * font->tf_YSize)
         return 0;
     if (view->type == NATIVE_OWN_SCREEN)
-        width -= OWN_SCROLLBAR_WIDTH;
+        width -= OWN_SCROLLBAR_WIDTH + 1; /* keep the text margin */
     *cols = min(MAXCOLS, width / font->tf_XSize);
     *rows = min(MAXLINES, height / font->tf_YSize);
     return 1;
@@ -2178,14 +2190,16 @@ static int own_scroll_button(const struct IntuiMessage *message)
     if (message->Code != SELECTDOWN || !browser_input || pending_refit)
         return 0;
     box = own_scroll_box(&display);
-    if (message->MouseX < (y < box.track ? box.left : box.arrow_left) ||
+    if (message->MouseX < box.left ||
         message->MouseX >= display.window->Width || y < 0 || y >= box.end)
         return 0;
 
     pressed_link = -1;
     if (display.scroll_visible >= display.scroll_total)
         return 1;
-    if (y >= box.track) {
+    if (y >= box.track && y < box.arrows_top)
+        return 1;
+    if (y >= box.arrows_top) {
         display.own_arrow = own_arrow_at(&box, message->MouseX, y);
         display.own_arrow_inside = 1;
         ReportMouse(TRUE, display.window);
