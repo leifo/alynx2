@@ -1658,13 +1658,7 @@ new_cmd:  /* a goto point for new input without going
 	 */
 
 	case LYK_PREV_DOC:			/* back up a level */
-	        if (HTMainAnchor && HTMainAnchor->is_guide_entry) {
-		    if (old_c != real_c) {
-		        old_c = real_c;
-		        _statusline("Already at the AmigaGuide entry node");
-		        LYPauseForWarning(MessageSecs);
-		    }
-	        } else if (nhist>0) {  /* if there is anything to go back to */
+	        if (nhist>0) {  /* if there is anything to go back to */
 		    history_step = HISTORY_BACK;
 
 		    /* set newdoc.address to empty to pop a file */

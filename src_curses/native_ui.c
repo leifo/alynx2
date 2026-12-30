@@ -82,6 +82,8 @@ struct NativeDisplay {
     struct NativeGadgets *gadgets;
     struct NativeGadgets *retired_gadgets;
     struct DrawInfo *draw_info;
+    struct RastPort styled;
+    int styled_tried;
     struct Gadget *scrollbar, *scroll_arrows[2];
     APTR arrow_images[2];
     int scroll_total, scroll_visible, scroll_top;
@@ -461,6 +463,11 @@ static void close_display(struct NativeDisplay *view)
 {
     int i;
 
+    if (view->styled.BitMap) {
+        WaitBlit();
+        FreeBitMap(view->styled.BitMap);
+        view->styled.BitMap = NULL;
+    }
     if (view->window) {
         if (view->menu)
             ClearMenuStrip(view->window);
@@ -847,6 +854,54 @@ static void install_display(void)
     NativeEditPen = display.edit_pen;
     NativeEditTextPen = display.edit_text_pen;
     LCursorLine = LCursorCol = -1;
+}
+
+/* Soft bold and italic can paint outside the nominal Topaz cells.
+ * Curses tracks only those cells, so clip these runs to their advance
+ * width before they reach the window. Keep plain and link text direct. */
+#define STYLE_CELLS 32
+void NativeDrawText(int x, int baseline, const char *text, int count, ULONG style)
+{
+    struct RastPort *rp = &display.styled;
+
+    if (style & (FSF_BOLD | FSF_ITALIC)) {
+        if (!display.styled_tried) {
+            display.styled_tried = TRUE;
+            InitRastPort(rp);
+            rp->BitMap = AllocBitMap((STYLE_CELLS + 2) * FontWidth, FontHeight,
+                GetBitMapAttr(RPort->BitMap, BMA_DEPTH), 0, RPort->BitMap);
+            if (rp->BitMap) {
+                SetFont(rp, font);
+                SetDrMd(rp, JAM2);
+            }
+        }
+        if (rp->BitMap) {
+            ULONG fg = GetAPen(RPort), bg = GetBPen(RPort);
+            SetBPen(rp, bg);
+            SetSoftStyle(rp, style, ~0L);
+            while (count > 0) {
+                int cells = min(count, STYLE_CELLS);
+                int width = cells * FontWidth;
+                /* Leave a spare cell on each side for overhang. */
+                SetAPen(rp, bg);
+                RectFill(rp, 0, 0, width + 2 * FontWidth - 1, FontHeight - 1);
+                SetAPen(rp, fg);
+                Move(rp, FontWidth, FontBase);
+                Text(rp, text, cells);
+                BltBitMapRastPort(rp->BitMap, FontWidth, 0, RPort, x,
+                                 baseline - FontBase, width, FontHeight, 0xc0);
+                x += width;
+                text += cells;
+                count -= cells;
+            }
+            return;
+        }
+        /* Low memory: keep the text readable without risking spill. */
+        style &= ~(FSF_BOLD | FSF_ITALIC);
+    }
+    SetSoftStyle(RPort, style, ~0L);
+    Move(RPort, x, baseline);
+    Text(RPort, text, count);
 }
 
 int NativeConsoleActive(void)

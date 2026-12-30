@@ -19,6 +19,7 @@ enum NativeAction {
 };
 
 int NativeConsoleActive(void);
+void NativeDrawText(int x, int baseline, const char *text, int count, unsigned long style);
 int NativeScrollActive(void);
 int NativeScrollTop(int *dragging);
 void NativeUpdateScroll(int top, int total, int visible);

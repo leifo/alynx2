@@ -171,6 +171,7 @@ def test_xfd(offline, work, library):
     cmd = offline[:-2] + ["-a", "LIBS:PKG:libs", *offline[-2:]]
     samples = {
         "packed guide": (work / "TestGuide").read_bytes(),
+        "packed.guide": (work / "latin-1.guide").read_bytes(),
         "packed.doc": (work / "Test.doc").read_bytes(),
         "packed.html": PAGE,
         "packed.md": (work / "TestMarkdown.md").read_bytes(),
@@ -191,6 +192,8 @@ def test_xfd(offline, work, library):
         raise SystemExit("Packed AutoDoc did not render")
     if "packed.md#code" not in invoke(cmd, "-dump", "PKG:packed.md"):
         raise SystemExit("Packed Markdown anchors failed")
+    if "für Lösung häufiger Probleme" not in invoke(cmd, "-dump", "PKG:packed.guide"):
+        raise SystemExit("Packed Latin-1 Guide lost accented characters")
     guide = invoke(cmd, "-dump", "PKG:packed guide")
     if "guide?node=chapter" not in guide or "Selected chapter" in guide:
         raise SystemExit(f"Packed Guide index failed: {guide!r}")
@@ -258,6 +261,25 @@ def test_cpu(args, cpu):
             raise SystemExit("Guide detection or node isolation failed")
         if "Selected chapter" not in invoke(cmd, "-dump", "file://localhost/PKG/TestGuide?node=chapter"):
             raise SystemExit("Guide node selection failed")
+        sample = (
+            '@database "Guide"\r\n@title "Lösungen"\r\n'
+            '@node MAIN "Übersicht"\r\nfür Lösung häufiger Probleme\r\n'
+            '@{"Über den Programmierer" LINK programmer}\r\n'
+            'äöü ÄÖÜ ß é ñ ç å\r\n@endnode\r\n'
+            '@node programmer "Über den Programmierer"\r\nGroße Grüße\r\n@endnode\r\n'
+        )
+        for encoding in ("latin-1", "utf-8"):
+            name = encoding + ".guide"
+            (work / name).write_bytes(sample.encode(encoding))
+            text = invoke(cmd, "-dump", "PKG:" + name)
+            for value in ("Übersicht", "für Lösung häufiger Probleme", "Über den Programmierer",
+                          "äöü ÄÖÜ ß é ñ ç å", name + "?node=programmer"):
+                if value not in text:
+                    raise SystemExit(f"{encoding} Guide missing {value!r} in {text!r}")
+            node = invoke(cmd, "-dump", f"file://localhost/PKG/{name}?node=programmer")
+            if "Große Grüße" not in node:
+                raise SystemExit(f"Wrong Guide node or charset: {node!r}")
+        print("PASS: Latin-1 and UTF-8 AmigaGuide headings, body, labels and linked nodes")
         doc = invoke(cmd, "-dump", "PKG:Test.doc")
         if doc.count("#autodoc-1") != 2 or doc.count("#autodoc-2") != 1:
             raise SystemExit("AutoDoc cross-references failed")

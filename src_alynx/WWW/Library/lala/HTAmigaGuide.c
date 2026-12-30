@@ -16,7 +16,6 @@ struct GuideNode {
     char *prev;
     char *next;
     char *toc;
-    int is_entry;
     long start;
     long end;
 };
@@ -164,7 +163,6 @@ static int find_node(FILE *file, HTChunk *line, const char *wanted,
     }
     if (capture)
         node->end = offset;
-    node->is_entry = node->start == entry_start;
     return database && node->name && node->start >= 0 && node->end >= node->start;
 }
 
@@ -327,7 +325,6 @@ static int render_guide(FILE *file, const char *filename, const char *wanted,
     }
     stream->isa->put_string(stream, "</p></body></html>");
     stream->isa->_free(stream);
-    anchor->is_guide_entry = node.is_entry;
     StrAllocCopy(anchor->guide_title, guide_label);
     StrAllocCopy(anchor->guide_node_title, title);
     status = HT_LOADED;

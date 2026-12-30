@@ -26,6 +26,18 @@ read the original bytes.
   Markdown or 2 MiB of generated HTML the reader falls back to plain text.
   These limits apply to conversion buffers, not total browser memory.
 
+## AmigaGuide and links
+
+Back follows normal browser history across Guide boundaries. From an
+entry node you can return to the page that opened the guide. ALynx
+checks the file during the node scan. Valid UTF-8 is recognised and
+classic guides use Latin-1. The setting for web pages is unaffected.
+
+Intuition links are underlined in the link colour without synthetic
+bold. Bold and italic runs use a small reusable bitmap to keep soft
+font overhang inside the text cells. If allocation fails, the text
+remains readable in the regular font.
+
 ## Input and prompts
 
 Shift + Up/Down pages through the document. Shift + Left/Right still
@@ -91,7 +103,8 @@ The optional first argument replaces the default output directory.
 ## Integration
 
 - The build stages the upstream sources, AmigaGuide and AutoDoc readers.
-  It applies the clib2, AmiSSL, Intuition, network, XFD, Markdown and CPU patches.
+  It applies the clib2, AmiSSL, Intuition, network, XFD, Guide charset,
+  Markdown, CPU and usability patches.
   The legacy browser sources remain separate.
 - The display adapter handles GadTools events, ASL file and screen mode
   requesters, clipboard, scrollers, edge navigation and the title bar.

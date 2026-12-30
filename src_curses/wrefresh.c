@@ -421,12 +421,13 @@ static void PrintCUST(
 #endif
 	if (lnATTRS & A_BOLD)
 		style |= FSF_BOLD;
+	if (lnATTRS & A_LINK)
+		style &= ~FSF_BOLD;
 	if (lnATTRS & (A_UNDERLINE | A_LINK))
 		style |= FSF_UNDERLINED;
-	SetSoftStyle(RPort, style, ~0L);
-	Move(RPort, TextOriginX + (j+WinPtr->_begx) * FontWidth,
-		TextOriginY + FontBase + (Line+WinPtr->_begy) * FontHeight);
-	Text(RPort, &lnal->Line[j], i);
+	NativeDrawText(TextOriginX + (j+WinPtr->_begx) * FontWidth,
+		TextOriginY + FontBase + (Line+WinPtr->_begy) * FontHeight,
+		&lnal->Line[j], i, style);
 }
 #endif
 

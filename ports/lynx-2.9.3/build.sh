@@ -63,6 +63,7 @@ done
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/intuition.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/network.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/xfd.patch"
+patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/guide-charset.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/markdown.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/cpu.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/usability.patch"

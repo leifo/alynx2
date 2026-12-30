@@ -42,7 +42,9 @@ Check the screen name and Settings checkmark to distinguish the two.
    Test Copy Link Address, Go to URL (Right Amiga + G) and Paste.
    On the mail link try Copy Address. Use Project > Help and About.
 5. Project > Open File. Check TestGuide (no .guide suffix), its chapter
-   link, Back and the title bar. In Test.doc use the contents and the
+   link and the title bar. Back twice should return to the page you
+   opened the guide from. Check accented letters in a classic guide.
+   In Test.doc use the contents and the
    Open() link under SEE ALSO.
 6. Workbench AppIcon. With Workbench running, look for the standard tool
    icon labelled ALynx 2. Use Window > Show > All Files in the test
@@ -70,6 +72,8 @@ Check the screen name and Settings checkmark to distinguish the two.
 
 10. Markdown. Open TestMarkdown.md on Own Screen with eight colours.
     Check heading colours, bold, italics, links, code and the table.
+    Page down and up repeatedly. Check for stray pixels near links,
+    bold and italic text. Links should be underlined at normal weight.
     Jump to Code from Contents. Use Back, visit the AutoDoc and return.
     Switch to Window, resize and check the same links and line breaks.
     Try version.md as a longer example. No network is needed for either.

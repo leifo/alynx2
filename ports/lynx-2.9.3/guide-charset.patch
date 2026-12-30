@@ -1,0 +1,88 @@
+--- a/src/HTAmigaGuide.c
++++ b/src/HTAmigaGuide.c
+@@ -9,4 +9,5 @@
+ #include <HTAnchor.h>
+ #include <HTAlert.h>
++#include <UCAux.h>
+ #include <native_xfd.h>
+
+@@ -50,4 +51,5 @@
+     long start;
+     long end;
++    int utf8;
+ };
+
+@@ -140,4 +142,33 @@
+ }
+
++/* Guides normally contain Amiga Latin-1. Recognise UTF-8 during the
++ * existing node scan, before word() breaks a line into tokens. */
++static int guide_encoding(const char *p, int utf8)
++{
++    for (; *p; ++p) {
++        if ((unsigned char)*p >= 0x80) {
++            const char *start = p;
++            UCode_t c = UCGetUniFromUtf8String(&p);
++            if (c < 0x80 || c > 0x10ffff || (c >= 0xd800 && c <= 0xdfff) ||
++                p - start != (c < 0x800 ? 1 : c < 0x10000 ? 2 : 3))
++                return -1;
++            utf8 = 1;
++        }
++    }
++    return utf8;
++}
++
++/* Intuition reads its titles directly, outside the HTML parser. */
++static void guide_title_latin1(char *title)
++{
++    const char *p = title;
++    while (*p) {
++        UCode_t c = UCGetUniFromUtf8String(&p);
++        *title++ = (c >= 0 && c <= 255) ? (char)c : '?';
++        ++p;
++    }
++    *title = 0;
++}
++
+ /* Keep only the selected node's offsets and metadata in memory. */
+ static int find_node(struct GuideInput *file, HTChunk *line, const char *wanted,
+@@ -145,5 +176,5 @@
+ {
+     int database = 0, in_node = 0, capture = 0;
+-    int entry_is_main = 0;
++    int entry_is_main = 0, encoding = 0;
+     long entry_start = -1;
+     long offset;
+@@ -153,4 +184,6 @@
+         char *command;
+
++        if (encoding >= 0)
++            encoding = guide_encoding(line->data, encoding);
+         if (line->data[0] != '@' || !isalpha((unsigned char)*payload))
+             continue;
+@@ -200,4 +233,5 @@
+     if (capture)
+         node->end = offset;
++    node->utf8 = encoding > 0;
+     return database && node->name && node->start >= 0 && node->end >= node->start;
+ }
+@@ -321,4 +355,8 @@
+         guide_seek(file, node.start) != 0)
+         goto done;
++    /* Override ASSUME_CHARSET only on this generated document. */
++    HTAnchor_setUCInfoStage(anchor, node.utf8 ? UTF8_handle : LATIN1,
++                            UCT_STAGE_MIME, UCT_SETBY_MIME);
++    HTAnchor_copyUCInfoStage(anchor, UCT_STAGE_PARSER, UCT_STAGE_MIME, -1);
+     stream = HTStreamStack(WWW_HTML, format, sink, anchor);
+     if (!stream)
+@@ -369,5 +407,10 @@
+     StrAllocCopy(anchor->guide_title, guide_label);
+     StrAllocCopy(anchor->guide_node_title, title);
++    if (node.utf8) {
++        if (guide_label == guide_title)
++            guide_title_latin1(anchor->guide_title);
++        guide_title_latin1(anchor->guide_node_title);
++    }
+     status = HT_LOADED;
+
+ done:
