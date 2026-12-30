@@ -45,7 +45,10 @@ Check the screen name and Settings checkmark to distinguish the two.
 5. Project > Open File. Check TestGuide (no .guide suffix), its chapter
    link and the title bar. Back twice should return to the page you
    opened the guide from. Check accented letters in a classic guide.
-   In Test.doc use the contents and the Open() link under SEE ALSO.
+   Open Test.doc on a 640x512 Own Screen (77 text columns). Select
+   Open() below SEE ALSO with the cursor keys. Only Open() should be
+   highlighted. Click the same text to follow the link. Both full-width
+   headings should be followed immediately by the next line.
    In a longer AutoDoc, scroll the contents down and back with keypad
    2/8. Links should stay underlined without a flash of bold text.
    Move the selection through adjacent entries with the cursor keys.

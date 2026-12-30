@@ -112,7 +112,19 @@
  #include <native_roles.h>
 +#include <native_lynx.h>
  #include <HTAccess.h>
-@@ -2471 +2472,4 @@
+@@ -1735,4 +1736,7 @@
+-    /*
+-     * Add the return.
+-     */
+-    LYaddch('\n');
++    /* Amiga curses wraps immediately when the last column is filled.
++       A newline after a full-width row would advance twice and detach
++       the following text from the link and mouse coordinates. */
++    if (NativeConsoleActive())
++        LYmove(scrline + (no_title ? 0 : TITLE_LINES), 0);
++    else
++        LYaddch('\n');
+@@ -2471 +2475,4 @@
 -		UpdateNumLinks();
 +		UpdateNumLinks();
 +                /* Style the cells before display_page's first LYrefresh. */
