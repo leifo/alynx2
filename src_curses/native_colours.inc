@@ -199,6 +199,19 @@ static void configure_colours(struct NativeDisplay *view, int opening)
             doc->focus_fg = fg;
         }
     }
+    /* Prefer link ink on the shine pen. On dark screens invert the
+       ordinary link colours instead. Never allocate or change host pens. */
+    doc->hover_fg = view->link_pen;
+    doc->hover_bg = shine;
+    if (scheme == SCHEME_NCOMM_ANSI || shine == view->select_pen ||
+        pen_contrast(view, shine, bg) < 25 ||
+        pen_contrast(view, view->link_pen, shine) < 50) {
+        doc->hover_fg = bg;
+        doc->hover_bg = view->link_pen;
+        if (doc->hover_bg == view->select_pen ||
+            pen_contrast(view, doc->hover_fg, doc->hover_bg) < 45)
+            doc->hover_bg = fg;
+    }
     doc->prompt_bg = doc->match_bg;
     doc->prompt_fg = doc->match_fg;
     doc->info_fg = view->select_text_pen;

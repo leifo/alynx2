@@ -381,7 +381,11 @@ static void stop_own_scroll(void)
         display.own_arrow = 0;
         display.own_scroll_grab = 0;
         display.scroller_dragging = 0;
+#ifdef ALYNX_DOC_STYLES
+        ReportMouse(browser_input, display.window);
+#else
         ReportMouse(FALSE, display.window);
+#endif
     }
 }
 
@@ -815,8 +819,14 @@ static int open_display(struct NativeDisplay *view, enum NativeAction type,
         WA_NewLookMenus, TRUE,
         WA_IDCMP, IDCMP_RAWKEY | IDCMP_MENUPICK | IDCMP_CLOSEWINDOW |
                   IDCMP_NEWSIZE | IDCMP_REFRESHWINDOW |
+#ifdef ALYNX_DOC_STYLES
+                  IDCMP_ACTIVEWINDOW | IDCMP_INACTIVEWINDOW |
+                  IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS |
+                  (own ? IDCMP_GADGETUP
+#else
                   (own ? IDCMP_GADGETUP | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE |
                          IDCMP_INACTIVEWINDOW
+#endif
                        : IDCMP_IDCMPUPDATE | SCROLLERIDCMP | ARROWIDCMP),
         TAG_DONE);
     if (!w || !read_grid(view, &view->display_cols, &view->display_rows))
@@ -1667,8 +1677,13 @@ static void mark_cells(int row, int col, int length, UBYTE set, UBYTE clear)
 
 void NativeMarkLink(int row, int col, int length, int selected)
 {
+#ifdef ALYNX_DOC_STYLES
+    mark_cells(row, col, length, A_LINK | (selected == NATIVE_HOVER ?
+               A_UNDERLINE : selected ? A_STANDOUT : 0), 0xff);
+#else
     mark_cells(row, col, length, A_LINK | (selected ? A_STANDOUT : 0),
                selected ? 0 : A_STANDOUT);
+#endif
 }
 
 #ifdef ALYNX_DOC_STYLES
@@ -1693,6 +1708,125 @@ int NativeTakeFieldOffset(int col)
 
 static int status_row = -1, prompt_signalled;
 
+/* Scoped to a single browser input wait. The link array can be replaced
+ * by the next navigation, scroll or reflow. Never retain URL pointers. */
+static struct {
+    int allowed, selected, link, row, col, dirty;
+    int status, width;
+    char text[MAXCOLS];
+    UBYTE attrs[MAXCOLS];
+} hover = {0, -1, -1, -1, -1, 0, -1, 0};
+
+static void clear_hover(void)
+{
+    if (hover.link >= 0 && hover.link != hover.selected)
+        NativeStyleLink(hover.link, FALSE);
+    hover.link = -1;
+    if (stdscr && hover.status >= 0 && hover.status < LINES && hover.width == COLS) {
+        struct lnel *line = &stdscr->LnArry[hover.status];
+        memcpy(line->Line, hover.text, COLS);
+        memcpy(line->ATTRS, hover.attrs, COLS);
+        mark_cells(hover.status, 0, COLS, 0, 0);
+    }
+    hover.status = -1;
+}
+
+static void suspend_hover(void)
+{
+    clear_hover();
+    hover.allowed = hover.dirty = 0;
+    hover.row = hover.col = -1;
+}
+
+void NativePanelReady(int selected)
+{
+    hover.selected = selected;
+    hover.allowed = 1;
+}
+
+/* Preview in the existing status row. Keep the Lynx cursor, original
+ * attributes and warning history untouched. Suppress URL userinfo. */
+static void preview_url(const char *url)
+{
+    struct lnel *line;
+    const char *host, *end, *after = NULL;
+    int i;
+
+    if (status_row < 0 || status_row >= LINES || COLS > MAXCOLS || COLS < 4)
+        return;
+    line = &stdscr->LnArry[status_row];
+    hover.status = status_row;
+    hover.width = COLS;
+    memcpy(hover.text, line->Line, COLS);
+    memcpy(hover.attrs, line->ATTRS, COLS);
+    host = url + strcspn(url, ":/?#");
+    if (!strncmp(host, "://", 3)) {
+        const char *p;
+        host += 3;
+        end = host + strcspn(host, "/?#");
+        for (p = host; p < end; ++p)
+            if (*p == '@')
+                after = p + 1;
+    }
+    memset(line->Line, ' ', COLS);
+    for (i = 0; i < COLS && *url; ++i) {
+        unsigned char ch;
+        if (url == host && after)
+            url = after;
+        if (!*url)
+            break;
+        ch = *url++;
+        line->Line[i] = ch < 32 || (ch >= 127 && ch < 160) ? '?' : ch;
+    }
+    if (*url)
+        memcpy(line->Line + COLS - 3, "...", 3);
+    mark_cells(status_row, 0, COLS, A_STANDOUT, 0xff);
+}
+
+/* Collapse queued pixel motion into one lookup for the final cell. */
+static void hover_position(int x, int y)
+{
+    int row = -1, col = -1;
+
+    if (!browser_input || !hover.allowed || form_input || pending_refit ||
+        status_editing || display.own_scroll_grab || display.own_arrow)
+        return;
+    if (x >= TextOriginX && y >= TextOriginY &&
+        x < TextOriginX + COLS * FontWidth && y < TextOriginY + LINES * FontHeight) {
+        row = (y - TextOriginY) / FontHeight;
+        col = (x - TextOriginX) / FontWidth;
+    }
+    if (row != hover.row || col != hover.col) {
+        hover.row = row;
+        hover.col = col;
+        hover.dirty = 1;
+    }
+}
+
+static void update_hover(void)
+{
+    const char *url;
+    int next;
+
+    if (!hover.dirty)
+        return;
+    hover.dirty = 0;
+    next = LYLinkAt(hover.row, hover.col);
+    url = NativeHoverURL(next);
+    if (!url || !*url)
+        next = -1;
+    if (next == hover.link)
+        return;
+    clear_hover();
+    hover.link = next;
+    if (next >= 0) {
+        if (next != hover.selected)
+            NativeStyleLink(next, NATIVE_HOVER);
+        preview_url(url);
+    }
+    wrefresh(stdscr);
+}
+
 int NativeStatusRow(void)
 {
     return status_row;
@@ -1700,6 +1834,7 @@ int NativeStatusRow(void)
 
 void NativeStatusAt(int row)
 {
+    suspend_hover();
     status_row = row;
     prompt_signalled = 0;
 }
@@ -1711,6 +1846,7 @@ void NativeQuestion(int waiting)
     if (!NativeConsoleActive() || !stdscr)
         return;
     if (waiting) {
+        suspend_hover();
         row = status_row;
         width = 0;
         if (row < 0 || row >= LINES || COLS > MAXCOLS)
@@ -1733,6 +1869,10 @@ void NativeQuestion(int waiting)
 
 void NativeEditStatus(int row, int editing)
 {
+#ifdef ALYNX_DOC_STYLES
+    if (editing)
+        suspend_hover();
+#endif
     status_editing = editing;
     mark_cells(row, 0, COLS, editing ? A_EDIT : 0, editing ? 0 : A_EDIT);
 }
@@ -2061,6 +2201,15 @@ void NativeAbout(void)
 void NativeBrowserInput(int enabled)
 {
     browser_input = enabled;
+#ifdef ALYNX_DOC_STYLES
+    if (NativeConsoleActive()) {
+        ReportMouse(enabled || display.own_scroll_grab, display.window);
+        if (!enabled)
+            suspend_hover();
+        else if (display.window->Flags & WFLG_WINDOWACTIVE)
+            hover_position(display.window->MouseX, display.window->MouseY);
+    }
+#endif
     if (!enabled) {
         pressed_link = -1;
         if (display.own_arrow)
@@ -2070,6 +2219,10 @@ void NativeBrowserInput(int enabled)
 
 void NativeFormInput(int editing)
 {
+#ifdef ALYNX_DOC_STYLES
+    if (editing)
+        suspend_hover();
+#endif
     form_input = editing;
 }
 
@@ -2125,6 +2278,10 @@ struct IntuiMessage *NativeGetMessage(void)
 {
     struct IntuiMessage *message = GT_GetIMsg(CursesWindow->UserPort);
 
+#ifdef ALYNX_DOC_STYLES
+    if (!message)
+        update_hover();
+#endif
     /* GadTools can still decode queued events from a detached list. */
     if (!message && display.retired_gadgets) {
         free_gadget_lists(display.retired_gadgets);
@@ -2321,8 +2478,19 @@ void NativeProcessMessage(struct IntuiMessage *message)
         } else if (display.own_scroll_grab)
             move_own_scroll_drag(message->MouseY,
                 (message->Qualifier & IEQUALIFIER_LEFTBUTTON) != 0);
+#ifdef ALYNX_DOC_STYLES
+        else
+            hover_position(message->MouseX, message->MouseY);
+        break;
+    case IDCMP_ACTIVEWINDOW:
+        hover_position(message->MouseX, message->MouseY);
+#endif
         break;
     case IDCMP_INACTIVEWINDOW:
+#ifdef ALYNX_DOC_STYLES
+        hover_position(-1, -1);
+        pressed_link = -1;
+#endif
         stop_own_scroll();
         break;
     case IDCMP_NEWSIZE:

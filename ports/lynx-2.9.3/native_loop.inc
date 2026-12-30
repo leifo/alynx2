@@ -84,14 +84,26 @@ int LYLinkAt(int row, int col)
     return -1;
 }
 
+/* Hover is a preview only. Never change curdoc.link or expose a form value. */
+const char *NativeHoverURL(int i)
+{
+    if (i < 0 || i >= nlinks || links[i].type == WWW_FORM_LINK_TYPE)
+        return NULL;
+    return links[i].lname;
+}
+
 static int scroll_row = -1;
 
 /* The page already contains the link text. Apply attributes in place,
  * including wrapped pieces, without writing into the status line. */
 void NativeStyleLink(int i, int selected)
 {
-    int j, row = native_row(i);
+    int j, row;
     const char *part;
+
+    if (i < 0 || i >= nlinks)
+        return;
+    row = native_row(i);
 
     for (j = 0; row + j < display_lines &&
                 (part = LYGetHiliteStr(i, j)) != NULL; ++j)

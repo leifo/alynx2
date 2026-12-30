@@ -106,6 +106,10 @@
 @@ -7295 +7295 @@
 -		    ch2 = LYgetch_single();
 +		    ch2 = LYPromptKey();
+@@ -8080,1 +8080,3 @@
++    if (NativeConsoleActive() && for_what == FOR_PANEL && !no_statusline)
++        NativePanelReady(curdoc.link);
+     /* turn off cursor since now it's probably on statusline -HV */
 --- a/src/GridText.c
 +++ b/src/GridText.c
 @@ -10,2 +10,3 @@

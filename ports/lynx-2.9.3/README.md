@@ -38,6 +38,14 @@ bold. Bold and italic runs use a small reusable bitmap to keep soft
 font overhang inside the text cells. If allocation fails, the text
 remains readable in the regular font.
 
+In all three Intuition modes, pointing at a link highlights it and
+previews its destination in the status bar. Enter follows the keyboard
+selection, even when the pointer is over a different link. Click to
+follow the link under the pointer. Move off it before releasing to
+cancel. The keyboard highlight takes precedence when both coincide.
+Moving away restores the previous status. Prompts and text entry
+take priority over previews.
+
 ## Input and prompts
 
 Shift + Up/Down pages through the document. Shift + Left/Right still

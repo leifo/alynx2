@@ -8,6 +8,7 @@ enum NativeRole {
 };
 struct DocumentPens {
     unsigned short heading, code, emphasis, inline_bg, pre_bg, quote_bg;
+    unsigned short hover_fg, hover_bg;
     unsigned short info_fg, info_bg;
     unsigned short match_fg, match_bg, prompt_fg, prompt_bg;
     unsigned short field_fg, field_bg, focus_fg, focus_bg;

@@ -373,6 +373,12 @@ static void PrintCUST(
 		SetAPen(RPort, NativeEditTextPen);
 		SetBPen(RPort, NativeEditPen);
 #ifdef ALYNX_DOC_STYLES
+        /* Ordinary links are underlined by PrintCUST itself. Explicit
+         * underline on a link is reserved for the mouse preview. */
+        } else if ((lnATTRS & (A_LINK | A_UNDERLINE | A_STANDOUT)) ==
+                   (A_LINK | A_UNDERLINE)) {
+                SetAPen(RPort, NativeDocumentPens.hover_fg);
+                SetBPen(RPort, NativeDocumentPens.hover_bg);
         /* Lynx marks Find hits with bold, reverse and underline. */
         } else if ((lnATTRS & (A_LINK | A_STANDOUT | A_UNDERLINE | A_BOLD)) ==
                    (A_STANDOUT | A_UNDERLINE | A_BOLD) &&

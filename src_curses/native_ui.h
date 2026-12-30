@@ -24,6 +24,8 @@ int NativeScrollActive(void);
 int NativeScrollTop(int *dragging);
 void NativeUpdateScroll(int top, int total, int visible);
 void NativeBrowserInput(int enabled);
+void NativePanelReady(int selected);
+#define NATIVE_HOVER 2
 enum NativeAction NativeTakeAction(void);
 int NativeTakeClickedLink(void);
 int NativeRefit(void);

@@ -80,7 +80,12 @@ Check the screen name and Settings checkmark to distinguish the two.
     Check heading colours, bold, italics, links, code and the table.
     Page down and up repeatedly. Check for stray pixels near links,
     bold and italic text. Links should be underlined at normal weight.
-    Jump to Code from Contents. Use Back, visit the AutoDoc and return.
+    Select "the code sample" with the keys and point at "local HTML
+    link". Look for two distinct highlights and TestDisplay.html in
+    the status bar. Move away to restore the previous status. Point
+    at the HTML link again and press Enter. You should jump to Code.
+    Go back, then click the HTML link to open TestDisplay.html.
+    Repeat on a Public Screen. Try dragging off a link to cancel.
     Switch to Window, resize and check the same links and line breaks.
     Try version.md as a longer example. No network is needed for either.
 
