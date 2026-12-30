@@ -47,7 +47,9 @@
 #define TEXT_LEFT_MARGIN 3
 #define MAX_INDEXED_DEPTH 8
 #define OWN_SCROLLBAR_WIDTH 12
-#define OWN_SCROLL_ARROW_HEIGHT 9
+/* Use the existing right text margin and extend down through the toolbar. */
+#define OWN_ARROW_WIDTH (OWN_SCROLLBAR_WIDTH + 3)
+#define OWN_ARROW_ABOVE_BAR 18
 #define OWN_SCROLL_MIN_THUMB 8
 #define SCROLLER_MAX 32767
 #define TITLE_PART_SIZE 320
@@ -86,6 +88,8 @@ struct NativeDisplay {
     int scroller_total, scroller_visible, scroller_top;
     int scroller_dragging;
     int own_scroll_grab;  /* Pointer offset within the thumb plus one. */
+    int own_arrow;        /* Captured direction (-1 up, +1 down), or zero. */
+    int own_arrow_inside;
     APTR visual;
     enum NativeAction type;
     int display_cols, display_rows;
@@ -222,15 +226,22 @@ static int button_row_width(int first, int end)
     return width;
 }
 
-static int buttons_in_first_row(const struct Window *w)
+static int button_area_width(const struct NativeDisplay *view)
 {
-    int width = w->Width - w->BorderLeft - w->BorderRight;
-    return width >= button_row_width(0, BUTTON_COUNT) ? BUTTON_COUNT : 4;
+    const struct Window *w = view->window;
+    return w->Width - w->BorderLeft - w->BorderRight -
+           (view->type == NATIVE_OWN_SCREEN ? OWN_ARROW_WIDTH : 0);
 }
 
-static int button_top(const struct Window *w)
+static int buttons_in_first_row(const struct NativeDisplay *view)
 {
-    int rows = buttons_in_first_row(w) == BUTTON_COUNT ? 1 : 2;
+    return button_area_width(view) >= button_row_width(0, BUTTON_COUNT) ? BUTTON_COUNT : 4;
+}
+
+static int button_top(const struct NativeDisplay *view)
+{
+    const struct Window *w = view->window;
+    int rows = buttons_in_first_row(view) == BUTTON_COUNT ? 1 : 2;
     return w->Height - w->BorderBottom - rows * (font->tf_YSize + 7);
 }
 
@@ -245,6 +256,7 @@ static int scale_scroll(int value, int from, int to)
 
 struct OwnScrollBox {
     int left, track, thumb, top;
+    int arrow_left, split, end;
 };
 
 static struct OwnScrollBox own_scroll_box(const struct NativeDisplay *view)
@@ -252,7 +264,10 @@ static struct OwnScrollBox own_scroll_box(const struct NativeDisplay *view)
     struct OwnScrollBox box;
 
     box.left = view->window->Width - OWN_SCROLLBAR_WIDTH;
-    box.track = max(0, button_top(view->window) - 2 * OWN_SCROLL_ARROW_HEIGHT);
+    box.track = max(0, button_top(view) - OWN_ARROW_ABOVE_BAR);
+    box.arrow_left = view->window->Width - OWN_ARROW_WIDTH;
+    box.end = view->window->Height - view->window->BorderBottom;
+    box.split = box.track + (box.end - box.track) / 2;
     box.thumb = min(box.track, max(OWN_SCROLL_MIN_THUMB,
         scale_scroll(view->scroll_visible, view->scroll_total, box.track)));
     box.top = scale_scroll(view->scroll_top, view->scroll_total - view->scroll_visible,
@@ -260,44 +275,96 @@ static struct OwnScrollBox own_scroll_box(const struct NativeDisplay *view)
     return box;
 }
 
-static void draw_own_scrollbar(const struct NativeDisplay *view)
+static UWORD own_scroll_colour(const struct NativeDisplay *view)
 {
-    struct OwnScrollBox box = own_scroll_box(view);
+#ifdef ALYNX_DOC_STYLES
+    return view->own_scroll_pen;
+#else
+    return view->select_pen != view->background_pen ? view->select_pen : view->text_pen;
+#endif
+}
+
+static int pen_contrast(const struct NativeDisplay *view, UWORD a, UWORD b);
+
+/* Share the exact bounds for drawing, pressing and cancelling at the edge. */
+static int own_arrow_at(const struct OwnScrollBox *box, int x, int y)
+{
+    if (x < box->arrow_left || x >= box->arrow_left + OWN_ARROW_WIDTH ||
+        y < box->track || y >= box->end)
+        return 0;
+    return y < box->split ? -1 : 1;
+}
+
+static void draw_own_arrow(const struct NativeDisplay *view,
+                           const struct OwnScrollBox *box, int direction)
+{
     struct RastPort *port = view->window->RPort;
-    int right = view->window->Width - 1;
-    int bottom = button_top(view->window) - 1;
-    int center = (box.left + right) / 2;
-    int up = box.track + 2;
-    int down = up + OWN_SCROLL_ARROW_HEIGHT;
-    ULONG old_pen = GetAPen(port);
-    ULONG old_mode = GetDrMd(port);
+    int left = box->arrow_left;
+    int top = direction < 0 ? box->track : box->split;
+    int end = direction < 0 ? box->split : box->end;
+    int pressed = view->own_arrow == direction && view->own_arrow_inside;
+    int center = left + OWN_ARROW_WIDTH / 2;
+    int y = top + (end - top - 5) / 2 + pressed;
+    UWORD face = view->background_pen, arrow = own_scroll_colour(view);
+    UWORD shine = view->draw_info->dri_Pens[SHINEPEN];
+    ULONG old_pen = GetAPen(port), old_mode = GetDrMd(port);
     int i;
 
-    if (!box.track)
-        return;
+    if (pressed) {
+        face = arrow;
+        arrow = pen_contrast(view, shine, face) > pen_contrast(view, view->text_pen, face)
+              ? shine : view->text_pen;
+    }
     SetDrMd(port, JAM2);
-    SetAPen(port, view->background_pen);
-    RectFill(port, box.left, 0, right, bottom);
-    if (view->scroll_visible < view->scroll_total) {
-#ifdef ALYNX_DOC_STYLES
-        SetAPen(port, view->own_scroll_pen);
-#else
-        SetAPen(port, view->select_pen != view->background_pen ?
-                     view->select_pen : view->text_pen);
-#endif
-        RectFill(port, box.left + 1, box.top, right, box.top + box.thumb - 1);
-        for (i = 0; i < 4; ++i) {
-            RectFill(port, center - i, up + i, center + i, up + i);
-            RectFill(port, center - i, down + 3 - i, center + i, down + 3 - i);
-        }
+    SetAPen(port, face);
+    RectFill(port, left, top, left + OWN_ARROW_WIDTH - 1, end - 1);
+    DrawBevelBox(port, left, top, OWN_ARROW_WIDTH, end - top,
+                 GT_VisualInfo, view->visual, GTBB_Recessed, pressed, TAG_DONE);
+    SetAPen(port, arrow);
+    for (i = 0; i < 5; ++i) {
+        int row = y + (direction < 0 ? i : 4 - i);
+        RectFill(port, center - i, row, center + i, row);
     }
     SetAPen(port, old_pen);
     SetDrMd(port, old_mode);
 }
 
-static void stop_own_scroll_drag(void)
+static void draw_own_scrollbar(const struct NativeDisplay *view, int redraw_buttons)
 {
-    if (display.own_scroll_grab) {
+    struct OwnScrollBox box = own_scroll_box(view);
+    struct RastPort *port = view->window->RPort;
+    int right = view->window->Width - 1;
+    ULONG old_pen = GetAPen(port);
+    ULONG old_mode = GetDrMd(port);
+
+    if (!box.track)
+        return;
+    SetDrMd(port, JAM2);
+    SetAPen(port, view->background_pen);
+    RectFill(port, box.left, 0, right, box.track - 1);
+    if (view->scroll_visible < view->scroll_total) {
+        SetAPen(port, own_scroll_colour(view));
+        RectFill(port, box.left + 1, box.top, right, box.top + box.thumb - 1);
+        if (redraw_buttons) {
+            draw_own_arrow(view, &box, -1);
+            draw_own_arrow(view, &box, 1);
+        }
+    } else {
+        RectFill(port, box.arrow_left, box.track, right, box.end - 1);
+    }
+    SetAPen(port, old_pen);
+    SetDrMd(port, old_mode);
+}
+
+static void stop_own_scroll(void)
+{
+    if (display.own_scroll_grab || display.own_arrow) {
+        if (display.own_arrow_inside) {
+            struct OwnScrollBox box = own_scroll_box(&display);
+            display.own_arrow_inside = 0;
+            draw_own_arrow(&display, &box, display.own_arrow);
+        }
+        display.own_arrow = 0;
         display.own_scroll_grab = 0;
         display.scroller_dragging = 0;
         ReportMouse(FALSE, display.window);
@@ -308,7 +375,7 @@ static int read_grid(struct NativeDisplay *view, int *cols, int *rows)
 {
     struct Window *w = view->window;
     int width = w->Width - w->BorderLeft - w->BorderRight - 6;
-    int height = button_top(w) - w->BorderTop - 5;
+    int height = button_top(view) - w->BorderTop - 5;
 
     if (width < MIN_CLIENT_WIDTH - 6 || height < 5 * font->tf_YSize)
         return 0;
@@ -369,7 +436,7 @@ static void draw_chrome(struct NativeDisplay *view)
     if (view->type == NATIVE_OWN_SCREEN) {
         /* Prepend separately so FreeGadgets only frees the GadTools list. */
         AddGList(w, &view->gadgets->back_edge, 0, 1, NULL);
-        draw_own_scrollbar(view);
+        draw_own_scrollbar(view, TRUE);
     }
     GT_RefreshWindow(w, NULL);
     view->forward_available = -1;
@@ -511,7 +578,7 @@ static struct Gadget *create_button_row(const struct NativeDisplay *view,
     struct NativeGadgets *gadgets, struct Gadget *previous, int first, int end, int top)
 {
     const struct Window *w = view->window;
-    int width = w->Width - w->BorderLeft - w->BorderRight;
+    int width = button_area_width(view);
     int spare = max(0, width - button_row_width(first, end));
     int left = w->BorderLeft + 3;
     struct NewGadget new_gadget;
@@ -539,8 +606,8 @@ static struct NativeGadgets *create_gadgets(const struct NativeDisplay *view)
 {
     struct NativeGadgets *gadgets = calloc(1, sizeof(*gadgets));
     struct Gadget *previous;
-    int first_row = buttons_in_first_row(view->window);
-    int top = button_top(view->window);
+    int first_row = buttons_in_first_row(view);
+    int top = button_top(view);
 
     if (!gadgets)
         return NULL;
@@ -816,8 +883,8 @@ void NativeUpdateScroll(int top, int total, int visible)
     display.scroller_top = top_units;
     if (display.type == NATIVE_OWN_SCREEN) {
         if (visible == total)
-            stop_own_scroll_drag();
-        draw_own_scrollbar(&display);
+            stop_own_scroll();
+        draw_own_scrollbar(&display, was_disabled);
         return;
     }
     SetGadgetAttrs(display.scrollbar, display.window, NULL,
@@ -1641,7 +1708,7 @@ int NativeRefit(void)
         display.gadgets = replacement;
         display.scroller_dragging = 0;
         display.scroller_top = -1;
-        stop_own_scroll_drag();
+        stop_own_scroll();
         LCursorLine = LCursorCol = -1;
         draw_chrome(&display);
     }
@@ -1814,7 +1881,7 @@ static void apply_colour_scheme(void)
     wrefresh(stdscr);
     if (display.type == NATIVE_OWN_SCREEN) {
         RefreshGList(display.gadgets->head, display.window, NULL, -1);
-        draw_own_scrollbar(&display);
+        draw_own_scrollbar(&display, TRUE);
     }
 }
 #endif
@@ -1927,8 +1994,11 @@ void NativeAbout(void)
 void NativeBrowserInput(int enabled)
 {
     browser_input = enabled;
-    if (!enabled)
+    if (!enabled) {
         pressed_link = -1;
+        if (display.own_arrow)
+            stop_own_scroll();
+    }
 }
 
 void NativeFormInput(int editing)
@@ -2027,7 +2097,7 @@ static void move_own_scroll_drag(int mouse_y, int dragging)
               scale_scroll(thumb, travel, display.scroll_total - display.scroll_visible);
 
     if (!dragging)
-        stop_own_scroll_drag();
+        stop_own_scroll();
     if (browser_input && !pending_refit && (top != display.scroll_top || !dragging))
         queue_scroll(top, dragging);
 }
@@ -2037,6 +2107,15 @@ static int own_scroll_button(const struct IntuiMessage *message)
     struct OwnScrollBox box;
     int y = message->MouseY;
 
+    if (message->Code == SELECTUP && display.own_arrow) {
+        int direction = display.own_arrow;
+        box = own_scroll_box(&display);
+        stop_own_scroll();
+        if (browser_input && !pending_refit &&
+            own_arrow_at(&box, message->MouseX, y) == direction)
+            queue_scroll(display.scroll_top + direction, FALSE);
+        return 1;
+    }
     if (message->Code == SELECTUP && display.own_scroll_grab) {
         move_own_scroll_drag(y, FALSE);
         return 1;
@@ -2044,15 +2123,18 @@ static int own_scroll_button(const struct IntuiMessage *message)
     if (message->Code != SELECTDOWN || !browser_input || pending_refit)
         return 0;
     box = own_scroll_box(&display);
-    if (message->MouseX < box.left || message->MouseX >= display.window->Width ||
-        y < 0 || y >= button_top(display.window))
+    if (message->MouseX < (y < box.track ? box.left : box.arrow_left) ||
+        message->MouseX >= display.window->Width || y < 0 || y >= box.end)
         return 0;
 
     pressed_link = -1;
     if (display.scroll_visible >= display.scroll_total)
         return 1;
     if (y >= box.track) {
-        queue_scroll(display.scroll_top + (y < box.track + OWN_SCROLL_ARROW_HEIGHT ? -1 : 1), FALSE);
+        display.own_arrow = own_arrow_at(&box, message->MouseX, y);
+        display.own_arrow_inside = 1;
+        ReportMouse(TRUE, display.window);
+        draw_own_arrow(&display, &box, display.own_arrow);
     } else if (y >= box.top && y < box.top + box.thumb) {
         display.own_scroll_grab = y - box.top + 1;
         ReportMouse(TRUE, display.window);
@@ -2158,15 +2240,24 @@ void NativeProcessMessage(struct IntuiMessage *message)
         }
         break;
     case IDCMP_MOUSEMOVE:
-        if (display.own_scroll_grab)
+        if (display.own_arrow) {
+            struct OwnScrollBox box = own_scroll_box(&display);
+            int inside = own_arrow_at(&box, message->MouseX, message->MouseY) == display.own_arrow;
+            if (!(message->Qualifier & IEQUALIFIER_LEFTBUTTON))
+                stop_own_scroll();
+            else if (inside != display.own_arrow_inside) {
+                display.own_arrow_inside = inside;
+                draw_own_arrow(&display, &box, display.own_arrow);
+            }
+        } else if (display.own_scroll_grab)
             move_own_scroll_drag(message->MouseY,
                 (message->Qualifier & IEQUALIFIER_LEFTBUTTON) != 0);
         break;
     case IDCMP_INACTIVEWINDOW:
-        stop_own_scroll_drag();
+        stop_own_scroll();
         break;
     case IDCMP_NEWSIZE:
-        stop_own_scroll_drag();
+        stop_own_scroll();
         pending_refit = 1;
         break;
     case IDCMP_REFRESHWINDOW:
@@ -2175,12 +2266,12 @@ void NativeProcessMessage(struct IntuiMessage *message)
             clearok(stdscr, TRUE);
             wrefresh(stdscr);
             if (display.type == NATIVE_OWN_SCREEN)
-                draw_own_scrollbar(&display);
+                draw_own_scrollbar(&display, TRUE);
         }
         GT_EndRefresh(CursesWindow, TRUE);
         break;
     case IDCMP_MENUPICK:
-        stop_own_scroll_drag();
+        stop_own_scroll();
         item = ItemAddress(display.menu, message->Code);
         if (item && GTMENUITEM_USERDATA(item)) {
             ULONG action = (ULONG)GTMENUITEM_USERDATA(item);

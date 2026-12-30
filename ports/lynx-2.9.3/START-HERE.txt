@@ -30,6 +30,9 @@ Check the screen name and Settings checkmark to distinguish the two.
 2. Own Screen. Right Amiga + 2. Test the narrow scroller on the right,
    wheel and keypad 8/2. Use the left edge for Back. Drag away before
    releasing to cancel. Check the title and URL after following a link.
+   On TestMarkdown.md hold the lower right corner. The down button
+   should highlight. Release to scroll one line. Try the up arrow,
+   drag off to cancel, then test dragging the thumb at the right edge.
 3. Public Screen. Settings > Display Settings > Choose Public Screen.
    Select an existing public screen. Use Right Amiga + 3 to return to
    the chosen screen and Shift + Left/Right to cycle. Right Amiga + 1
