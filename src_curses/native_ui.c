@@ -2038,7 +2038,7 @@ void NativeAbout(void)
         "Intuition UI, bsdsocket.library, HTTPS via AmiSSL\n"
         "Native build for AmigaOS 3.0 (68020+)\n\n"
 #endif
-        "Revived and modernised by Leif Oppermann.\n"
+        "Revived and updated by Leif Oppermann.\n"
         "ALynx build: " ALYNX_BUILD_COMMIT "\n\n"
 #ifdef ALYNX_293
         "Browser core: Lynx 2.9.3 (26.05.2026)\n"

@@ -45,8 +45,10 @@ Check the screen name and Settings checkmark to distinguish the two.
 5. Project > Open File. Check TestGuide (no .guide suffix), its chapter
    link and the title bar. Back twice should return to the page you
    opened the guide from. Check accented letters in a classic guide.
-   In Test.doc use the contents and the
-   Open() link under SEE ALSO.
+   In Test.doc use the contents and the Open() link under SEE ALSO.
+   In a longer AutoDoc, scroll the contents down and back with keypad
+   2/8. Links should stay underlined without a flash of bold text.
+   Move the selection through adjacent entries with the cursor keys.
 6. Workbench AppIcon. With Workbench running, look for the standard tool
    icon labelled ALynx 2. Use Window > Show > All Files in the test
    drawer if the sample files are hidden. Drop TestDisplay.html, TestGuide

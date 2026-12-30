@@ -86,22 +86,31 @@ int LYLinkAt(int row, int col)
 
 static int scroll_row = -1;
 
+/* The page already contains the link text. Apply attributes in place,
+ * including wrapped pieces, without writing into the status line. */
+void NativeStyleLink(int i, int selected)
+{
+    int j, row = native_row(i);
+    const char *part;
+
+    for (j = 0; row + j < display_lines &&
+                (part = LYGetHiliteStr(i, j)) != NULL; ++j)
+        NativeMarkLink(row + j, LYGetHilitePos(i, j), native_width(part), selected);
+}
+
 static void native_display(void)
 {
-    int i, j;
+    int i;
     NativeSetAddress(curdoc.address, HTMainAnchor);
     NativeUpdateScroll(curdoc.line - 1, HText_getNumOfLines() + 1, display_lines);
     for (i = 0; i < nlinks; ++i) {
-        const char *part;
         if (links[i].type == WWW_FORM_LINK_TYPE) {
             if (LinkIsTextLike(i))
                 NativeMarkField(native_row(i), links[i].lx, links[i].l_form->size,
                                 i == curdoc.link);
-            continue;
+        } else {
+            NativeStyleLink(i, i == curdoc.link);
         }
-        for (j = 0; (part = LYGetHiliteStr(i, j)) != NULL; ++j)
-            NativeMarkLink(native_row(i) + j, LYGetHilitePos(i, j),
-                           native_width(part), i == curdoc.link);
     }
     refresh();
 }

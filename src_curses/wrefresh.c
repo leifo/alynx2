@@ -670,6 +670,25 @@ wrefresh(WINDOW *WinPtr) 		/* A5 */
 	  if (len>0) {
 		do {
 	  	  int tlen;
+#ifdef ALYNX_DOC_STYLES
+                  /* Topaz underlines depend on neighbouring descenders.
+                   * Repaint the full link run even if a common prefix or
+                   * suffix was trimmed by _optimise(). */
+                  if (CursesType == CUST_CURSES &&
+                      (lnal->ATTRS[bp] & (A_EDIT | A_LINK)) == A_LINK) {
+                      int first = bp, end = bp + 1;
+                      while (first && lnal->ATTRS[first - 1] == lnal->ATTRS[bp])
+                          --first;
+                      while (end <= WinPtr->_maxx && lnal->ATTRS[end] == lnal->ATTRS[bp])
+                          ++end;
+                      printthis(end - first, first, WinPtr, lnal, Line);
+                      tlen = end - bp;
+                      lx += tlen;
+                      bp += tlen;
+                      len -= tlen;
+                      continue;
+                  }
+#endif
 		  tlen=printwhat(len,bp,WinPtr,lnal,Line);
 #ifdef DEBUGCONSOLE
 		  fprintf(dc,"pwl:%2d|",tlen);

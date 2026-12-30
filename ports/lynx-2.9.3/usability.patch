@@ -106,3 +106,32 @@
 @@ -7295 +7295 @@
 -		    ch2 = LYgetch_single();
 +		    ch2 = LYPromptKey();
+--- a/src/GridText.c
++++ b/src/GridText.c
+@@ -10,2 +10,3 @@
+ #include <native_roles.h>
++#include <native_lynx.h>
+ #include <HTAccess.h>
+@@ -2471 +2472,4 @@
+-		UpdateNumLinks();
++		UpdateNumLinks();
++                /* Style the cells before display_page's first LYrefresh. */
++                if (NativeConsoleActive())
++                    NativeStyleLink(nlinks - 1, FALSE);
+--- a/src/LYUtils.c
++++ b/src/LYUtils.c
+@@ -5,2 +5,3 @@
+ #include <native_ui.h>
++#include <native_lynx.h>
+ #include <native_network.h>
+@@ -1154,1 +1155,10 @@
++    /* Intuition needs a change of attributes only. The terminal path
++       would write the label over the page again in terminal bold. */
++    if (NativeConsoleActive() && cur < nlinks &&
++        links[cur].type != WWW_FORM_LINK_TYPE) {
++        NativeStyleLink(cur, flag);
++        if (flag)
++            LYrefresh();
++        return;
++    }
+     CTRACE((tfp, "LYhighlight at(%2d,%2d) %s %d [%d]:%s\n",
