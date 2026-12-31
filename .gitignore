@@ -1,2 +1,6 @@
 /build-gcc/
 /dist/
+/.pytest_cache/
+/.venv/
+/build-tests/
+/tests/**/__pycache__/
