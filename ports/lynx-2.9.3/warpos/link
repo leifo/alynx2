@@ -1,0 +1,4 @@
+#!/bin/bash
+set -e
+vlink -bamigaehf -s -Rstd -Bstatic -Cvbcc -mrel -nostdlib -Mlocal.map wos/lib/warpup.o obj/*.o -Lwos/lib -lamiga -lm -lvc wos/lib/x.o -o ALynxPPC >link.log 2>&1
+head -20 link.log

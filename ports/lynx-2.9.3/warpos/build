@@ -1,0 +1,10 @@
+#!/bin/bash
+set -e
+f=$1
+b=obj/$(basename "$f" .c)
+exec 2>"$b.log"
+NET=; if [ "$PROFILE" = http ]; then case "$f" in */HTTCP.c|*/HTTP.c|*/HTFormat.c) NET=-DWOS_SOCKETS;; esac; fi
+gcc $NET -E -P -std=gnu89 -nostdinc -include port/wos.h -undef -D__VBCC__ -D__PPC__ -D__NOINLINE__ -D__amigaos__ -DAMIGA -DHAVE_CONFIG_H -DALYNX_LOCAL -DALYNX_293 -DALYNX_DOC_STYLES -DNO_AMIGA_REXX -DNOSIGHUP -DNOUSERS -Iport -IALynxSC12/{inc,src,src/chrtrans,www,ui,md4c} -Iwos/include -Indk "$f" >"$b.i"
+"$STORM_CC1" -quiet -O1 -mcpu=604 -fno-builtin "$b.i" -o "$b.s"
+python3 abi.py "$b.s"
+vasmppc_std -quiet -m604 -Fhunk -sdreg=2 -opt-branch -nowarn=62 -o "$b.o" "$b.s"

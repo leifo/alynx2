@@ -1,0 +1,13 @@
+FailAt 10
+Stack 262144
+Echo "1/5  WarpOS startup"
+ALynxLocalPPC -version
+Echo "2/5  HTML"
+ALynxLocalPPC -cfg=PROGDIR:lynx.cfg -dump -nolist TestDisplay.html
+Echo "3/5  Markdown"
+ALynxLocalPPC -cfg=PROGDIR:lynx.cfg -dump -nolist TestMarkdown.md
+Echo "4/5  AmigaGuide"
+ALynxLocalPPC -cfg=PROGDIR:lynx.cfg -dump -nolist TestGuide
+Echo "5/5  HTTP build, local AutoDoc"
+ALynxPPC -cfg=PROGDIR:lynx.cfg -dump -nolist Test.doc
+Echo "All five commands returned below RC 10. Check output above."

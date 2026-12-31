@@ -1,5 +1,12 @@
 # ALynx 2
 
+**WarpOS Test 1** for the Amiga 4000 with CyberStormPPC is in
+[ports/lynx-2.9.3/warpos](ports/lynx-2.9.3/warpos/README.md).
+It contains the local and HTTP/IPv4 profiles, build instructions and
+emulation results. Hardware testing is pending. The 68k features,
+AmiSSL support and GitHub Actions build described below apply to the
+regular Amiga port. Build the PPC profiles separately on Linux.
+
 **Back to the roots. Back on the web.**
 
 ALynx 2 is a native text-mode web browser for AmigaOS 3.0+ (68000+).

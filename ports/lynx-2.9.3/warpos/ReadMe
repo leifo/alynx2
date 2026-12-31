@@ -1,0 +1,75 @@
+ALynx 2 fuer CyberStormPPC / WarpOS                 Test 1, 31.12.2026
+======================================================================
+
+Testbuild fuer den Amiga 4000. AmigaOS 3.x, funktionierendes
+WarpOS mit powerpc.library ab V15, utility.library V39, locale.library
+ab V38. Fuer HTTP zusaetzlich ein laufender TCP/IP-Stack mit
+bsdsocket.library ab V3. Aus der AmigaShell starten.
+
+In einen eigenen Ordner entpacken. Eine vorhandene Installation bleibt
+getrennt. In der Shell in den entpackten Ordner ALynx-WOS wechseln.
+Falls beim Entpacken die E-Bits fehlen, zuerst ausfuehren
+
+  Protect ALynxLocalPPC +e
+  Protect ALynxPPC +e
+
+Erster Test ohne Netz
+---------------------
+  Stack 262144
+  ALynxLocalPPC -version
+  Execute CheckPPC
+
+Erwartet werden ALynx 2 PPC Local, Lynx 2.9.3 und lesbare Textausgaben.
+Bei HTML muessen die Umlaute und "Text after script." erscheinen.
+"SCRIPT MUST STAY HIDDEN" darf nicht auftauchen. Anschliessend folgen
+Markdown, Guide und AutoDoc. CheckPPC ruft keine Website auf.
+
+Intuition
+---------
+  ALynxPPC -cfg=PROGDIR:lynx.cfg -term=window TestDisplay.html
+
+Ersten Link oeffnen, zurueckgehen, Fenster vergroessern. Dann mit Q
+beenden und danach erst den eigenen Screen testen.
+
+  ALynxPPC -cfg=PROGDIR:lynx.cfg -term=screen TestDisplay.html
+
+Bei einem Problem mit Intuition separat die Konsole pruefen.
+
+  ALynxPPC -cfg=PROGDIR:lynx.cfg -term=ansi TestDisplay.html
+
+HTTP
+----
+  ALynxPPC -cfg=PROGDIR:lynx.cfg -dump -nolist http://httpforever.com/
+
+Das ist ein optionaler Live-Test. Der externe Server war kein Teil der
+emulierten Tests. Nur unkritische Inhalte abrufen. HTTP ist unverschluesselt.
+Keine Passwoerter oder privaten Daten eingeben. HTTPS und Weiterleitungen
+auf HTTPS brechen ab. Es gibt keinen automatischen Rueckfall auf HTTP.
+Die mitgelieferte allgemeine Hilfe beschreibt auch Funktionen der 68k-
+Version. Fuer diesen Test gelten die Einschraenkungen in dieser Datei.
+
+Technik und Grenzen
+-------------------
+ALynxLocalPPC   lokaler Leser, kein Netzwerktransport
+ALynxPPC        lokaler Leser und HTTP/IPv4, ohne AmiSSL und FTP
+
+Beide Programme verwenden den 68k-Startcode von vbcc WarpOS. Lynx,
+libwww, Dokumentleser und UI sind PowerPC-Code aus StormGCC 2.95.2
+mit -mcpu=604. OS-Aufrufe gehen ueber die WarpOS-Bruecke zum 68k.
+Der PPC-Stack ist auf 512 KiB eingestellt. Die Shell-Stack-Angabe
+betrifft die 68k-Seite. Kein AltiVec erforderlich.
+
+Basis ist der lokale Teststand ALynxSC12 vom 30.12.2026, 6d89839.
+Kein XFD, keine Verzeichnisansicht, kein Schreiben von Lesezeichen
+oder Homepage. Die 8-Bit-Pruefung erfolgt nach der ASL-Auswahl.
+Die Testdateien und die Konfiguration im Ordner belassen.
+
+Tests mit CPU-Emulation und nachgebildeten Systemdiensten bestanden.
+Echte CyberStormPPC, WarpOS, Caches, Grafik und Roadshow sind offen.
+Bei Problemen bitte CPU, WarpOS-Version, genauen Befehl, letzte Ausgabe
+und ggf. Fehleradresse bzw. Meldung angeben. Bei einem Fehler in CheckPPC
+zeigt die letzte Nummer, welcher Test aktiv war.
+
+Lizenztexte liegen unter Notices. Build-Skripte, Portierungsdateien
+und Testprotokoll stehen im Branch lynx-2.9.3-warpos-ppc unter
+https://github.com/leifo/alynx2

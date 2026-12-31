@@ -1,0 +1,252 @@
+10 hunks 26988 relocs 1965 symbols 0x27e000
+b'a b/c'
+b'file://localhost/DH0/test.html'
+b'WarpOS 604 / 1234'
+b'ALynx PPC 604'
+b'<h1>Amiga 4000</h1>\n<p><strong>CyberStormPPC</strong> &amp; WarpOS</p>\n'
+OpenWindowTags parameter transfer OK
+10 hunks 26988 relocs 1965 symbols 0x27e000
+status 0 stdout b'ALynx 2 PPC Local / Lynx Version 2.9.3 (26 May 2026)\nlibwww-FM 2.14\nBuilt on amigaos (Dec 31 2026 09:19:11).\n\nCopyrights held by the Lynx Developers Group,\nthe University of Kansas, CERN, and other contributors.\nDistributed under the GNU General Public License (Version 2).\nSee https://lynx.invisible-island.net/ and the online help for more information.\n\n' stderr b''
+[] []
+PASS ALynxLocalPPC -version RC 0
+10 hunks 26988 relocs 1965 symbols 0x27e000
+lock testdisplay.html
+lock t:
+lock testdisplay.html
+open lynx.cfg 0x4070a0 0x4070a0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testdisplay.html
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testdisplay.html 0x424d50 0x424d50 0 ___open_file+0xd8
+status 0 stdout b'\n                              ALynx 2 Display Test\n\n   Resize this window to see these words flow onto new lines. Use the same\n   page while switching between a Workbench window and an own screen.\n\n   Open the second local page. Then use Back to return here.\n\n   Opperm\xe4nner, \xdcberblick, S\xfcdstrand, Stra\xdfe.\n\n   Text after script.\n\nScreen mode\n\n   Find the word CyberVision using Find in Page. The text area, status\n   line and seven buttons should each have their own space.\n\nScrolling\n\n   Make the window shorter and use Space to page down. Try the arrow keys\n   to select the links. A resize should leave the current link selected\n   when it is still visible.\n\n   Go to the last section\n\nEnd of the display test\n\n   Test Copy Address\n\n   Open the second local page again\n\n   AmigaGuide without extension / AutoDoc / Form\n' stderr b''
+[] []
+PASS ALynxLocalPPC TestDisplay.html RC 0
+10 hunks 26988 relocs 1965 symbols 0x27e000
+lock testguide
+lock t:
+lock testguide
+open lynx.cfg 0x4070a0 0x4070a0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testguide
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testguide 0x424c50 0x424c50 0 ___open_file+0xd8
+lock testguide
+status 0 stdout b'\n                                 Guide contents\n\nOpen the chapter\n' stderr b''
+[] []
+PASS ALynxLocalPPC TestGuide RC 0
+10 hunks 26988 relocs 1965 symbols 0x27e000
+lock test.doc
+lock t:
+lock test.doc
+open lynx.cfg 0x4070a0 0x4070a0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock test.doc
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open test.doc 0x424b60 0x424b60 0 ___open_file+0xd8
+status 0 stdout b'\nTABLE OF CONTENTS\n\nsample.library/Open\nsample.library/Close\n\nsample.library/Open                                       sample.library/Open\n    SYNOPSIS\n        Open(<file>) & Close()\n\nsample.library/Close                                     sample.library/Close\n    SEE ALSO\n        Open(), other.library/Open(), Missing()\n' stderr b''
+[] []
+PASS ALynxLocalPPC Test.doc RC 0
+10 hunks 26988 relocs 1965 symbols 0x27e000
+lock testform.html
+lock t:
+lock testform.html
+open lynx.cfg 0x4070a0 0x4070a0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testform.html
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testform.html 0x424c50 0x424c50 0 ___open_file+0xd8
+status 0 stdout b'\n                                Local input test\n\n   Name ________________________\n\n   Password ________________________\n\n   Message\n   ________________________________\n   ________________________________\n   ________________________________\n\n   Reset\n\n   Use dummy text only. Click the empty end of each field.\n\n   Display test\n' stderr b''
+[] []
+PASS ALynxLocalPPC TestForm.html RC 0
+10 hunks 26988 relocs 1965 symbols 0x27e000
+lock testmarkdown.md
+lock t:
+lock testmarkdown.md
+open lynx.cfg 0x4070a0 0x4070a0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testmarkdown.md
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testmarkdown.md 0x424d40 0x424d40 0 ___open_file+0xd8
+status 0 stdout b'\n   Contents Markdown on the Amiga | Type and colour | Local links | Code |\n   Keyboard\n\n                             Markdown on the Amiga\n\n   Back to the roots. Back on the web. Try the code sample, then use Back\n   to return here. This whole page works offline.\n\nType and colour\n\n   Plain text, bold text, italic text, inline code and a local HTML link\n   should be easy to tell apart.\n\n     Eight colours go a long way. Resize the Workbench window to see how\n     a longer quotation wraps, then switch back to the Own Screen.\n\n   Umlauts in UTF-8 work too. Gr\xfc\xdfe von den Opperm\xe4nnern!\n\nLocal links\n\n    1. Visit an AmigaGuide chapter.\n    2. Open the AutoDoc and try a cross-reference.\n    3. Read the version history in Markdown.\n     __________________________________________________________________\n\nCode\n\n/* Leave these characters alone: <b> & **stars** */\nif (version >= 39)\n    puts("Hello Amiga!");\n\n     * A bullet with bold words at the end\n     * A second bullet with a link to the beginning\n          + One level deeper\n\nKeyboard\n\n      Action        Shortcut\n   Workbench     Right Amiga + 1\n   Own Screen    Right Amiga + 2\n   Public Screen Right Amiga + 3\n\n   Raw HTML stays visible as text. <b>This is not bold.</b>\n' stderr b''
+[] []
+PASS ALynxLocalPPC TestMarkdown.md RC 0
+10 hunks 26988 relocs 1965 symbols 0x27e000
+lock example.html
+lock t:
+lock example.html
+open lynx.cfg 0x4070a0 0x4070a0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3d0 0x41a3d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock example.html
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open example.html 0x424c50 0x424c50 0 ___open_file+0xd8
+status 0 stdout b'\n                               ALynx link target\n' stderr b''
+[] []
+PASS ALynxLocalPPC example.html RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+b'a b/c'
+b'file://localhost/DH0/test.html'
+b'WarpOS 604 / 1234'
+b'ALynx PPC 604'
+b'<h1>Amiga 4000</h1>\n<p><strong>CyberStormPPC</strong> &amp; WarpOS</p>\n'
+OpenWindowTags parameter transfer OK
+10 hunks 27320 relocs 1991 symbols 0x285000
+status 0 stdout b'ALynx 2 PPC HTTP / Lynx Version 2.9.3 (26 May 2026)\nlibwww-FM 2.14\nBuilt on amigaos (Dec 31 2026 09:19:19).\n\nCopyrights held by the Lynx Developers Group,\nthe University of Kansas, CERN, and other contributors.\nDistributed under the GNU General Public License (Version 2).\nSee https://lynx.invisible-island.net/ and the online help for more information.\n\n' stderr b''
+[] []
+PASS ALynxPPC -version RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock testdisplay.html
+lock t:
+lock testdisplay.html
+open lynx.cfg 0x4070c0 0x4070c0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testdisplay.html
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testdisplay.html 0x424db0 0x424db0 0 ___open_file+0xd8
+status 0 stdout b'\n                              ALynx 2 Display Test\n\n   Resize this window to see these words flow onto new lines. Use the same\n   page while switching between a Workbench window and an own screen.\n\n   Open the second local page. Then use Back to return here.\n\n   Opperm\xe4nner, \xdcberblick, S\xfcdstrand, Stra\xdfe.\n\n   Text after script.\n\nScreen mode\n\n   Find the word CyberVision using Find in Page. The text area, status\n   line and seven buttons should each have their own space.\n\nScrolling\n\n   Make the window shorter and use Space to page down. Try the arrow keys\n   to select the links. A resize should leave the current link selected\n   when it is still visible.\n\n   Go to the last section\n\nEnd of the display test\n\n   Test Copy Address\n\n   Open the second local page again\n\n   AmigaGuide without extension / AutoDoc / Form\n' stderr b''
+[] []
+PASS ALynxPPC TestDisplay.html RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock testguide
+lock t:
+lock testguide
+open lynx.cfg 0x4070c0 0x4070c0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testguide
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testguide 0x424cb0 0x424cb0 0 ___open_file+0xd8
+lock testguide
+status 0 stdout b'\n                                 Guide contents\n\nOpen the chapter\n' stderr b''
+[] []
+PASS ALynxPPC TestGuide RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock test.doc
+lock t:
+lock test.doc
+open lynx.cfg 0x4070c0 0x4070c0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock test.doc
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open test.doc 0x424bc0 0x424bc0 0 ___open_file+0xd8
+status 0 stdout b'\nTABLE OF CONTENTS\n\nsample.library/Open\nsample.library/Close\n\nsample.library/Open                                       sample.library/Open\n    SYNOPSIS\n        Open(<file>) & Close()\n\nsample.library/Close                                     sample.library/Close\n    SEE ALSO\n        Open(), other.library/Open(), Missing()\n' stderr b''
+[] []
+PASS ALynxPPC Test.doc RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock testform.html
+lock t:
+lock testform.html
+open lynx.cfg 0x4070c0 0x4070c0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testform.html
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testform.html 0x424cb0 0x424cb0 0 ___open_file+0xd8
+status 0 stdout b'\n                                Local input test\n\n   Name ________________________\n\n   Password ________________________\n\n   Message\n   ________________________________\n   ________________________________\n   ________________________________\n\n   Reset\n\n   Use dummy text only. Click the empty end of each field.\n\n   Display test\n' stderr b''
+[] []
+PASS ALynxPPC TestForm.html RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock testmarkdown.md
+lock t:
+lock testmarkdown.md
+open lynx.cfg 0x4070c0 0x4070c0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock testmarkdown.md
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open testmarkdown.md 0x424da0 0x424da0 0 ___open_file+0xd8
+status 0 stdout b'\n   Contents Markdown on the Amiga | Type and colour | Local links | Code |\n   Keyboard\n\n                             Markdown on the Amiga\n\n   Back to the roots. Back on the web. Try the code sample, then use Back\n   to return here. This whole page works offline.\n\nType and colour\n\n   Plain text, bold text, italic text, inline code and a local HTML link\n   should be easy to tell apart.\n\n     Eight colours go a long way. Resize the Workbench window to see how\n     a longer quotation wraps, then switch back to the Own Screen.\n\n   Umlauts in UTF-8 work too. Gr\xfc\xdfe von den Opperm\xe4nnern!\n\nLocal links\n\n    1. Visit an AmigaGuide chapter.\n    2. Open the AutoDoc and try a cross-reference.\n    3. Read the version history in Markdown.\n     __________________________________________________________________\n\nCode\n\n/* Leave these characters alone: <b> & **stars** */\nif (version >= 39)\n    puts("Hello Amiga!");\n\n     * A bullet with bold words at the end\n     * A second bullet with a link to the beginning\n          + One level deeper\n\nKeyboard\n\n      Action        Shortcut\n   Workbench     Right Amiga + 1\n   Own Screen    Right Amiga + 2\n   Public Screen Right Amiga + 3\n\n   Raw HTML stays visible as text. <b>This is not bold.</b>\n' stderr b''
+[] []
+PASS ALynxPPC TestMarkdown.md RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock example.html
+lock t:
+lock example.html
+open lynx.cfg 0x4070c0 0x4070c0 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open lynx.cfg 0x41a3f0 0x41a3f0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+lock example.html
+open ~/.mailcap 0x406c90 0x406c90 0 ___open_file+0xd8
+open ~/.mime.types 0x406cd0 0x406cd0 0 ___open_file+0xd8
+open example.html 0x424cb0 0x424cb0 0 ___open_file+0xd8
+status 0 stdout b'\n                               ALynx link target\n' stderr b''
+[] []
+PASS ALynxPPC example.html RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock t:
+open lynx.cfg 0x407030 0x407030 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a2d0 0x41a2d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a2d0 0x41a2d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+open ~/.mailcap 0x406c00 0x406c00 0 ___open_file+0xd8
+open ~/.mime.types 0x406c40 0x406c40 0 ___open_file+0xd8
+status 0 stdout b'\n                                 WarpOS HTTP OK\n\n   Local link\n' stderr b''
+[294, 210, 30, 114, 54, 114, 66, 126, 78, 126, 78, 126, 78, 126, 78, 126, 78, 126, 78, 120, 294] [b'GET / HTTP/1.1\r\nHost: example.test\r\nConnection: close\r\nAccept: text/html, text/plain, text/sgml, text/css, */*;q=0.01\r\nAccept-Language: en\r\nUser-Agent: ALynx/2.0 (AmigaOS 3; WarpOS; PowerPC) Lynx/2.9.3\r\n\r\n']
+PASS ALynxPPC http://example.test/ RC 0
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock t:
+open lynx.cfg 0x407030 0x407030 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a2d0 0x41a2d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a2d0 0x41a2d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+open ~/.mailcap 0x406c00 0x406c00 0 ___open_file+0xd8
+open ~/.mime.types 0x406c40 0x406c40 0 ___open_file+0xd8
+status 20 stdout b"\nAlert!: Network access requires bsdsocket.library V3 or later.\nAlert!: Unable to connect to remote host.\n\nlynx: Can't access startfile http://example.test/\n" stderr b''
+[] []
+PASS ALynxPPC http://example.test/ RC 20 NO_TCP
+10 hunks 27320 relocs 1991 symbols 0x285000
+lock t:
+open lynx.cfg 0x407030 0x407030 0 ___open_file+0xd8
+lock
+open lynx.cfg 0x41a2d0 0x41a2d0 0 ___open_file+0xd8
+open lynx.cfg 0x41a2d0 0x41a2d0 0 ___open_file+0xd8
+open t:/.lynxrc 0x1effb80 0x1effb80 0 ___open_file+0xd8
+open ~/.mailcap 0x406c00 0x406c00 0 ___open_file+0xd8
+open ~/.mime.types 0x406c40 0x406c40 0 ___open_file+0xd8
+status 20 stdout b"\nAlert!: This client does not contain support for HTTPS URLs.\n\nlynx: Can't access startfile https://example.test/\n" stderr b''
+[] []
+PASS ALynxPPC https://example.test/ RC 20
