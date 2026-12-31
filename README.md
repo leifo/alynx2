@@ -1,33 +1,9 @@
-# ALynx 2
+# ALynx benchmark results
 
-ALynx 2 is a native text-mode web browser for AmigaOS 3.0 and later
-on a 68020 or newer. It revives Peter Marquardt's ALynx 1.33 port of
-Lynx 2.4-FM and incorporates the Lynx 2.5 HTML grammar and character
-tables. It includes an Intuition interface, HTTP through
-bsdsocket.library, HTTPS through AmiSSL, and a local AmigaGuide reader.
+Hardware measurements for [ALynx 2](https://github.com/leifo/alynx2/tree/main). Each directory preserves a single measurement session. Times are comparable within a session. Check the timer, workload and display mode before comparing different versions.
 
-## Build and test
+| Date | Benchmark | Hardware | Display | Builds |
+|---|---|---|---|---|
+| [2026-12-31](0.1/2026-12-31-a4000-060-ppc-pal/) | 0.1 | A4000 · CyberStormPPC | PAL 640 × 256 · 8 colours | 68000, 68060, WarpOS PPC Batch |
 
-Build on Linux or WSL with the AmigaPorts m68k-amigaos GCC toolchain,
-GNU make, Python 3 and the official AmiSSL SDK.
-
-```sh
-make -f Makefile.gcc AMISSL_SDK=/path/to/AmiSSL/Developer -j4
-```
-
-The executable is `build-gcc/ALynx`. On AmigaOS, put it next to
-`lynx.cfg` and the help files from `src_alynx/distr/ALynx/`.
-For network access, use a TCP/IP stack that provides bsdsocket.library
-or the WinUAE socket emulation. HTTPS needs the separately installed
-AmiSSL 6.2 runtime.
-
-See [GCC-BUILD.md](GCC-BUILD.md) for toolchain details and [TEST-AMIGA.md](TEST-AMIGA.md)
-for emulator and hardware checks. To run the offline checks, copy
-`TestDisplay.html`, `example.html` and `test.html` beside the executable.
-[version.md](version.md) records the port's history.
-
-## Credits and licenses
-
-Original Lynx by Lou Montulli, Michael Grobe, Charles Rezac and the Lynx
-contributors. Original Amiga port by Peter Marquardt. Revived by
-Leif Oppermann. See [LICENSES.md](LICENSES.md) and [COPYING](COPYING).
+Add new sessions under `<benchmark-version>/<date>-<machine>-<display>/`. Preserve the original reports and raw data when adding later measurements.
