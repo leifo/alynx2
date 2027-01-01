@@ -16,12 +16,13 @@ python3 -m pytest -q
 List cases with `python3 -m pytest --collect-only -q`. Run a single case with
 `python3 -m pytest -v -k FileCRRewindsLookahead`.
 
-## Same C tests on four targets
+## Same C tests on five targets
 
 | Target | Runs on |
 | --- | --- |
 | `host` | Development machine |
 | `68000` | Amiga GCC / clib2 binary under vamos, 68000 mode |
+| `68020` | Amiga GCC / clib2 binary under vamos, 68020 mode |
 | `68060` | Amiga GCC / clib2 binary compiled for 68060, executed in vamos 68040 mode |
 | `ppc` | StormGCC WarpOS test binary under Unicorn, PPC 604e model |
 
@@ -53,20 +54,13 @@ The emulators check isolated logic and do not measure an A4000's performance.
   mixed line endings, header detection, filename suffixes, failed seeks and
   zero calls to ftell on the file path. The tests
   provide a bounded chunk and ASCII comparison helper. File calls use fff.
-* **Stream** adds seven optional checks against the local ALynx Bench 0.2
+* **Stream** adds seven checks against the bundled ALynx Bench 0.3
   reader. They use synthetic reads matching the four document lengths,
   check the 4, 16 and 32 KiB request sizes and 293, 78 and 42 calls including
   EOF, short reads and open, read and close failures.
 
-The default is 13 tests per target, or 52 for all four. For 20 per target
-(80 total), point to the trusted **Source** directory of the unpacked local
-benchmark. Use the equals sign for paths outside the checkout.
-
-```sh
-python3 -m pytest -q --amiga-target=all \
-    --bench-source=/path/to/ALynx-Bench/Source \
-    --junitxml=build-tests/with-stream.xml
-```
+The default is 22 tests per target, or 110 for all five. To override the bundled
+reader, use `--bench-source=/path/to/trusted/bench03`.
 
 Only `bench.h` and the reader from `bench_io.inc` are required. No test documents,
 CSV files or binaries are imported. The sources are compiled as code. The tests

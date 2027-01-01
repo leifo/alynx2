@@ -1,0 +1,180 @@
+ALynx Bench 0.3                                  A4000 / CyberStormPPC
+
+In einen neuen Ordner entpacken. Keine Textkonvertierung. Docs und
+lynx.cfg neben den Programmen lassen. In der AmigaShell in den Ordner
+ALynx-Bench wechseln. Fuer den kompletten A4000/060 mit WarpOS
+
+  Execute QuickAll
+  Execute RunAll
+
+Quick macht eine Runde, Run macht fuenf. Nach erfolgreicher Probe
+die CSV-Dateien aus RAM: sichern. Danach die Messreihe starten und
+auch deren CSV-Dateien vor dem naechsten Reset sichern. Jeder Aufruf
+vergibt einen neuen Namen. Alle PPC-Varianten melden target=PPC.
+Zum Auswerten immer target UND build beachten.
+
+Die Skripte starten diese acht Varianten in der angegebenen Reihenfolge.
+Ein optional dazu kopiertes ALynxLocal aus ALynxSC14 kommt zum Schluss.
+
+  000  68000 GCC16-INT       Ganzzahl, ohne FPU
+  020  68020 GCC16-INT       Ganzzahl, ohne FPU
+  060  68060 GCC16-INT       Ganzzahl, ohne FPU
+  FP   68000 GCC16-FLOAT     Vergleich mit Software-Fliesskomma
+  PPC  WarpOS GCC16-O2       GCC 16.2, Standard fuer den Benchmark
+  P2L  WarpOS GCC16-O2-LTO   GCC 16.2, -O2 mit LTO
+  PsL  WarpOS GCC16-Os-LTO   GCC 16.2, -Os mit LTO
+  Old  WarpOS Storm295-O1    alte Referenz, -O1
+
+Auf dem 060 laufen auch die Programme fuer 000 und 020 auf dem 060.
+Fuer einen 68000 nur Execute Quick000 und Execute Run000 verwenden.
+Analog gibt es eigene Skripte fuer jedes Kuerzel der Tabelle.
+Quick68k und Run68k starten die drei Ganzzahl-Varianten (060 noetig).
+QuickWarp und RunWarp starten nur die vier PPC-Varianten.
+Run4K, Run16K und Run32K messen alle acht mit je einer Puffergroesse.
+
+Fuer den SAS/C-Vergleich reicht im separaten Projekt ALynxSC14
+Setup-SASC, Build und dann dort Execute QuickSC und Execute RunSC.
+ALynxLocal nur fuer die gemeinsame Serie in ALynx-Bench kopieren.
+Die mitgelieferten SCOPTIONS fuer den Vergleich unveraendert lassen.
+
+PAL High Res 640x256, 8 Farben und 8x8-Schrift sind fest vorgegeben.
+Genug Fast RAM und Chip RAM freihalten. Der PPC-Test braucht WarpOS
+und powerpc.library ab V15. Vor jedem PPC-Lauf prueft -wosprobe den
+Wechsel zwischen PPC und 68k. Kein Netzwerk oder Warp3D erforderlich.
+Screen vorne lassen. Esc bricht an der naechsten Messgrenze ab.
+Bei einem Fehler stoppt die Serie. Unvollstaendige CSV verwerfen.
+
+Einzeltests sind auch direkt moeglich
+
+  Stack 262144
+  ALynx020 -benchmark RAM:Mein020.csv
+  ALynx060 -benchmark RAM:Kurz060.csv -benchquick
+  ALynx060 -benchmark RAM:Nur16.csv -benchbuf 16
+  ALynxPPC -wosprobe
+  ALynxPPC -benchmark RAM:TestPPC.csv -benchquick -benchbuf 32
+
+Die optionale Zieldatei darf noch nicht existieren. Ohne eigenen
+Namen landen die CSV in RAM:ALynx03-<target>-<Runden>-<ID>.csv.
+
+Ablauf je Runde
+
+ALynx kopiert die fuenf festen Dateien einmal pro Programmstart nach
+RAM:ALynxBench-XXXXXXXX und kontrolliert beim Kopieren Laenge und CRC32.
+Jeder Test leert den Lynx-Dokument- und Quellcache und laedt neu aus RAM:.
+Kein Flush des Betriebssystems oder CPU-Caches. Dadurch bleibt das
+Medium einheitlich. Innerhalb des Guide-Tests darf der Cache beim
+Zurueckspringen arbeiten. Am Ende entfernt ALynx seine Kopien.
+
+  1 HTML       Lynx User Guide 2.9.3
+               5 Seiten ab, 5 auf, 5 Linkwechsel und Scrollpositionen
+               25, 75, 50, 100, 0 Prozent.
+  2 AmigaGuide ALynx.guide 0.1 vom 29.12.2026
+               MAIN, 5 Next-Knoten bis SHELL. Zurueck auf MAIN.
+               3 Querverweise ueber WELCOME und START nach SHELL,
+               dann 3 Schritte zurueck.
+  3 Text       Lynx 2.9.3 CHANGES
+               10 Zeilen ab, 10 auf. Suche nach AmigaOS und UPPER8,
+               dann erneut UPPER8 hinter der sichtbaren Seite.
+               Dokumentende und Anfang.
+  4 Markdown   CommonMark Spec 0.31.2
+               3 Seiten ab, 3 auf, 3 Kapitelspruenge.
+  5 AutoDocs   Warp3D.doc
+               5 Eintraege, 3 SEE ALSO-Verweise und 3 Schritte zurueck.
+
+Die Aktionen laufen direkt in ALynx. Der Test zeichnet sichtbar ueber
+die normalen Browser- und Grafikfunktionen. Der Scrollbar-Test setzt
+fuenf feste Ziele und misst das Neuzeichnen. Die Maus wird nicht bewegt.
+Back verwendet die im Test gemerkten Ziele und Positionen. Tastatur,
+Mausereignisse und die allgemeine History-Bedienung sind nicht Teil
+der Zeitmessung. Es gibt keine Online-Tests und keinen Upload.
+
+Messverfahren aus 0.2
+
+Die Reihenfolge der Varianten rotiert von Runde zu Runde. Vor jeder
+Variante wird der Lynx-Cache geleert. Beim Guide laufen alle Schritte
+einmal mit ftell und einmal mit lokalem Bytezaehler. Beide verwenden
+denselben binaeren FILE-Leser. Der lokale Zaehler folgt jedem gelesenen
+Byte und jedem erfolgreichen Seek, einschliesslich CR-Lookahead. Ein
+EOF erhoeht ihn nicht. Beide Versionen muessen dieselben Ziele finden.
+
+HTML, Text, Markdown und AutoDocs werden mit 4, 16 und 32 KiB gelesen.
+Der Benchmark benutzt bei diesen vier bekannten, anhand der CRC
+geprueften Dateien einen synchronen AmigaDOS-Stream. Er umgeht die
+stdio-Pufferung und die zusaetzliche Dateityp-Probe auf Guide-Inhalt.
+Das ist ein kontrollierter Vergleich innerhalb von 0.3. Die 4-KiB-
+Variante entspricht deshalb nicht exakt dem Leseweg aus 0.1.
+Der Parser erhaelt in allen Faellen Bloecke von 4096 Byte und am
+Ende den Rest. Die Groesse beeinflusst nur das Nachfuellen des Puffers.
+
+Laden mit Layout, erste Ausgabe und bei Markdown der md4c-Anteil
+werden je Groesse gemessen. Scrollen, Suchen und Linkwechsel in den
+bereits geladenen vier Dokumenten laufen je Runde einmal bei 4 KiB.
+Das spart Zeit. Bei AmigaGuide werden auch die Knotenwechsel fuer
+beide Verfahren gemessen, da dabei neu eingelesen wird.
+
+CSV auswerten
+
+Eine Zeile pro Messgruppe und Runde. Trennzeichen ist das Komma.
+Immer nach target, build, test, profile und metric gruppieren. buffer_kib ist
+nur beim Blockleser belegt, guide_mode nur bei AmigaGuide. order ist
+die tatsaechliche Testposition innerhalb der jeweiligen Runde.
+
+  us             Dauer aller actions dieser Messgruppe in Mikrosekunden.
+  clock_hz       Frequenz aus timer.device/ReadEClock.
+  ticks          Rohe Zeitdifferenz in EClock-Ticks.
+  overhead_ticks Median von 17 unmittelbar aufeinanderfolgenden Paaren
+                 von Uhrabfragen vor dem Test, nicht abgezogen.
+  read_calls     Direkte AmigaDOS-Reads des Blocklesers inklusive EOF.
+  read_bytes     Wirklich gelesene Nutzbytes des Blocklesers.
+  parser_blocks  Anzahl der an den Parser gelieferten Bloecke.
+  tell_calls     Positionsabfragen im Guide-Code.
+  ftell_calls    Davon tatsaechlich ausgefuehrte ftell-Aufrufe.
+  seek_calls     Explizite fseek-Aufrufe im Guide-Code.
+  batches        PPC-Zeichenpakete an den 68k, auf 68k immer 0.
+  elapsed_us     Dauer der gesamten Schleife mit Cachepflege und Status,
+                 ohne Kopieren und CSV-Ausgabe. Pro Datei nur einmal
+                 beruecksichtigen.
+
+Die Zaehler erfassen keine Gesamtzahl aller CPU-Kontextwechsel.
+Leere Zaehlerfelder sind fuer diese Messung nicht anwendbar.
+Die Uhr wird um die Messgruppe herum abgefragt. Einzelne Read-Aufrufe
+werden bewusst nicht mit eigenen Timer-Aufrufen belastet. load_layout
+enthaelt Zugriff, Umwandlung und Layout. first_paint misst die erste
+Ausgabe. Fuer first_paint erzwingt 0.3 per clearok eine komplette
+Neuzeichnung. Sonst koennte Curses bei wiederholt identischem
+Bildschirminhalt die Ausgabe ueberspringen. Das Leeren ist Teil von
+first_paint. md4c_subset ist in load_layout enthalten. Nicht dazuaddieren.
+
+Pro Profil und Metrik fallen bei fuenf Runden genau ein schnellster
+und ein langsamster Wert heraus (best und worst, nach ticks). Die
+anderen drei (keep) ergeben den auf ganze Mikrosekunden gerundeten
+Mittelwert trimmed_mean mit run 0. Bei Gleichstand fallen ebenfalls
+zwei Werte weg. QuickAll liefert nur quick. Pro Build sind es 51
+Messgruppen, also 51 Zeilen bei QuickAll und 306 Zeilen bei RunAll,
+jeweils plus Kopfzeile. Mit -benchbuf sind es 33 bzw. 198 Zeilen.
+
+Kontrollwerte pro Runde bei vollstaendigen RAM-Lesevorgaengen
+
+                4 KiB  16 KiB  32 KiB   Parser-Bloecke
+  HTML             53      14       8       52
+  Text            150      39      20      149
+  Markdown         52      14       8       51
+  AutoDocs         38      11       6       37
+  Gesamt          293      78      42      289
+
+Der Guide fragt beim Laden 617 und fuer die fuenf neuen Knoten 3108
+Positionen ab. Im lokalen Modus muss ftell_calls jeweils 0 sein.
+In beiden Faellen bleiben insgesamt 6 explizite Seeks.
+
+Auf einem PC kann optional Python 3 die CSV-Dateien pruefen und
+Ladezeiten anzeigen. Den Ordner Docs neben Source belassen.
+
+  python3 Source/CheckCSV.py Mein060.csv TestPPC.csv
+
+Bitte Original-CSV inklusive der Rohmessungen vor dem Ausschalten
+aus RAM: sichern. Der Benchmark ist lokal. Keine Netzwerkzugriffe
+fuer die Testdokumente und kein Upload. Hardwareangaben beschraenken
+sich auf die bisherigen Exec-Werte, Raster und die EClock-Frequenz.
+
+Private Testfassung. Herkunft der Dokumente siehe Notices/Docs.txt.
+Quellen auf github.com/leifo/alynx2 im Branch alynx-bench-0.3.

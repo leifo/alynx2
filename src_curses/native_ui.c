@@ -2303,6 +2303,8 @@ void NativeAbout(void)
 #ifdef ALYNX_293
 #ifdef __mc68060__
         "Native build for AmigaOS 3.0 (68060)\n"
+#elif defined(__mc68020__) && !defined(__PPC__)
+        "Native build for AmigaOS 3.0 (68020+)\n"
 #else
         "Native build for AmigaOS 3.0 (68000+)\n"
 #endif

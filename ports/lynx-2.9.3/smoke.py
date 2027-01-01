@@ -227,7 +227,7 @@ def main():
     print("PASS: AmigaDOS $VER tag in the packaged executable")
     info = (args.package / "BUILD.txt").read_text() if (args.package / "BUILD.txt").exists() else ""
     # vamos supports 040 emulation for the soft-float 060 build.
-    cpus = ("68040",) if "CPU 68060" in info else ("68000", "68020")
+    cpus = ("68040",) if "CPU 68060" in info else (("68020", "68040") if "CPU 68020" in info else ("68000", "68020"))
     for cpu in cpus:
         print(f"Testing the same ALynx executable on {cpu}")
         test_cpu(args, cpu)

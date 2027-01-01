@@ -1,4 +1,7 @@
 # Run from the prepared project drawer. prepare.py appends the browser rules.
+# The SAS/C Workbench Build icon runs SMake without a target.
+local: ALynxLocal
+
 all: ALynx
 
 check: ChunkTest

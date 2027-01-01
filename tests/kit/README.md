@@ -96,6 +96,7 @@ use `--amiga-target=all`. These are local Linux toolchain profiles.
 | --- | --- |
 | host | `cc` or `HOST_CC`. The binary runs directly. |
 | 68000 | `m68k-amigaos-gcc` with clib2 and `vamos` in 68000 mode. |
+| 68020 | Same compiler with `-m68020 -msoft-float`, using 68020 mode in vamos. |
 | 68060 | Same compiler with `-m68060 -msoft-float`, using the available 68040 model in vamos. |
 | ppc | Host GCC preprocessor, StormGCC cc1, vasmppc_std, vlink, vbcc WarpOS target files and Unicorn 2.1.4. |
 

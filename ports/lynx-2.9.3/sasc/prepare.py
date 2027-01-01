@@ -2,7 +2,10 @@
 import argparse
 from pathlib import Path
 import shutil
+import struct
 import subprocess
+import sys
+import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -305,7 +308,7 @@ def local_viewer(out, sources):
     new = new[pivot:] + new[:pivot]
     order = new + [n for n in files if n not in new]
     with (out / 'SMakefile').open('a') as mk:
-        mk.write('\nlocal: ALynxLocal\n\nALynxLocal: Local.lnk')
+        mk.write('\nALynxLocal: Local.lnk')
         for n in order:
             mk.write(' ' + chr(92) + '\n    offline/' + n + '.o')
         mk.write('\n\tslink NOICONS STRIPDEBUG WITH Local.lnk\n\n')
@@ -348,21 +351,99 @@ def references(out):
                 mk.write(f'\techo "{name}"\n\t{name}\n')
 
 
+def starter_icons(starter):
+    """Read only the four SAS/C project icons and their parent drawer."""
+    def read(name, kind):
+        if starter.is_dir():
+            data = (starter / name if name else Path(str(starter) + '.info')).read_bytes()
+        else:
+            member = 'starter_project/' + name if name else 'starter_project.info'
+            data = subprocess.check_output(['lha', 'pq', str(starter.resolve()), member])
+        # OS 2/3 classic DiskObject, followed by NewWindow for drawers.
+        if len(data) < 86 or data[:4] != b'\xe3\x10\x00\x01' or data[48] != kind:
+            raise ValueError(f'Invalid Workbench icon: {name or starter}')
+        return bytearray(data)
+
+    drawer = read('', 2)
+    if not any(drawer[66:70]):
+        raise ValueError('Missing Workbench drawer data')
+    struct.pack_into('>hh', drawer, 82, 360, 123)  # NewWindow width and height
+    icons = {}
+    for name, tool, x, y in (('Build', 'smake', 32, 6), ('SCoptions', 'scopts', 139, 6),
+                             ('Edit', 'se', 32, 53), ('Find', 'smfind', 139, 53)):
+        data = read(name + '.info', 4)
+        # Keep the original images. Reject other default tools or extra ToolTypes.
+        if not data.lower().endswith(b'sc:c/' + tool.encode() + b'\0\0\0\0\x04'):
+            raise ValueError('Unexpected SAS/C starter icon: ' + name)
+        struct.pack_into('>ii', data, 58, x, y)  # do_CurrentX and do_CurrentY
+        if name == 'Build':
+            struct.pack_into('>I', data, 74, 262144)  # do_StackSize
+        icons[('SCOPTIONS' if name == 'SCoptions' else name) + '.info'] = data
+    return drawer, icons
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--references', action='store_true',
                         help='include 68000 GCC references for the short probe and longer comparison')
+    parser.add_argument('--starter-project', type=Path,
+                        help='add Workbench icons from your starter_project.lha or extracted drawer')
+    parser.add_argument('--benchmark-kit', type=Path,
+                        help='add Bench 0.3 with the fixed inputs from a local 0.2 drawer')
     args = parser.parse_args()
+    if (args.work / 'ALynx/BUILD.txt').is_file():
+        build = (args.work / 'ALynx/BUILD.txt').read_text()
+        if ', integer,' in build or 'ALynx Bench' in build:
+            parser.error('SAS/C needs a clean ALYNX_INTEGER=0 ALYNX_BENCH=0 staging build')
+    drawer = args.output.resolve().name
+    drawer_info = Path(str(args.output) + '.info')
+    if len(drawer) > 25 or ':' in drawer:
+        parser.error(f'Invalid AmigaDOS drawer name: {drawer}')
+    if drawer_info.exists():
+        parser.error(f'Drawer icon already exists: {drawer_info}')
+    wb = HERE / 'workbench'
+    if args.starter_project:
+        icon, tools = starter_icons(args.starter_project)
+    else:
+        icon = (wb / 'Project.info').read_bytes()
+        tools = {}
     generate(args.work, args.output)
+    with drawer_info.open('xb') as f:
+        f.write(icon)
+    for name, data in tools.items():
+        (args.output / name).write_bytes(data)
+    for name in ('RunLocal', 'ReadMe', 'Setup-SASC'):
+        if name == 'Setup-SASC' and args.starter_project:
+            continue
+        for suffix in ('', '.info'):
+            shutil.copyfile(wb / (name + suffix), args.output / (name + suffix))
+    shutil.copyfile(HERE / 'SCOPTIONS', args.output / 'SCOPTIONS.saved')
+    if args.benchmark_kit:
+        out = args.output.resolve()
+        bench = PORT / 'bench03'
+        subprocess.run([sys.executable, bench / 'fixtures.py', args.benchmark_kit, out], check=True)
+        with tempfile.TemporaryDirectory() as original:
+            subprocess.run([sys.executable, bench / 'install.py', out / 'src', out / 'ui',
+                            out / 'inc', original, 'SASC'], check=True)
+        for script, option in [('QuickSC', '-benchquick'), ('RunSC', '-benchmark')]:
+            (out / script).write_text('FailAt 5\nStack 262144\nALynxLocal ' + option + '\n')
+        with (out / 'ReadMe').open('a') as f:
+            f.write("""
+Bench 0.3 / SAS/C 6.58 / 68000 / MATH=IEEE
+  Use a fresh drawer and the supplied SCOPTIONS for the reference run.
+  After Build, open a Shell here. Execute QuickSC for a single pass,
+  then Execute RunSC for five. Keep each RAM:ALynx03-SASC-*.csv file
+  before rebooting. Esc cancels. Leave the screen in front.
+  The older smake compare test only measures HTChunk.
+""")
+        (out / 'BUILD.txt').write_text('Bench 0.3 SAS/C project, build ALynxLocal locally.\n')
     if args.references:
         references(args.output)
     seen = set()
-    drawer = args.output.resolve().name
-    if len(drawer) > 30 or ':' in drawer:
-        raise ValueError(f'Invalid AmigaDOS drawer name: {drawer}')
     with zipfile.ZipFile(str(args.output) + '.zip', 'x', zipfile.ZIP_DEFLATED) as z:
+        z.write(drawer_info, drawer + '.info')
         for path in sorted(args.output.rglob('*')):
             rel = path.relative_to(args.output)
             if len(path.name) > 30 or str(rel).lower() in seen:

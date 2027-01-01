@@ -126,11 +126,12 @@ The optional first argument replaces the default output directory.
 ## Reader and arithmetic profiles
 
 The default GCC build targets the 68000 and uses the INT1 fixed-point
-changes. Set ALYNX_CPU=68060 for a tuned soft-float 060 build. Set
-ALYNX_INTEGER=0 to compare either target with the previous arithmetic.
+changes. Set ALYNX_CPU=68020 or ALYNX_CPU=68060 for tuned soft-float builds. Set
+ALYNX_INTEGER=0 to compare each target with the previous arithmetic.
 The same file and Guide changes apply to both settings. See BUILD.txt in
 the package for the selected CPU and arithmetic.
 
+    ALYNX_CPU=68020 sh ports/lynx-2.9.3/build.sh
     ALYNX_CPU=68060 sh ports/lynx-2.9.3/build.sh
     ALYNX_INTEGER=0 sh ports/lynx-2.9.3/build.sh
 
@@ -144,7 +145,7 @@ by file and memory tests.
 The 68k patch represents MIME quality and conversion time in millionths
 and configuration delays in milliseconds. Non-representable fractions are
 truncated toward zero. It uses wide intermediates for transfer rates and
-progress. Neither integer executable imports the three IEEE math libraries.
+progress. None of the three integer executables imports the three IEEE math libraries.
 The external AmiSSL 6.2 OS3 runtime still opens IEEE libraries for HTTPS.
 Keep the system libraries installed. WarpOS keeps its own arithmetic.
 

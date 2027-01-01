@@ -82,16 +82,25 @@ cp gcc/alynx_version.h "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WO
 # Keep the front end, document readers, Lynx and linked runtime on one CPU baseline.
 cpu=${ALYNX_CPU:-68000}
 case "$cpu" in
-    68000) flags="-mcrt=clib2 -m68000" ;;
+    68000) flags="-mcrt=clib2 -m68000 -msoft-float" ;;
+    68020) flags="-mcrt=clib2 -m68020 -mtune=68020 -msoft-float" ;;
     68060) flags="-mcrt=clib2 -m68060 -mtune=68060 -msoft-float" ;;
-    *) echo "ALYNX_CPU must be 68000 or 68060" >&2; exit 1 ;;
+    *) echo "ALYNX_CPU must be 68000, 68020 or 68060" >&2; exit 1 ;;
 esac
+ui=src_curses
+bench_cpp=
+if [ "${ALYNX_BENCH:-0}" = 1 ]; then
+    ui="$WORK/bench-ui"
+    bench_cpp="-I$WORK/include"
+    cp -R src_curses "$ui"
+    BENCH_ARITHMETIC=$arithmetic python3 "$PORT/bench03/install.py" "$WORK/lynx2.9.3/src" "$ui" "$WORK/include" "$WORK/original" "$cpu"
+fi
 # Keep Intuition/Curses, the Amiga version tag and the network exit hook
 # out of LTO. See optimization.md for the failures and measurements.
-make -j"$jobs" -f Makefile.gcc -f - CPU="$cpu" BUILD="$WORK/ui" \
+make -j"$jobs" -f Makefile.gcc -f - CPU="$cpu" C="$ui" BUILD="$WORK/ui" \
     BUILD_COMMIT="$commit" BUILD_DATE="$date" \
     BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" \
-    CPPFLAGS="-DALYNX_DOC_STYLES -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" \
+    CPPFLAGS="-DALYNX_DOC_STYLES $bench_cpp -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" \
     CFLAGS="$flags -std=gnu89 -fcommon -Os -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" \
     "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o" <<'EOF'
 $(BUILD)/amms-disabled.o $(BUILD)/browser/LYWebSearch.o: private override CFLAGS += -flto
@@ -162,7 +171,10 @@ printf 'Build %s (%s)\nhttps://github.com/leifo/alynx2/tree/%s\n' "$commit" "$da
 
 printf 'CPU %s, %s, 16 KiB file reads\n' "$cpu" "$arithmetic" >> "$pkg/BUILD.txt"
 archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$commit.zip"
-if [ "$cpu" != 68000 ] || [ "$arithmetic" != integer ]; then
+if [ "${ALYNX_BENCH:-0}" = 1 ]; then
+    echo "ALynx Bench 0.3 (requires separate Docs)" >> "$pkg/BUILD.txt"
+    archive="ALynx-Bench-0.3-$cpu-$arithmetic-$commit.zip"
+elif [ "$cpu" != 68000 ] || [ "$arithmetic" != integer ]; then
     archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$cpu-$arithmetic-$commit.zip"
 fi
 (cd "$pkg" && zip -q -r "$work/$archive" .)

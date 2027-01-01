@@ -1,5 +1,9 @@
 # ALynx 2
 
+**[ALynx Bench 0.3](ports/lynx-2.9.3/bench03/README.md)** consolidates
+the integer 68000, 68020 and 68060 readers, WarpOS with GCC 16.2
+and a native SAS/C project. The measurement kit is built separately.
+
 **WarpOS reader build** for the Amiga 4000 with CyberStormPPC is in
 [ports/lynx-2.9.3/warpos](ports/lynx-2.9.3/warpos/README.md).
 It contains the local and HTTP/IPv4 profiles, build instructions and
@@ -23,7 +27,7 @@ HTTPS homepage gives way to local help. Fast RAM is recommended.
 Run the [local Unity Fixture, fff and pytest suite](tests/README.md) with
 `python3 -m pytest -q` after installing `tests/requirements.txt`.
 The [reusable test kit](tests/kit/README.md) also supports Amiga 68000,
-68060 and WarpOS PPC cross-builds.
+68020, 68060 and WarpOS PPC cross-builds.
 
 [GitHub Actions](https://github.com/leifo/alynx2/actions/workflows/amiga-build.yml)
 builds and tests every branch on push. Use **Run workflow** to rebuild a

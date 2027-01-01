@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 HERE = Path(__file__).resolve().parent
 UNITY = HERE / "vendor" / "unity"
-TARGETS = ("host", "68000", "68060", "ppc")
+TARGETS = ("host", "68000", "68020", "68060", "ppc")
 CASE = re.compile(r"^\s*TEST\(\s*(\w+)\s*,\s*(\w+)\s*\)", re.MULTILINE)
 
 
@@ -81,7 +81,7 @@ class Suite:
         else:
             if target == "host":
                 cc = [os.getenv("HOST_CC", "cc"), "-O1"]
-            elif target in ("68000", "68060"):
+            elif target in ("68000", "68020", "68060"):
                 cc = [os.getenv("M68K_CC", "m68k-amigaos-gcc"), "-mcrt=clib2",
                       "-m" + target, "-msoft-float", "-Os"]
             else:
@@ -109,7 +109,7 @@ class Binary:
             command = [sys.executable, HERE / "ppc_run.py", self.path]
         else:
             # vamos currently uses a 68040 model for the 68060 binary.
-            cpu = "68000" if self.target == "68000" else "68040"
+            cpu = "68040" if self.target == "68060" else self.target
             command = [os.getenv("VAMOS", "vamos"), "-C", cpu, "-m", "10000",
                        "-s", "256", "-V", f"PKG:{self.path.parent}",
                        "-a", "PROGDIR:PKG:", "--", "PKG:" + self.path.name]

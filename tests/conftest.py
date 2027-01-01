@@ -17,7 +17,7 @@ CASES = HERE / "alynx"
 
 def pytest_addoption(parser):
     add_options(parser)
-    parser.addoption("--bench-source", type=Path, help="Local ALynx Bench 0.2 Source directory")
+    parser.addoption("--bench-source", type=Path, default=PORT / "bench03", help="ALynx Bench source directory")
 
 
 def suite(config):
@@ -54,7 +54,7 @@ def prepare(work, config):
     extract(guide, b"struct GuideInput {", b"static char *word(", work / "guide_reader.inc")
     if bench:
         if not all((bench / f).is_file() for f in ("bench.h", "bench_io.inc")):
-            raise pytest.UsageError("--bench-source must point to the 0.2 Source directory")
+            raise pytest.UsageError("--bench-source must point to a benchmark source directory")
         shutil.copyfile(bench / "bench.h", work / "bench.h")
         extract(bench / "bench_io.inc", b"int benchBufferKiB,", b"ULONG benchHz,",
                 work / "stream_reader.inc")
