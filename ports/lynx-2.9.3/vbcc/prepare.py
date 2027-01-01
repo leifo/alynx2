@@ -1,5 +1,6 @@
 """Small vbcc adaptations on the staged, offline reader only."""
 from pathlib import Path
+import re
 import sys
 
 cpu = sys.argv[1]
@@ -50,3 +51,26 @@ void vbProgressTime(unsigned long *s, unsigned long *us) {
 """)
 else:
     replace("ui/native_ui.c", "StormGCC 2.95.2", "vbcc")
+
+    # -sc passes anonymous arguments on the stack. The WarpOS amiga.lib
+    # stubs spill a *named* first tag from its register into that stack
+    # slot. Some NDKs omit it in clib, unlike the Intuition declarations.
+    # Overlay only this build's prototypes via -Iport, leaving the NDK intact.
+    for library, functions in {
+        "gadtools": ("CreateGadget", "GT_SetGadgetAttrs", "GT_GetGadgetAttrs",
+                     "CreateMenus", "LayoutMenus", "GetVisualInfo", "DrawBevelBox"),
+        "asl": ("AslRequestTags",),
+    }.items():
+        header = Path("clib", library + "_protos.h")
+        text = (Path("ndk") / header).read_text("latin1")
+        for name in functions:
+            decl = re.compile(r"\b" + name + r"\s*\(([^();]*,\s*)\.\.\.\s*\)")
+            match = decl.search(text)
+            if not match:
+                raise ValueError(f"{header}: check WarpOS prototype for {name}")
+            last = match[1].rstrip(" ,\n\t").split(",")[-1].strip()
+            if not re.fullmatch(r"(?:Tag|ULONG)(?:\s+\w+)?", last):
+                text = text[:match.end(1)] + "ULONG tag1, " + text[match.end(1):]
+        dest = Path("port") / header
+        dest.parent.mkdir(exist_ok=True)
+        dest.write_text(text, "latin1")

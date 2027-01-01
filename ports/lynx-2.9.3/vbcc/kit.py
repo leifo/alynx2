@@ -36,36 +36,49 @@ def runner(out, label, programs):
         (out / (action + label)).write_text("\n".join(lines) + "\n", encoding="ascii")
 
 
-def pack(root, source, out):
+def pack(root, source, out, vbppc_only=False):
     out.mkdir()
     install(source, out)
     for name, (pattern, build) in BUILDS.items():
+        if vbppc_only and name != "VBPPC":
+            continue
         binary, = root.glob(pattern)
         data = binary.read_bytes()
         if data[:4] != bytes.fromhex("000003f3") or f",{build},".encode() not in data:
             raise ValueError(f"{binary} is not the expected {build} Hunk")
         shutil.copyfile(binary, out / name)
         (out / name).chmod(0o755)
-    runner(out, "All", list(BUILDS))
-    runner(out, "68k", ["GCC000", "VB000"])
-    runner(out, "PPC", ["GCCPPC", "VBPPC"])
-    runner(out, "VB", ["VB000", "VBPPC"])
-    shutil.copyfile(HERE / "ReadMe.amiga", out / "ReadMe")
+    if vbppc_only:
+        folder = "ALynx-VBPPC"
+        runner(out, "VBPPC", ["VBPPC"])
+        (out / "TestUI").write_text(
+            "FailAt 5\nStack 262144\nProtect VBPPC +e\nVBPPC -wosprobe\n"
+            "VBPPC -cfg=PROGDIR:lynx.cfg -term=screen PROGDIR:Docs/Warp3D.doc\n",
+            encoding="ascii")
+        shutil.copyfile(HERE / "ReadMe.vbppc", out / "ReadMe")
+    else:
+        folder = "ALynx-VBCC"
+        runner(out, "All", list(BUILDS))
+        runner(out, "68k", ["GCC000", "VB000"])
+        runner(out, "PPC", ["GCCPPC", "VBPPC"])
+        runner(out, "VB", ["VB000", "VBPPC"])
+        shutil.copyfile(HERE / "ReadMe.amiga", out / "ReadMe")
     files = sorted(p for p in out.rglob("*") if p.is_file())
     manifest = out / "SHA256SUMS"
     manifest.write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(out)}\n"
                                 for p in files))
     with zipfile.ZipFile(str(out) + ".zip", "x", zipfile.ZIP_DEFLATED) as z:
-        z.mkdir("ALynx-VBCC/results/")
+        z.mkdir(f"{folder}/results/")
         for path in files + [manifest]:
             if len(path.name) > 30:
                 raise ValueError(path)
-            z.write(path, "ALynx-VBCC/" + str(path.relative_to(out)))
+            z.write(path, f"{folder}/" + str(path.relative_to(out)))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ["build_root", "fixtures", "output"]:
         parser.add_argument(key, type=Path)
+    parser.add_argument("--vbppc-only", action="store_true")
     args = parser.parse_args()
-    pack(args.build_root, args.fixtures, args.output)
+    pack(args.build_root, args.fixtures, args.output, args.vbppc_only)

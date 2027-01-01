@@ -250,13 +250,20 @@ static int bcsv(void) {
       if(s->time[i]>=s->time[hi]) hi=i;
    }
    for(i=0;i<benchRuns+(benchRuns==5);i++){
-      int t=s->test,q=s->profile;
+      int t=s->test,q=s->profile,mean=i==5;
+      int run=mean?0:i+1,lines=s->lines[mean?0:i];
+      BTime us;
       const char *kind=i==5?"trimmed_mean":benchRuns==1?"quick":i==lo?"best":i==hi?"worst":"keep";
-      if(i<benchRuns && i!=lo && i!=hi) sum+=benchUs(s->time[i]);
+      /* With an in-argument conditional call, vbcc PPC can branch past
+       * the preceding sprintf argument stores on the trimmed-mean row. */
+      if(mean) us=(sum+1)/3;
+      else {
+         us=benchUs(s->time[i]);
+         if(i!=lo && i!=hi) sum+=us;
+      }
       sprintf(buf,"0.3,%s,%lu,%04lx," BENCH_SCREEN ",%d,%d,%d," BENCH_CLOCK ",%d,%d,%s,%s,%lu,%08lx,%d,%s,%d,%lu,",
-       BENCH_TARGET,benchOS(),benchCpu(),LYcols,LYlines,display_lines,i==5?0:i+1,benchRuns,
-       btypes[t],benchFile(t),benchLength(t),benchCrc(t),s->lines[i==5?0:i],s->name,s->count,
-       i==5?(sum+1)/3:benchUs(s->time[i]));
+       BENCH_TARGET,benchOS(),benchCpu(),LYcols,LYlines,display_lines,run,benchRuns,
+       btypes[t],benchFile(t),benchLength(t),benchCrc(t),lines,s->name,s->count,us);
       if(i<5) sprintf(buf+strlen(buf),"%lu",s->batches[i]);
       sprintf(buf+strlen(buf),",%s," BENCH_ENGINE ",%lu,%s,",kind,bduration,bprofiles[q]);
       if(t==1) sprintf(buf+strlen(buf),",%s,",bprofiles[q]);

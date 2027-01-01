@@ -1,0 +1,28 @@
+ALynx Bench 0.3  /  VBPPC  /  A4000 mit WarpOS und powerpc.library V15+
+
+In einen neuen beschreibbaren Ordner entpacken. In der AmigaShell in
+ALynx-VBPPC wechseln. Beide Tests setzen den Stack und pruefen zuerst
+den Rueckruf vom PPC zum 68k. Keine Netzwerkverbindung erforderlich.
+
+  Execute RunVBPPC
+
+Nur VBPPC, fuenf Runden auf einem eigenen PAL-Screen mit 640x256 und
+acht Farben. Bitte bis zur Done-Meldung warten. Die letzte alte Anzeige
+war 98 Prozent bei Warp3D.doc. Jetzt sollten auch alle Mittelwerte in
+results/Run-VBPPC.csv stehen. Vorhandene CSVs werden nicht ueberschrieben.
+Bitte die CSV und SHA256SUMS zurueckgeben. Optionaler Kurztest mit
+Execute QuickVBPPC (eine Runde, keine Mittelwerte).
+
+  Execute TestUI
+
+Oeffnet Warp3D.doc im interaktiven Modus. Bitte separat pruefen.
+
+- Hotkey-Buchstaben sind unterstrichen. Keine sichtbaren _Back / _Next.
+- Beide Pfeile haben einen Rahmen und reagieren auf Druck.
+- Project, Navigate und Settings oeffnen. Project > About aufrufen.
+- Einen Link anklicken, Back waehlen. Next sollte jetzt aktiv sein.
+- Project > Open File und Find in Page testen. Mit Q beenden.
+
+Pruefung auf dem PC aus dem entpackten Ordner
+  python3 Source/CheckCSV.py results/Run-VBPPC.csv
+Erwartet werden 51 Gruppen mit jeweils 5 Messungen und einem Mittelwert.

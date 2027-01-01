@@ -73,3 +73,36 @@ With STORM set as for the GCC control and the WarpOS test dependencies
 installed, run `bash "$P/vbcc/check_locale.sh" "$B/vbppc"`. It uses
 VBPPC and its own link map. The regular PPC CI job runs the same check
 on the GCC browser. See [the test](../warpos/tests/check_locale.py).
+
+## VBPPC retest after the A4000 RunAll failure
+
+Build VBPPC as above, then package just that reader with the frozen inputs.
+
+```sh
+python3 -B "$P/vbcc/kit.py" --vbppc-only "$B" "$FIXTURES" "$B/ALynx-VBPPC"
+```
+
+From the new ALynx-VBPPC drawer, use `Execute RunVBPPC` for five rounds.
+The unchanged 0.3 checker must report 51 groups (306 data rows). A quick
+run never writes a trimmed mean and cannot exercise this regression.
+Use `Execute TestUI` separately to open Warp3D.doc interactively.
+
+On the A4000 the last status update showed AutoDocs at 98%. All timed
+work had finished. At the first mean row, the vbcc PPC code generated
+for a conditional argument skipped the earlier sprintf argument stores.
+The formatter read a string at 0x35. Compute the sample or mean first.
+With the five original HTML 4K samples the first 1,204 bytes must match
+and the following row must contain 823727 us. This changes neither the
+measurement loop nor the CSV format.
+
+With -sc the WarpOS amiga.lib stubs expect the first tag in a register.
+The NDK declares some GadTools and ASL first tags as anonymous arguments,
+which vbcc puts on the stack. The stub then overwrites that slot.
+prepare.py gives these functions a named first tag in private build
+headers. The SDK and other targets are unaffected.
+
+The check_locale.sh command above also runs check_tags.py on the linked
+VBPPC. It opens a simulated PAL display and checks the tag lists after
+the real PPC stubs, including the seven buttons, arrow bevels, menus,
+Next state and ASL file requester. Check actual drawing and menu
+selection on WarpOS.
