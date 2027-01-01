@@ -2047,6 +2047,13 @@ int NativeRefit(void)
         LCursorLine = LCursorCol = -1;
         draw_chrome(&display);
     }
+    /* Smart Refresh can preserve a strip next to the moved prop gadget.
+     * The client repaint stops at BorderRight. Let Intuition restore the
+     * frame even when coalesced size events leave the grid unchanged. */
+    if (display.scrollbar) {
+        RefreshWindowFrame(display.window);
+        RefreshGList(display.scrollbar, display.window, NULL, 3);
+    }
     return result;
 }
 
