@@ -43,13 +43,13 @@
 +                   own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW));
  #ifdef ALYNX_DOC_STYLES
      {
-         static const char *const labels[] = {"Use WB Palette", "MagicWB", "NComm ANSI", "ALynx"};
+         static const char *const labels[] = {"Use WB Palette", "NComm ANSI", "ALynx"};
 -        *next++ = (struct NewMenu){NM_ITEM, "Colour Scheme", NULL, 0, 0, NULL};
 +        set_menu_entry(next++, NM_ITEM, (STRPTR)"Colour Scheme", 0, 0, NULL);
-         for (i = 0; i <= SCHEME_ALYNX; ++i)
+         for (i = 0; i < COLOUR_SCHEME_COUNT; ++i)
 -            *next++ = (struct NewMenu){NM_SUB, (STRPTR)labels[i], NULL,
 +            set_menu_entry(next++, NM_SUB, (STRPTR)labels[i],
-                 CHECKIT | (i == scheme ? CHECKED : 0), 15UL & ~(1UL << i),
+                 CHECKIT | (i == scheme ? CHECKED : 0), ((1UL << COLOUR_SCHEME_COUNT) - 1) & ~(1UL << i),
 -                ACTION(NATIVE_SCHEME_FIRST + i)};
 -    }
 -#endif
@@ -112,7 +112,7 @@
  }
  
 @@ -569,11 +572,8 @@
- #endif
+ {
      /* Default screen palette: grey, black, white, blue. */
 -    static const UWORD pens[] = {
 -        [DETAILPEN] = 0, [BLOCKPEN] = 1,

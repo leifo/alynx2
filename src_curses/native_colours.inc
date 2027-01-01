@@ -1,13 +1,16 @@
 /* Included by native_ui.c. Never reprogram a shared screen. */
 #define COLOUR_PREFS_NAME "ALynxColourScheme"
-static const char *const scheme_names[] = {"Workbench", "MagicWB", "NComm ANSI", "ALynx"};
-#define COLOUR_SCHEME_COUNT (sizeof(scheme_names) / sizeof(scheme_names[0]))
+static const char *const scheme_names[COLOUR_SCHEME_COUNT] = {"Workbench", "NComm ANSI", "ALynx"};
 
-/* CMAP from MagicWB 2.1p ClickForColors. Pen 0 is the background,
- * pen 4 the darker relief shade. Preserve the AGA component precision. */
-static const ULONG magic_rgb[8] = {
+/* MagicWB 2.1p ClickForColors with ALynx dark red in the spare relief
+ * slot. Keep the system roles in pens 0-3 for four-colour screens. */
+enum ALynxPen {
+    ALYNX_GREY, ALYNX_BLACK, ALYNX_WHITE, ALYNX_BLUE,
+    ALYNX_RED, ALYNX_PALE, ALYNX_BEIGE, ALYNX_SALMON
+};
+static const ULONG alynx_rgb[8] = {
     0x959595, 0x000000, 0xffffff, 0x3b67a2,
-    0x7b7b7b, 0xafafaf, 0xaa907c, 0xffa997
+    0x660000, 0xafafaf, 0xaa907c, 0xffa997
 };
 /* The first four pens also work on shallow own screens. The rest add
  * the bright ANSI accents without changing the GadTools pen roles. */
@@ -19,7 +22,6 @@ static const ULONG ncomm_rgb[8] = {
     0x000000, 0xffffff, 0x5577aa, 0x002244,
     0x00bbff, 0xdddd00, 0x44bbaa, 0xff77dd
 };
-static const ULONG alynx_rgb[4] = {0x660000, 0x004422, 0x441166, 0xcccccc};
 
 static void read_scheme(void)
 {
@@ -30,6 +32,9 @@ static void read_scheme(void)
     if (n <= 0 || n >= (int)sizeof(name))
         return;
     name[n] = 0;
+    /* Old MagicWB preferences select the new default. Save as ALynx. */
+    if (!stricmp(name, "MagicWB"))
+        return;
     for (i = 0; i < COLOUR_SCHEME_COUNT; ++i)
         if (!stricmp(name, scheme_names[i]))
             scheme = (enum ColourScheme)i;
@@ -56,8 +61,8 @@ static void own_palette(struct NativeDisplay *view, int opening)
         GetRGB32(vp->ColorMap, 0, count, view->initial_rgb);
     table[0] = (ULONG)count << 16;
     memcpy(table + 1, view->initial_rgb, count * 3 * sizeof(ULONG));
-    if (scheme == SCHEME_MAGICWB)
-        rgb = magic_rgb;
+    if (scheme == SCHEME_ALYNX)
+        rgb = alynx_rgb;
     else if (scheme == SCHEME_NCOMM_ANSI)
         rgb = ncomm_rgb;
     if (rgb) {
@@ -99,12 +104,7 @@ static UWORD theme_pen(struct NativeDisplay *view, unsigned index,
             return fallback;
         pen = index;
     } else {
-        if (scheme == SCHEME_MAGICWB)
-            rgb = magic_rgb[index];
-        else if (scheme == SCHEME_NCOMM_ANSI)
-            rgb = ncomm_rgb[index];
-        else
-            rgb = alynx_rgb[index-4];
+        rgb = scheme == SCHEME_NCOMM_ANSI ? ncomm_rgb[index] : alynx_rgb[index];
         pen = FindColor(map, component(rgb, 0), component(rgb, 1),
                         component(rgb, 2), -1);
         if (pen < 0 || pen >= map->Count)
@@ -145,30 +145,26 @@ static void configure_colours(struct NativeDisplay *view, int opening)
     doc->focus_fg = bg;
     doc->focus_bg = fg;
     if (scheme == SCHEME_ALYNX) {
-        if (pen_contrast(view, shine, view->select_pen) >= 55)
-            view->select_text_pen = shine;
-        if (pen_contrast(view, shine, fg) >= 65) {
-            doc->match_bg = theme_pen(view, 4, shine, 65, fg);
-            doc->match_fg = shine;
-        }
-        doc->heading = theme_pen(view, 4, bg, 38, fg);
-        doc->code = theme_pen(view, 5, bg, 38, fg);
-        doc->emphasis = theme_pen(view, 6, bg, 38, fg);
-        doc->pre_bg = theme_pen(view, 7, doc->code, 45, bg);
-    } else if (scheme == SCHEME_MAGICWB) {
         UWORD salmon;
-        UWORD blue = theme_pen(view, 3, bg, 25, view->link_pen);
-        UWORD white = theme_pen(view, 2, blue, 55, fg);
+        UWORD blue = theme_pen(view, ALYNX_BLUE, bg, 25, view->link_pen);
+        UWORD white = theme_pen(view, ALYNX_WHITE, blue, 55, fg);
+        doc->heading = theme_pen(view, ALYNX_RED, bg, 38, fg);
         if (blue != fg && pen_contrast(view, blue, white) >= 55) {
             view->link_pen = view->select_pen = blue;
             view->select_text_pen = white;
         }
-        view->edit_pen = theme_pen(view, 2, fg, 65, view->edit_pen);
+        view->edit_pen = theme_pen(view, ALYNX_WHITE, fg, 65, view->edit_pen);
         if (pen_contrast(view, view->edit_pen, fg) >= 65)
             view->edit_text_pen = fg;
-        doc->inline_bg = doc->pre_bg = theme_pen(view, 5, fg, 60, bg);
-        doc->quote_bg = theme_pen(view, 6, fg, 55, bg);
-        salmon = theme_pen(view, 7, fg, 65, bg);
+        doc->inline_bg = doc->pre_bg = theme_pen(view, ALYNX_PALE, fg, 60, bg);
+        if (doc->inline_bg != bg && doc->inline_bg != shine &&
+            pen_contrast(view, shine, fg) >= 65) {
+            doc->field_bg = doc->inline_bg;
+            doc->focus_bg = shine;
+            doc->focus_fg = fg;
+        }
+        doc->quote_bg = theme_pen(view, ALYNX_BEIGE, fg, 55, bg);
+        salmon = theme_pen(view, ALYNX_SALMON, fg, 65, bg);
         if (salmon != bg) {
             doc->match_fg = fg;
             doc->match_bg = salmon;
@@ -190,14 +186,6 @@ static void configure_colours(struct NativeDisplay *view, int opening)
     } else if (view->type == NATIVE_OWN_SCREEN && info->dri_Depth >= 3 &&
                pen_contrast(view, 4, view->select_pen) >= 35) {
         view->select_text_pen = 4;
-    }
-    if (scheme == SCHEME_ALYNX || scheme == SCHEME_MAGICWB) {
-        UWORD pale = theme_pen(view, scheme == SCHEME_ALYNX ? 7 : 5, fg, 60, bg);
-        if (pale != bg && pale != shine && pen_contrast(view, shine, fg) >= 65) {
-            doc->field_bg = pale;
-            doc->focus_bg = shine;
-            doc->focus_fg = fg;
-        }
     }
     /* Prefer link ink on the shine pen. On dark screens invert the
        ordinary link colours instead. Never allocate or change host pens. */

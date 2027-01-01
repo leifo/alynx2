@@ -85,17 +85,15 @@ Use **Settings > Save Settings** to remember it across launches
 - **Use WB Palette** uses the host screen's pens. On Own Screen it samples
   the Workbench colours when opened or selected. Reselect it after
   changing Workbench preferences.
-- **MagicWB** uses the eight colours from the `ClickForColors` CMAP in
-  [MagicWB 2.1p](https://aminet.net/package/util/wb/MagicWB21p).
-  Pen 0 is the darker background grey (#959595). Links are blue,
-  the selection white on blue and Find matches black on salmon.
-  Markdown uses black headings, light grey code and beige quotations.
 - **NComm ANSI** uses a black background, white text, cyan links,
   yellow selection, turquoise headings and magenta Find matches on an
   eight-colour Own Screen. On shared screens it uses available pens.
-- **ALynx** is the default. Markdown uses dark red headings, green code
-  and purple emphasis and quotations on an eight-colour Own Screen.
-  Selected links use white on blue and Find matches use white on dark red.
+- **ALynx** is the default. It combines the grey background and soft
+  highlights of [MagicWB 2.1p](https://aminet.net/package/util/wb/MagicWB21p)
+  with dark red headings. The eight-colour Own Screen uses blue links,
+  white text on blue for the selection, salmon for Find matches, light
+  grey for code and beige for quotations. Code text stays black.
+  A saved MagicWB preference selects ALynx and is stored as ALynx on save.
 
 Only Own Screen loads a palette. Workbench windows and other public
 screens use existing pens with contrast checks. The exact colours depend

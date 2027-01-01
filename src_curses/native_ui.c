@@ -118,7 +118,6 @@ static int only_8bit_modes = TRUE;
 static char public_name[PUBLIC_NAME_SIZE];
 static enum NativeAction pending_action;
 #ifdef ALYNX_DOC_STYLES
-enum ColourScheme { SCHEME_WORKBENCH, SCHEME_MAGICWB, SCHEME_NCOMM_ANSI, SCHEME_ALYNX };
 static enum ColourScheme scheme = SCHEME_ALYNX;
 #define BEEP_PREFS_NAME "ALynxBeepOnPrompt"
 static int beep_on_prompt = 1;
@@ -181,11 +180,11 @@ static struct Menu *create_browser_menu(int own)
                               own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW)};
 #ifdef ALYNX_DOC_STYLES
     {
-        static const char *const labels[] = {"Use WB Palette", "MagicWB", "NComm ANSI", "ALynx"};
+        static const char *const labels[] = {"Use WB Palette", "NComm ANSI", "ALynx"};
         *next++ = (struct NewMenu){NM_ITEM, "Colour Scheme", NULL, 0, 0, NULL};
-        for (i = 0; i <= SCHEME_ALYNX; ++i)
+        for (i = 0; i < COLOUR_SCHEME_COUNT; ++i)
             *next++ = (struct NewMenu){NM_SUB, (STRPTR)labels[i], NULL,
-                CHECKIT | (i == scheme ? CHECKED : 0), 15UL & ~(1UL << i),
+                CHECKIT | (i == scheme ? CHECKED : 0), ((1UL << COLOUR_SCHEME_COUNT) - 1) & ~(1UL << i),
                 ACTION(NATIVE_SCHEME_FIRST + i)};
     }
 #endif
@@ -561,12 +560,6 @@ static ULONG filter_screen_mode(register ULONG mode __asm("a1"))
 
 static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
 {
-#ifdef ALYNX_DOC_STYLES
-    static struct ColorSpec colours[] = {
-        {4, 6, 0, 0}, {5, 0, 4, 2},
-        {6, 4, 1, 6}, {7, 12, 12, 12}, {-1, 0, 0, 0}
-    };
-#endif
     /* Default screen palette: grey, black, white, blue. */
     static const UWORD pens[] = {
         [DETAILPEN] = 0, [BLOCKPEN] = 1,
@@ -579,9 +572,6 @@ static struct Screen *open_own_screen_depth(ULONG mode, ULONG depth)
 
     return OpenScreenTags(NULL, SA_DisplayID, mode, SA_Depth, depth,
                           SA_Font, &browser_font, SA_Type, CUSTOMSCREEN,
-#ifdef ALYNX_DOC_STYLES
-                          depth >= 3 ? SA_Colors : TAG_IGNORE, colours,
-#endif
                           depth >= 2 ? SA_Pens : TAG_IGNORE, pens,
                           SA_ShowTitle, TRUE, SA_Title, ALYNX_DISPLAY_NAME, TAG_DONE);
 }
