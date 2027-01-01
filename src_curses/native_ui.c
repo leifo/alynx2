@@ -2301,7 +2301,11 @@ void NativeAbout(void)
         ALYNX_DISPLAY_NAME " (" ALYNX_AMIGA_DATE ")\n"
         "Back to the roots. Back on the web.\n\n"
 #ifdef ALYNX_293
+#ifdef __mc68060__
+        "Native build for AmigaOS 3.0 (68060)\n"
+#else
         "Native build for AmigaOS 3.0 (68000+)\n"
+#endif
         "Intuition UI, bsdsocket.library, HTTPS via AmiSSL (020+)\n\n"
 #else
         "Intuition UI, bsdsocket.library, HTTPS via AmiSSL\n"
