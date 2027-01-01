@@ -72,6 +72,9 @@ if __name__=='__main__':
  print(cstr(b));assert cstr(b)==b'WarpOS 604 / 1234'
  a=alloc(4);call('_HTSprintf0',a,buf('ALynx %s %d'),buf('PPC'),604)
  print(cstr(u(rd(a,4))));assert cstr(u(rd(a,4)))==b'ALynx PPC 604'
+ # Status line format. It failed on hardware with a decimal comma locale.
+ wr(a,p(0));call('_HTSprintf0',a,buf('-more- %.12s'),buf('file://localhost/'))
+ print(cstr(u(rd(a,4))));assert cstr(u(rd(a,4)))==b'-more- file://local'
  output=[]
  hook(0x31000,lambda s,n:output.append(rd(s,n)),2)
  txt=b'# Amiga 4000\n\n**CyberStormPPC** & WarpOS\n'

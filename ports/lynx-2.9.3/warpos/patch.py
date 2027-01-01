@@ -33,5 +33,11 @@ fix('inc/alynx_build.h', '@BRANCH@', os.environ.get('BUILD_BRANCH', 'unknown'))
 fix('ui/native_ui.c','Native build for AmigaOS 3.0 (68000+)','AmigaOS 3 / WarpOS - StormGCC 2.95.2')
 fix('ui/native_ui.c','Intuition UI, bsdsocket.library, HTTPS via AmiSSL (020+)','PowerPC 604 - local documents only')
 fix('src/LYMain.c','AmigaOS 3; m68k','AmigaOS 3; WarpOS; PowerPC')
+# The vbcc runtime matches the '.' in formats such as "%.67s" against the
+# decimal point of the current locale. With "," from locale.library, printf
+# misreads the format, overruns its buffer and Lynx runs out of memory.
+# Its setlocale() also keeps pointers into the Locale it has already closed.
+# Stay in the "C" locale. Lynx handles character sets itself.
+fix('src/LYMain.c','    setlocale(LC_ALL, "");\n','')
 fix('src/LYMain.c','ALynx 2 / %s Version','ALynx 2 PPC Local / %s Version')
 fix('ui/amms-disabled.c','SAS/C build','WarpOS build')
