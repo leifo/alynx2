@@ -1,0 +1,1317 @@
+diff --git a/WWW/Library/Implementation/HTFile.c b/WWW/Library/Implementation/HTFile.c
+index 2146e85..0fc9225 100644
+--- a/WWW/Library/Implementation/HTFile.c
++++ b/WWW/Library/Implementation/HTFile.c
+@@ -91,7 +91,7 @@ typedef struct _HTSuffix {
+     HTAtom *rep;
+     HTAtom *encoding;
+     char *desc;
+-    float quality;
++    LYFixed quality;
+ } HTSuffix;
+ 
+ typedef struct {
+@@ -159,12 +159,12 @@ static HTList *HTSuffixes = NULL;
+ 
+ static HTSuffix no_suffix =
+ {
+-    s_no_suffix, NULL, NULL, NULL, 1.0
++    s_no_suffix, NULL, NULL, NULL, LY_ONE
+ };
+ 
+ static HTSuffix unknown_suffix =
+ {
+-    s_unknown_suffix, NULL, NULL, NULL, 1.0
++    s_unknown_suffix, NULL, NULL, NULL, LY_ONE
+ };
+ 
+ /*	To free up the suffixes at program exit.
+@@ -526,7 +526,7 @@ void HTSetSuffix5(const char *suffix,
+ 		  const char *representation,
+ 		  const char *encoding,
+ 		  const char *desc,
+-		  double value)
++		  LYFixed value)
+ {
+     HTSuffix *suff;
+     BOOL trivial_enc = (BOOL) IsUnityEncStr(encoding);
+@@ -575,7 +575,7 @@ void HTSetSuffix5(const char *suffix,
+ 
+     StrAllocCopy(suff->desc, desc);
+ 
+-    suff->quality = (float) value;
++    suff->quality = value;
+ }
+ 
+ #ifdef LY_FIND_LEAKS
+@@ -1222,7 +1222,7 @@ void LYGetFileInfo(const char *filename,
+  *	-------------------------------
+  *
+  */
+-float HTFileValue(const char *filename)
++LYFixed HTFileValue(const char *filename)
+ {
+     HTSuffix *suff;
+     int n;
+@@ -1240,12 +1240,12 @@ float HTFileValue(const char *filename)
+ 	suff = (HTSuffix *) HTList_objectAt(HTSuffixes, i);
+ 	ls = (int) strlen(suff->suffix);
+ 	if ((ls <= lf) && 0 == strcmp(suff->suffix, filename + lf - ls)) {
+-	    CTRACE((tfp, "File: Value of %s is %.3f\n",
++	    CTRACE((tfp, "File: Value of %s is %d ppm\n",
+ 		    filename, suff->quality));
+ 	    return suff->quality;	/* OK -- found */
+ 	}
+     }
+-    return (float) 0.3;		/* Dunno! */
++    return 300000;		/* Dunno! */
+ }
+ 
+ /*
+@@ -3064,7 +3064,7 @@ int HTLoadFile(const char *addr,
+ 	    BOOL forget_multi = NO;
+ 
+ 	    STRUCT_DIRENT *dirbuf;
+-	    float best = (float) NO_VALUE_FOUND;	/* So far best is bad */
++	    LYFixed best = NO_VALUE_FOUND;	/* So far best is bad */
+ 	    HTFormat best_rep = NULL;	/* Set when rep found */
+ 	    HTAtom *best_enc = NULL;
+ 	    char *best_name = NULL;	/* Best dir entry so far */
+@@ -3099,12 +3099,12 @@ int HTLoadFile(const char *addr,
+ 		    !StrNCmp(dirbuf->d_name, base, baselen)) {
+ 		    HTAtom *enc;
+ 		    HTFormat rep = HTFileFormat(dirbuf->d_name, &enc, NULL);
+-		    float filevalue = HTFileValue(dirbuf->d_name);
+-		    float value = HTStackValue(rep, format_out,
++		    LYFixed filevalue = HTFileValue(dirbuf->d_name);
++		    LYFixed value = HTStackValue(rep, format_out,
+ 					       filevalue,
+ 					       0L /* @@@@@@ */ );
+ 
+-		    if (value <= 0.0) {
++		    if (value <= 0) {
+ 			int rootlen = 0;
+ 			const char *atomname = NULL;
+ 			CompressFileType cft =
+@@ -3146,12 +3146,12 @@ int HTLoadFile(const char *addr,
+ 			if (atomname != NULL) {
+ 			    value = HTStackValue(format, format_out,
+ 						 filevalue, 0L);
+-			    if (value <= 0.0) {
++			    if (value <= 0) {
+ 				format = HTAtom_for(atomname);
+ 				value = HTStackValue(format, format_out,
+ 						     filevalue, 0L);
+ 			    }
+-			    if (value <= 0.0) {
++			    if (value <= 0) {
+ 				format = HTAtom_for("www/compressed");
+ 				value = HTStackValue(format, format_out,
+ 						     filevalue, 0L);
+@@ -3160,7 +3160,7 @@ int HTLoadFile(const char *addr,
+ 		    }
+ 		    if (value < NO_VALUE_FOUND) {
+ 			CTRACE((tfp,
+-				"HTLoadFile: value of presenting %s is %f\n",
++				"HTLoadFile: value of presenting %s is %d ppm\n",
+ 				HTAtom_name(rep), value));
+ 			if (value > best) {
+ 			    best_rep = rep;
+diff --git a/WWW/Library/Implementation/HTFile.h b/WWW/Library/Implementation/HTFile.h
+index c833533..fd24c0f 100644
+--- a/WWW/Library/Implementation/HTFile.h
++++ b/WWW/Library/Implementation/HTFile.h
+@@ -142,7 +142,7 @@ extern "C" {
+ 			     const char *representation,
+ 			     const char *encoding,
+ 			     const char *desc,
+-			     double quality);
++			     LYFixed quality);
+ 
+ #define HTSetSuffix(suff,rep,enc,q) HTSetSuffix5(suff, rep, enc, NULL, q)
+ 
+@@ -202,7 +202,7 @@ extern "C" {
+ /*
+  *  Determine file value from file name.
+  */
+-    extern float HTFileValue(const char *filename);
++    extern LYFixed HTFileValue(const char *filename);
+ 
+ /*
+  *  Known compression types.
+diff --git a/WWW/Library/Implementation/HTFormat.c b/WWW/Library/Implementation/HTFormat.c
+index a1f7e4d..ec8190c 100644
+--- a/WWW/Library/Implementation/HTFormat.c
++++ b/WWW/Library/Implementation/HTFormat.c
+@@ -21,7 +21,7 @@
+ */
+ #include <HTFormat.h>
+ 
+-static float HTMaxSecs = 1e10;	/* No effective limit */
++#define HTMaxSecs 10000000000LL	/* No effective limit */
+ 
+ #ifdef UNIX
+ #ifdef NeXT
+@@ -93,9 +93,9 @@ static void HTFreePresentations(void);
+ void HTSetPresentation(const char *representation,
+ 		       const char *command,
+ 		       const char *testcommand,
+-		       double quality,
+-		       double secs,
+-		       double secs_per_byte,
++		       LYFixed quality,
++		       LYFixed secs,
++		       LYFixed secs_per_byte,
+ 		       long int maxbytes,
+ 		       AcceptMedia media)
+ {
+@@ -108,7 +108,7 @@ void HTSetPresentation(const char *representation,
+ 
+     CTRACE2(TRACE_CFG,
+ 	    (tfp,
+-	     "HTSetPresentation rep=%s, command=%s, test=%s, qual=%f\n",
++	     "HTSetPresentation rep=%s, command=%s, test=%s, qual=%d ppm\n",
+ 	     NonNull(representation),
+ 	     NonNull(command),
+ 	     NonNull(testcommand),
+@@ -117,9 +117,9 @@ void HTSetPresentation(const char *representation,
+     pres->rep = HTAtom_for(representation);
+     pres->rep_out = WWW_PRESENT;	/* Fixed for now ... :-) */
+     pres->converter = HTSaveAndExecute;		/* Fixed for now ...     */
+-    pres->quality = (float) quality;
+-    pres->secs = (float) secs;
+-    pres->secs_per_byte = (float) secs_per_byte;
++    pres->quality = quality;
++    pres->secs = secs;
++    pres->secs_per_byte = secs_per_byte;
+     pres->maxbytes = maxbytes;
+     pres->get_accept = 0;
+     pres->accept_opt = media;
+@@ -155,9 +155,9 @@ void HTSetPresentation(const char *representation,
+ void HTSetConversion(const char *representation_in,
+ 		     const char *representation_out,
+ 		     HTConverter *converter,
+-		     double quality,
+-		     double secs,
+-		     double secs_per_byte,
++		     LYFixed quality,
++		     LYFixed secs,
++		     LYFixed secs_per_byte,
+ 		     long int maxbytes,
+ 		     AcceptMedia media)
+ {
+@@ -168,7 +168,7 @@ void HTSetConversion(const char *representation_in,
+ 
+     CTRACE2(TRACE_CFG,
+ 	    (tfp,
+-	     "HTSetConversion rep_in=%s, rep_out=%s, qual=%f\n",
++	     "HTSetConversion rep_in=%s, rep_out=%s, qual=%d ppm\n",
+ 	     NonNull(representation_in),
+ 	     NonNull(representation_out),
+ 	     quality));
+@@ -178,9 +178,9 @@ void HTSetConversion(const char *representation_in,
+     pres->converter = converter;
+     pres->command = NULL;
+     pres->testcommand = NULL;
+-    pres->quality = (float) quality;
+-    pres->secs = (float) secs;
+-    pres->secs_per_byte = (float) secs_per_byte;
++    pres->quality = quality;
++    pres->secs = secs;
++    pres->secs_per_byte = secs_per_byte;
+     pres->maxbytes = maxbytes;
+     pres->get_accept = TRUE;
+     pres->accept_opt = media;
+@@ -588,7 +588,7 @@ void HTFilterPresentations(void)
+ 	    && p->rep != WWW_SOURCE
+ 	    && strcasecomp(s, "www/mime")
+ 	    && strcasecomp(s, "www/compressed")
+-	    && p->quality <= 1.0 && p->quality >= 0.0) {
++	    && p->quality <= LY_ONE && p->quality >= 0) {
+ 	    matched = TRUE;
+ 	    for (j = 0; j < i; j++) {
+ 		q = (HTPresentation *) HTList_objectAt(HTPresentations, j);
+@@ -613,18 +613,18 @@ void HTFilterPresentations(void)
+  * On entry,
+  *	length	The size of the data to be converted
+  */
+-float HTStackValue(HTFormat rep_in,
++LYFixed HTStackValue(HTFormat rep_in,
+ 		   HTFormat rep_out,
+-		   double initial_value,
++		   LYFixed initial_value,
+ 		   long int length)
+ {
+     HTAtom *wildcard = WWW_WILDCARD_REP_OUT;
+ 
+-    CTRACE((tfp, "HTFormat: Evaluating stream stack for %s worth %.3f to %s\n",
++    CTRACE((tfp, "HTFormat: Evaluating stream stack for %s worth %d ppm to %s\n",
+ 	    HTAtom_name(rep_in), initial_value, HTAtom_name(rep_out)));
+ 
+     if (rep_out == WWW_SOURCE || rep_out == rep_in)
+-	return 0.0;
++	return 0;
+ 
+     {
+ 	int n = HTList_count(HTPresentations);
+@@ -635,19 +635,17 @@ float HTStackValue(HTFormat rep_in,
+ 	    pres = (HTPresentation *) HTList_objectAt(HTPresentations, i);
+ 	    if (pres->rep == rep_in &&
+ 		(pres->rep_out == rep_out || pres->rep_out == wildcard)) {
+-		float value = (float) (initial_value * pres->quality);
+-
+-		if (HTMaxSecs > 0.0)
+-		    value = (value
+-			     - ((float) length * pres->secs_per_byte
+-				+ pres->secs)
+-			     / HTMaxSecs);
+-		return value;
++                long long value = (long long)initial_value * pres->quality / LY_ONE;
++                long long cost = (long long)length * pres->secs_per_byte + pres->secs;
++                value -= cost / HTMaxSecs;
++                if (value > 2147483647LL) return 2147483647;
++                if (value <= NO_VALUE_FOUND) return NO_VALUE_FOUND + 1;
++                return (LYFixed)value;
+ 	    }
+ 	}
+     }
+ 
+-    return (float) -1e30;	/* Really bad */
++    return NO_VALUE_FOUND - 1;	/* Really bad */
+ 
+ }
+ 
+diff --git a/WWW/Library/Implementation/HTFormat.h b/WWW/Library/Implementation/HTFormat.h
+index 8a1efb5..f969d34 100644
+--- a/WWW/Library/Implementation/HTFormat.h
++++ b/WWW/Library/Implementation/HTFormat.h
+@@ -13,6 +13,7 @@
+  */
+ #ifndef HTFORMAT_H
+ #define HTFORMAT_H
++#include <LYFixed.h>
+ 
+ #include <HTStream.h>
+ #include <HTAtom.h>
+@@ -177,9 +178,9 @@ The HTPresentation and HTConverter types
+ 	HTConverter *converter;	/* routine to gen the stream stack */
+ 	char *command;		/* MIME-format command string */
+ 	char *testcommand;	/* MIME-format test string */
+-	float quality;		/* Between 0 (bad) and 1 (good) */
+-	float secs;
+-	float secs_per_byte;
++	LYFixed quality;		/* 0 to LY_ONE, special values above */
++	LYFixed secs;
++	LYFixed secs_per_byte;
+ 	off_t maxbytes;
+ 	BOOL get_accept;	/* list in "Accept:" for GET */
+ 	int accept_opt;		/* matches against LYAcceptMedia */
+@@ -272,9 +273,9 @@ HTSetPresentation: Register a system command to present a format
+     extern void HTSetPresentation(const char *representation,
+ 				  const char *command,
+ 				  const char *testcommand,
+-				  double quality,
+-				  double secs,
+-				  double secs_per_byte,
++				  LYFixed quality,
++				  LYFixed secs,
++				  LYFixed secs_per_byte,
+ 				  long int maxbytes,
+ 				  AcceptMedia media
+     );
+@@ -296,9 +297,9 @@ HTSetConversion:   Register a conversion routine
+     extern void HTSetConversion(const char *rep_in,
+ 				const char *rep_out,
+ 				HTConverter *converter,
+-				double quality,
+-				double secs,
+-				double secs_per_byte,
++				LYFixed quality,
++				LYFixed secs,
++				LYFixed secs_per_byte,
+ 				long int maxbytes,
+ 				AcceptMedia media
+     );
+@@ -354,12 +355,12 @@ HTStackValue: Find the cost of a filter stack
+   length                  The number of bytes expected in the input format
+ 
+  */
+-    extern float HTStackValue(HTFormat format_in,
++    extern LYFixed HTStackValue(HTFormat format_in,
+ 			      HTFormat rep_out,
+-			      double initial_value,
++			      LYFixed initial_value,
+ 			      long int length);
+ 
+-#define NO_VALUE_FOUND  -1e20	/* returned if none found */
++#define NO_VALUE_FOUND  (-2147483646)	/* returned if none found */
+ 
+ /*	Display the page while transfer in progress
+  *	-------------------------------------------
+diff --git a/WWW/Library/Implementation/HTRules.c b/WWW/Library/Implementation/HTRules.c
+index 7c0276f..a552fe0 100644
+--- a/WWW/Library/Implementation/HTRules.c
++++ b/WWW/Library/Implementation/HTRules.c
+@@ -46,7 +46,7 @@ typedef struct _rule {
+ 
+ #include <HTTP.h>		/* for redirecting_url, indirectly HTPermitRedir - kw */
+ #include <LYGlobalDefs.h>	/* for LYUserSpecifiedURL - kw */
+-#include <LYStrings.h>		/* for LYscanFloat */
++#include <LYStrings.h>		/* for LYscanFixed */
+ #include <LYUtils.h>		/* for LYFixCursesOn - kw */
+ #include <HTAlert.h>
+ 
+@@ -460,7 +460,7 @@ int HTSetConfiguration(char *config)
+     const char *word3;
+     const char *cond_op = NULL;
+     const char *cond = NULL;
+-    float quality, secs, secs_per_byte;
++    LYFixed quality, secs, secs_per_byte;
+     long maxbytes;
+     int status;
+ 
+@@ -504,22 +504,22 @@ int HTSetConfiguration(char *config)
+ 
+ 	status = 0;
+ 	if (pointer)
+-	    status = LYscanFloat(pointer, &quality);
++	    status = LYscanFixed(pointer, &quality);
+ 
+ 	HTSetSuffix(word2, word3,
+ 		    encoding ? encoding : "binary",
+-		    status >= 1 ? quality : (float) 1.0);
++		    status >= 1 ? quality : LY_ONE);
+ 
+     } else if (0 == strcasecomp(word1, "presentation")) {
+ 	status = 0;
+ 	if (pointer) {
+ 	    const char *temp = pointer;
+ 
+-	    if (LYscanFloat2(&temp, &quality)) {
++	    if (LYscanFixed2(&temp, &quality)) {
+ 		status = 1;
+-		if (LYscanFloat2(&temp, &secs)) {
++		if (LYscanFixed2(&temp, &secs)) {
+ 		    status = 2;
+-		    if (LYscanFloat2(&temp, &secs_per_byte)) {
++		    if (LYscanFixed2(&temp, &secs_per_byte)) {
+ 			status = 3;
+ 			if (sscanf(temp, "%ld", &maxbytes)) {
+ 			    status = 4;
+@@ -530,9 +530,9 @@ int HTSetConfiguration(char *config)
+ 	}
+ 
+ 	HTSetPresentation(word2, word3, NULL,
+-			  status >= 1 ? quality : 1.0,
+-			  status >= 2 ? secs : 0.0,
+-			  status >= 3 ? secs_per_byte : 0.0,
++			  status >= 1 ? quality : LY_ONE,
++			  status >= 2 ? secs : 0,
++			  status >= 3 ? secs_per_byte : 0,
+ 			  status >= 4 ? maxbytes : 0,
+ 			  mediaCFG);
+ 
+diff --git a/WWW/Library/Implementation/HTTP.c b/WWW/Library/Implementation/HTTP.c
+index 6616271..5404dde 100644
+--- a/WWW/Library/Implementation/HTTP.c
++++ b/WWW/Library/Implementation/HTTP.c
+@@ -709,12 +709,13 @@ static int HTLoadHTTP(const char *arg,
+ 	    (HTPresentation *) HTList_objectAt(HTPresentations, i);
+ 
+ 	    if (pres->get_accept) {
+-		if (pres->quality < 1.0) {
++		if (pres->quality < LY_ONE) {
++                    unsigned q = (unsigned)(pres->quality + 500) / 1000;
+ 		    if (pres->maxbytes > 0) {
+-			sprintf(temp, ";q=%4.3f;mxb=%" PRI_off_t "",
+-				pres->quality, CAST_off_t (pres->maxbytes));
++			sprintf(temp, ";q=%u.%03u;mxb=%" PRI_off_t "",
++				q / 1000, q % 1000, CAST_off_t (pres->maxbytes));
+ 		    } else {
+-			sprintf(temp, ";q=%4.3f", pres->quality);
++			sprintf(temp, ";q=%u.%03u", q / 1000, q % 1000);
+ 		    }
+ 		} else if (pres->maxbytes > 0) {
+ 		    sprintf(temp, ";mxb=%" PRI_off_t "", CAST_off_t (pres->maxbytes));
+diff --git a/src/GridText.c b/src/GridText.c
+index fb74ff2..69874cf 100644
+--- a/src/GridText.c
++++ b/src/GridText.c
+@@ -10819,15 +10819,15 @@ void HText_endInput(HText *text)
+  * Obsolete, it was planned to use here a quality parameter UCTQ_t,
+  * which is boolean now.
+  */
+-static double get_trans_q(int cs_from,
++static LYFixed get_trans_q(int cs_from,
+ 			  char *givenmime)
+ {
+-    double df = 1.0;
++    LYFixed df = LY_ONE;
+     BOOL tq;
+     char *p;
+ 
+     if (!givenmime || !(*givenmime))
+-	return 0.0;
++	return 0;
+     if ((p = StrChr(givenmime, ';')) != NULL) {
+ 	*p++ = '\0';
+     }
+@@ -10838,7 +10838,7 @@ static double get_trans_q(int cs_from,
+ 	tq = UCCanTranslateFromTo(cs_from,
+ 				  UCGetLYhndl_byMIME(givenmime));
+     if (!tq)
+-	return 0.0;
++	return 0;
+     if (non_empty(p)) {
+ 	char *pair, *field = p, *pval, *ptok;
+ 
+@@ -10847,14 +10847,14 @@ static double get_trans_q(int cs_from,
+ 	    if ((ptok = HTNextTok(&pair, "= ", NULL, NULL)) != NULL &&
+ 		(pval = HTNextField(&pair)) != NULL) {
+ 		if (0 == strcasecomp(ptok, "q")) {
+-		    df = strtod(pval, NULL);
++		    df = LYdecimal(pval, NULL, 6);
+ 		    break;
+ 		}
+ 	    }
+ 	}
+-	return (df * tq);
++	return df;
+     } else {
+-	return tq;
++	return LY_ONE;
+     }
+ }
+ 
+@@ -10876,14 +10876,14 @@ static int find_best_target_cs(char **best_csname,
+ 			       const char *acceptstring)
+ {
+     char *paccept = NULL;
+-    double bestq = -1.0;
++    LYFixed bestq = -LY_ONE;
+     char *bestmime = NULL;
+     char *field, *nextfield;
+ 
+     StrAllocCopy(paccept, acceptstring);
+     nextfield = paccept;
+     while ((field = HTNextTok(&nextfield, ",", "\"", NULL)) != NULL) {
+-	double q;
++	LYFixed q;
+ 
+ 	if (*field != '\0') {
+ 	    /* Get the Charset */
+diff --git a/src/HTAlert.c b/src/HTAlert.c
+index 5a76098..36b4697 100644
+--- a/src/HTAlert.c
++++ b/src/HTAlert.c
+@@ -176,6 +176,30 @@ const char *HTProgressUnits(int rate)
+ 	)? kbunits : bunits;
+ }
+ 
++/* 68k clib2 has 32-bit off_t. Preserve the 200 ms progress interval
++ * and use a wide intermediate for bytes per second. */
++static long integer_rate(long bytes, unsigned long long elapsed)
++{
++    unsigned long long v;
++    if (!elapsed || bytes <= 0) return 0;
++    v = (unsigned long long) bytes * 1000000UL / elapsed;
++    return v > 2147483647UL ? 2147483647L : (long) v;
++}
++
++/* Two significant digits, for the interval 1000..10239 bytes. */
++static void small_kib(char *s, long n)
++{
++    unsigned long scale = n < 1024 ? 100 : 10;
++    unsigned long x = (n * scale + 512) / 1024;
++
++    if (x % scale == 0)
++        sprintf(s, "%lu", x / scale);
++    else if (scale == 100)
++        sprintf(s, "0.%02lu", x);
++    else
++        sprintf(s, "%lu.%lu", x / 10, x % 10);
++}
++
+ static const char *sprint_bytes(char *s, off_t n, const char *was_units)
+ {
+     static off_t kb_units = 1024;
+@@ -185,7 +209,7 @@ static const char *sprint_bytes(char *s, off_t n, const char *was_units)
+ 	if (n >= 10 * kb_units) {
+ 	    sprintf(s, "%" PRI_off_t, CAST_off_t (n / kb_units));
+ 	} else if (n > 999) {	/* Avoid switching between 1016b/s and 1K/s */
+-	    sprintf(s, "%.2g", ((double) n) / (double) kb_units);
++	    small_kib(s, n);
+ 	} else {
+ 	    sprintf(s, "%" PRI_off_t, CAST_off_t (n));
+ 
+@@ -252,25 +276,12 @@ void HTReadProgress(off_t bytes, off_t total)
+     int renew = 0;
+     const char *was_units;
+ 
+-#ifdef HAVE_GETTIMEOFDAY
+     struct timeval tv;
+-    double now;
+-    static double first, last, last_active;
+-
+-    gettimeofday(&tv, (struct timezone *) 0);
+-    now = (double) tv.tv_sec + (double) tv.tv_usec / 1000000.;
+-#else
+-#if defined(HAVE_FTIME) && defined(HAVE_SYS_TIMEB_H)
+-    static double now, first, last, last_active;
+-    struct timeb tb;
+-
+-    ftime(&tb);
+-    now = tb.time + (double) tb.millitm / 1000;
+-#else
+-    time_t now = time((time_t *) 0);	/* once per second */
+-    static time_t first, last, last_active;
+-#endif
+-#endif
++    unsigned long long now;
++    static unsigned long long first, last, last_active;
++    if (gettimeofday(&tv, (struct timezone *) 0) != 0)
++        return;
++    now = (unsigned long long) tv.tv_sec * 1000000UL + tv.tv_usec;
+ 
+     if (!LYShowTransferRate)
+ 	LYTransferRate = rateOFF;
+@@ -287,7 +298,7 @@ void HTReadProgress(off_t bytes, off_t total)
+     if ((bytes > 0) &&
+ 	(now > first)) {
+ 	if (transfer_rate <= 0) {	/* the very first time */
+-	    transfer_rate = (off_t) ((double) (bytes) / (now - first));
++	    transfer_rate = integer_rate(bytes, now - first);
+ 	    /* bytes/sec */
+ 	}
+ 	total_last = total;
+@@ -295,27 +306,15 @@ void HTReadProgress(off_t bytes, off_t total)
+ 	/*
+ 	 * Optimal refresh time:  every 0.2 sec
+ 	 */
+-#if defined(HAVE_GETTIMEOFDAY) || (defined(HAVE_FTIME) && defined(HAVE_SYS_TIMEB_H))
+-	if (now >= last + 0.2)
++	if (now >= last + 200000UL)
+ 	    renew = 1;
+-#else
+-	/*
+-	 * Use interpolation.  (The transfer rate may be not constant
+-	 * when we have partial content in a proxy.  We adjust transfer_rate
+-	 * once a second to minimize interpolation error below.)
+-	 */
+-	if ((now != last) || ((bytes - bytes_last) > (transfer_rate / 5))) {
+-	    renew = 1;
+-	    bytes_last += (transfer_rate / 5);	/* until we got next second */
+-	}
+-#endif
+ 	if (renew) {
+ 	    if (now > last) {
+ 		last = now;
+ 		if (bytes_last != bytes)
+ 		    last_active = now;
+ 		bytes_last = bytes;
+-		transfer_rate = (off_t) ((double) bytes / (now - first));	/* more accurate value */
++		transfer_rate = integer_rate(bytes, now - first);	/* more accurate value */
+ 	    }
+ 
+ 	    if (total > 0)
+@@ -334,8 +333,9 @@ void HTReadProgress(off_t bytes, off_t total)
+ 		HTSprintf0(&line, LY_MSG("Read %s of data"), bytesp);
+ 
+ 		if (total > 0) {
+-		    float percent = (float) bytes / (float) total;
+-		    int meter = (int) (((float) LYcolLimit * percent) - 5);
++		    unsigned long long done = bytes > total ? total : bytes;
++                    int percent = (int) (done * 100 / total);
++		    int meter = (int) (done * LYcolLimit / total) - 5;
+ 
+ 		    CTRACE((tfp, "rateBAR: bytes: %" PRI_off_t ", total: "
+ 			    "%" PRI_off_t "\n",
+@@ -343,7 +343,7 @@ void HTReadProgress(off_t bytes, off_t total)
+ 			    CAST_off_t (total)));
+ 		    CTRACE((tfp, "meter = %d\n", meter));
+ 
+-		    HTSprintf0(&line, "%d%% ", (int) (percent * 100));
++		    HTSprintf0(&line, "%d%% ", percent);
+ 		    while (meter-- > 0)
+ 			StrAllocCat(line, "I");
+ 
+@@ -375,10 +375,10 @@ void HTReadProgress(off_t bytes, off_t total)
+ 		|| LYTransferRate == rateEtaKB2) {
+ 		char tbuf[TIME_HMS_LENGTH];
+ 
+-		if (now - last_active >= 5)
++		if (now >= last_active + 5000000UL)
+ 		    HTSprintf(&line,
+ 			      LY_MSG(" (stalled for %s)"),
+-			      sprint_tbuf(tbuf, (long) (now - last_active)));
++			      sprint_tbuf(tbuf, (long) ((now - last_active) / 1000000UL)));
+ 		if (total > 0 && transfer_rate)
+ 		    HTSprintf(&line,
+ 			      LY_MSG(", ETA %s"),
+diff --git a/src/HTFWriter.c b/src/HTFWriter.c
+index 204abc2..0943dde 100644
+--- a/src/HTFWriter.c
++++ b/src/HTFWriter.c
+@@ -981,7 +981,7 @@ HTStream *HTSaveAndExecute(HTPresentation *pres,
+ 	return (NULL);
+     }
+ #if defined(EXEC_LINKS) || defined(EXEC_SCRIPTS)
+-    if (pres->quality >= 999.0) {	/* exec link */
++    if (pres->quality >= LY_UNIT(999)) {	/* exec link */
+ 	if (dump_output_immediately) {
+ 	    LYCancelledFetch = TRUE;
+ 	    return (NULL);
+@@ -1596,7 +1596,7 @@ HTStream *HTCompressed(HTPresentation *pres,
+      */
+     if (!dump_output_immediately && !traversal
+ #if defined(EXEC_LINKS) || defined(EXEC_SCRIPTS)
+-	&& (Pres->quality < 999.0 ||
++	&& (Pres->quality < LY_UNIT(999) ||
+ 	    (!no_exec &&	/* allowed exec link or script ? */
+ 	     (local_exec ||
+ 	      (local_exec_on_local_files &&
+diff --git a/src/HTInit.c b/src/HTInit.c
+index 673c8b8..556e89d 100644
+--- a/src/HTInit.c
++++ b/src/HTInit.c
+@@ -39,19 +39,19 @@ static int HTLoadTypesConfigFile(char *fn, AcceptMedia media);
+ static int HTLoadExtensionsConfigFile(char *fn);
+ 
+ #define SET_SUFFIX1(suffix, description, type) \
+-	HTSetSuffix(suffix, description, type, 1.0)
++	HTSetSuffix(suffix, description, type, LY_ONE)
+ 
+ #define SET_SUFFIX5(suffix, mimetype, type, description) \
+-       HTSetSuffix5(suffix, mimetype, type, description, 1.0)
++       HTSetSuffix5(suffix, mimetype, type, description, LY_ONE)
+ 
+ #define SET_PRESENT(mimetype, command, quality, delay) \
+-  HTSetPresentation(mimetype, command, NULL, quality, delay, 0.0, 0L, media)
++  HTSetPresentation(mimetype, command, NULL, quality, delay, 0, 0L, media)
+ 
+ #define SET_EXTERNL(rep_in, rep_out, command, quality) \
+-    HTSetConversion(rep_in, rep_out, command, quality, 3.0, 0.0, 0L, mediaEXT)
++    HTSetConversion(rep_in, rep_out, command, quality, LY_UNIT(3), 0, 0L, mediaEXT)
+ 
+ #define SET_INTERNL(rep_in, rep_out, command, quality) \
+-    HTSetConversion(rep_in, rep_out, command, quality, 0.0, 0.0, 0L, mediaINT)
++    HTSetConversion(rep_in, rep_out, command, quality, 0, 0, 0L, mediaINT)
+ 
+ void HTFormatInit(void)
+ {
+@@ -59,29 +59,29 @@ void HTFormatInit(void)
+ 
+     CTrace((tfp, "HTFormatInit\n"));
+ #ifdef NeXT
+-    SET_PRESENT("application/postscript", "open %s", 1.0, 2.0);
+-    SET_PRESENT("image/x-tiff", "open %s", 2.0, 2.0);
+-    SET_PRESENT("image/tiff", "open %s", 1.0, 2.0);
+-    SET_PRESENT("audio/basic", "open %s", 1.0, 2.0);
+-    SET_PRESENT("*", "open %s", 1.0, 0.0);
++    SET_PRESENT("application/postscript", "open %s", LY_ONE, LY_UNIT(2));
++    SET_PRESENT("image/x-tiff", "open %s", LY_UNIT(2), LY_UNIT(2));
++    SET_PRESENT("image/tiff", "open %s", LY_ONE, LY_UNIT(2));
++    SET_PRESENT("audio/basic", "open %s", LY_ONE, LY_UNIT(2));
++    SET_PRESENT("*", "open %s", LY_ONE, 0);
+ #else
+     if (LYgetXDisplay() != NULL) {	/* Must have X11 */
+-	SET_PRESENT("application/postscript", "ghostview %s&", 1.0, 3.0);
++	SET_PRESENT("application/postscript", "ghostview %s&", LY_ONE, LY_UNIT(3));
+ 	if (non_empty(XLoadImageCommand)) {
+ 	    /* *INDENT-OFF* */
+-	    SET_PRESENT("image/gif",	   XLoadImageCommand, 1.0, 3.0);
+-	    SET_PRESENT("image/x-xbm",	   XLoadImageCommand, 1.0, 3.0);
+-	    SET_PRESENT("image/x-xbitmap", XLoadImageCommand, 1.0, 3.0);
+-	    SET_PRESENT("image/x-png",	   XLoadImageCommand, 2.0, 3.0);
+-	    SET_PRESENT("image/png",	   XLoadImageCommand, 1.0, 3.0);
+-	    SET_PRESENT("image/x-rgb",	   XLoadImageCommand, 1.0, 3.0);
+-	    SET_PRESENT("image/x-tiff",	   XLoadImageCommand, 2.0, 3.0);
+-	    SET_PRESENT("image/tiff",	   XLoadImageCommand, 1.0, 3.0);
+-	    SET_PRESENT("image/jpeg",	   XLoadImageCommand, 1.0, 3.0);
++	    SET_PRESENT("image/gif",	   XLoadImageCommand, LY_ONE, LY_UNIT(3));
++	    SET_PRESENT("image/x-xbm",	   XLoadImageCommand, LY_ONE, LY_UNIT(3));
++	    SET_PRESENT("image/x-xbitmap", XLoadImageCommand, LY_ONE, LY_UNIT(3));
++	    SET_PRESENT("image/x-png",	   XLoadImageCommand, LY_UNIT(2), LY_UNIT(3));
++	    SET_PRESENT("image/png",	   XLoadImageCommand, LY_ONE, LY_UNIT(3));
++	    SET_PRESENT("image/x-rgb",	   XLoadImageCommand, LY_ONE, LY_UNIT(3));
++	    SET_PRESENT("image/x-tiff",	   XLoadImageCommand, LY_UNIT(2), LY_UNIT(3));
++	    SET_PRESENT("image/tiff",	   XLoadImageCommand, LY_ONE, LY_UNIT(3));
++	    SET_PRESENT("image/jpeg",	   XLoadImageCommand, LY_ONE, LY_UNIT(3));
+ 	    /* *INDENT-ON* */
+ 
+ 	}
+-	SET_PRESENT("video/mpeg", "mpeg_play %s &", 1.0, 3.0);
++	SET_PRESENT("video/mpeg", "mpeg_play %s &", LY_ONE, LY_UNIT(3));
+ 
+     }
+ #endif
+@@ -89,70 +89,70 @@ void HTFormatInit(void)
+ #ifdef EXEC_SCRIPTS
+     /* set quality to 999.0 for protected exec applications */
+ #ifndef VMS
+-    SET_PRESENT("application/x-csh", "csh %s", 999.0, 3.0);
+-    SET_PRESENT("application/x-sh", "sh %s", 999.0, 3.0);
+-    SET_PRESENT("application/x-ksh", "ksh %s", 999.0, 3.0);
++    SET_PRESENT("application/x-csh", "csh %s", LY_UNIT(999), LY_UNIT(3));
++    SET_PRESENT("application/x-sh", "sh %s", LY_UNIT(999), LY_UNIT(3));
++    SET_PRESENT("application/x-ksh", "ksh %s", LY_UNIT(999), LY_UNIT(3));
+ #else
+-    SET_PRESENT("application/x-VMS_script", "@%s", 999.0, 3.0);
++    SET_PRESENT("application/x-VMS_script", "@%s", LY_UNIT(999), LY_UNIT(3));
+ #endif /* not VMS */
+ #endif /* EXEC_SCRIPTS */
+ 
+     /*
+      * Add our header handlers.
+      */
+-    SET_INTERNL("message/x-http-redirection", "*", HTMIMERedirect, 2.0);
+-    SET_INTERNL("message/x-http-redirection", STR_PRESENT, HTMIMERedirect, 2.0);
+-    SET_INTERNL("message/x-http-redirection", "www/debug", HTMIMERedirect, 1.0);
+-    SET_INTERNL("www/mime", STR_PRESENT, HTMIMEConvert, 1.0);
+-    SET_INTERNL("www/mime", STR_DOWNLOAD, HTMIMEConvert, 1.0);
+-    SET_INTERNL("www/mime", STR_SOURCE, HTMIMEConvert, 1.0);
+-    SET_INTERNL("www/mime", STR_DUMP, HTMIMEConvert, 1.0);
++    SET_INTERNL("message/x-http-redirection", "*", HTMIMERedirect, LY_UNIT(2));
++    SET_INTERNL("message/x-http-redirection", STR_PRESENT, HTMIMERedirect, LY_UNIT(2));
++    SET_INTERNL("message/x-http-redirection", "www/debug", HTMIMERedirect, LY_ONE);
++    SET_INTERNL("www/mime", STR_PRESENT, HTMIMEConvert, LY_ONE);
++    SET_INTERNL("www/mime", STR_DOWNLOAD, HTMIMEConvert, LY_ONE);
++    SET_INTERNL("www/mime", STR_SOURCE, HTMIMEConvert, LY_ONE);
++    SET_INTERNL("www/mime", STR_DUMP, HTMIMEConvert, LY_ONE);
+ 
+     /*
+      * Add our compressed file handlers.
+      */
+-    SET_INTERNL("www/compressed", STR_DOWNLOAD, HTCompressed, 1.0);
+-    SET_INTERNL("www/compressed", STR_PRESENT, HTCompressed, 1.0);
+-    SET_INTERNL("www/compressed", STR_SOURCE, HTCompressed, 1.0);
+-    SET_INTERNL("www/compressed", STR_DUMP, HTCompressed, 1.0);
++    SET_INTERNL("www/compressed", STR_DOWNLOAD, HTCompressed, LY_ONE);
++    SET_INTERNL("www/compressed", STR_PRESENT, HTCompressed, LY_ONE);
++    SET_INTERNL("www/compressed", STR_SOURCE, HTCompressed, LY_ONE);
++    SET_INTERNL("www/compressed", STR_DUMP, HTCompressed, LY_ONE);
+ 
+     /*
+      * The following support some content types seen here/there:
+      */
+-    SET_INTERNL("application/html", "text/x-c", HTMLToC, 0.5);
+-    SET_INTERNL("application/html", STR_PLAINTEXT, HTMLToPlain, 0.5);
+-    SET_INTERNL("application/html", STR_PRESENT, HTMLPresent, 2.0);
+-    SET_INTERNL("application/html", STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL("application/xml", STR_PRESENT, HTMLPresent, 2.0);
+-    SET_INTERNL("application/x-wais-source", STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL("application/x-wais-source", STR_PRESENT, HTWSRCConvert, 2.0);
+-    SET_INTERNL("application/x-wais-source", STR_DOWNLOAD, HTWSRCConvert, 1.0);
+-    SET_INTERNL("application/x-wais-source", STR_DUMP, HTWSRCConvert, 1.0);
++    SET_INTERNL("application/html", "text/x-c", HTMLToC, 500000);
++    SET_INTERNL("application/html", STR_PLAINTEXT, HTMLToPlain, 500000);
++    SET_INTERNL("application/html", STR_PRESENT, HTMLPresent, LY_UNIT(2));
++    SET_INTERNL("application/html", STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL("application/xml", STR_PRESENT, HTMLPresent, LY_UNIT(2));
++    SET_INTERNL("application/x-wais-source", STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL("application/x-wais-source", STR_PRESENT, HTWSRCConvert, LY_UNIT(2));
++    SET_INTERNL("application/x-wais-source", STR_DOWNLOAD, HTWSRCConvert, LY_ONE);
++    SET_INTERNL("application/x-wais-source", STR_DUMP, HTWSRCConvert, LY_ONE);
+ 
+     /*
+      * Save all unknown mime types to disk.
+      */
+-    SET_EXTERNL(STR_SOURCE, STR_PRESENT, HTSaveToFile, 1.0);
+-    SET_EXTERNL(STR_SOURCE, STR_SOURCE, HTSaveToFile, 1.0);
+-    SET_EXTERNL(STR_SOURCE, STR_DOWNLOAD, HTSaveToFile, 1.0);
+-    SET_EXTERNL(STR_SOURCE, "*", HTSaveToFile, 1.0);
++    SET_EXTERNL(STR_SOURCE, STR_PRESENT, HTSaveToFile, LY_ONE);
++    SET_EXTERNL(STR_SOURCE, STR_SOURCE, HTSaveToFile, LY_ONE);
++    SET_EXTERNL(STR_SOURCE, STR_DOWNLOAD, HTSaveToFile, LY_ONE);
++    SET_EXTERNL(STR_SOURCE, "*", HTSaveToFile, LY_ONE);
+ 
+     /*
+      * Output all www/dump presentations to stdout.
+      */
+-    SET_EXTERNL(STR_SOURCE, STR_DUMP, HTDumpToStdout, 1.0);
++    SET_EXTERNL(STR_SOURCE, STR_DUMP, HTDumpToStdout, LY_ONE);
+ 
+     /*
+      * Other internal types, which must precede the "www/present" entries
+      * below (otherwise, they will be filtered out in HTFilterPresentations()).
+      */
+-    SET_INTERNL("text/css", STR_PLAINTEXT, HTMLToPlain, 0.5);
+-    SET_INTERNL(STR_HTML, STR_PLAINTEXT, HTMLToPlain, 0.5);
+-    SET_INTERNL(STR_HTML, "text/x-c", HTMLToC, 0.5);
+-    SET_INTERNL(STR_HTML, STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL(STR_PLAINTEXT, STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL("text/sgml", STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL("text/x-sgml", STR_SOURCE, HTPlainPresent, 1.0);
++    SET_INTERNL("text/css", STR_PLAINTEXT, HTMLToPlain, 500000);
++    SET_INTERNL(STR_HTML, STR_PLAINTEXT, HTMLToPlain, 500000);
++    SET_INTERNL(STR_HTML, "text/x-c", HTMLToC, 500000);
++    SET_INTERNL(STR_HTML, STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL(STR_PLAINTEXT, STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL("text/sgml", STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL("text/x-sgml", STR_SOURCE, HTPlainPresent, LY_ONE);
+ 
+     /*
+      * Now add our basic conversions.  These include the types which will
+@@ -180,18 +180,18 @@ void HTFormatInit(void)
+      * application/xhtml+xml
+      * text/html
+      */
+-    SET_INTERNL("application/xhtml+xml", STR_PRESENT, XHTMLPresent, 1.0);
+-    SET_INTERNL("application/xhtml+xml", STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL("text/css", STR_PRESENT, HTPlainPresent, 1.0);
+-    SET_INTERNL(STR_HTML, STR_PRESENT, HTMLPresent, 1.0);
+-    SET_INTERNL("text/markdown", STR_PRESENT, HTMarkdownPresent, 1.0);
+-    SET_INTERNL("text/x-markdown", STR_PRESENT, HTMarkdownPresent, 1.0);
+-    SET_INTERNL("text/markdown", STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL("text/x-markdown", STR_SOURCE, HTPlainPresent, 1.0);
+-    SET_INTERNL(STR_PLAINTEXT, STR_PRESENT, HTAutoDocPresent, 1.0);
+-    SET_INTERNL("text/sgml", STR_PRESENT, HTMLPresent, 1.0);
+-    SET_INTERNL("text/x-sgml", STR_PRESENT, HTMLPresent, 2.0);
+-    SET_INTERNL("text/xml", STR_PRESENT, HTMLPresent, 2.0);
++    SET_INTERNL("application/xhtml+xml", STR_PRESENT, XHTMLPresent, LY_ONE);
++    SET_INTERNL("application/xhtml+xml", STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL("text/css", STR_PRESENT, HTPlainPresent, LY_ONE);
++    SET_INTERNL(STR_HTML, STR_PRESENT, HTMLPresent, LY_ONE);
++    SET_INTERNL("text/markdown", STR_PRESENT, HTMarkdownPresent, LY_ONE);
++    SET_INTERNL("text/x-markdown", STR_PRESENT, HTMarkdownPresent, LY_ONE);
++    SET_INTERNL("text/markdown", STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL("text/x-markdown", STR_SOURCE, HTPlainPresent, LY_ONE);
++    SET_INTERNL(STR_PLAINTEXT, STR_PRESENT, HTAutoDocPresent, LY_ONE);
++    SET_INTERNL("text/sgml", STR_PRESENT, HTMLPresent, LY_ONE);
++    SET_INTERNL("text/x-sgml", STR_PRESENT, HTMLPresent, LY_UNIT(2));
++    SET_INTERNL("text/xml", STR_PRESENT, HTMLPresent, LY_UNIT(2));
+ 
+     if (LYisAbsPath(global_type_map)) {
+ 	/* These should override the default types as necessary.  */
+@@ -224,8 +224,8 @@ void HTPreparsedFormatInit(void)
+ {
+     CTrace((tfp, "HTPreparsedFormatInit\n"));
+     if (LYPreparsedSource) {
+-	SET_INTERNL(STR_HTML, STR_SOURCE, HTMLParsedPresent, 1.0);
+-	SET_INTERNL(STR_HTML, STR_DUMP, HTMLParsedPresent, 1.0);
++	SET_INTERNL(STR_HTML, STR_SOURCE, HTMLParsedPresent, LY_ONE);
++	SET_INTERNL(STR_HTML, STR_DUMP, HTMLParsedPresent, LY_ONE);
+     }
+ }
+ 
+@@ -263,7 +263,7 @@ struct MailcapEntry {
+     char *label;
+     char *printcommand;
+     char *nametemplate;
+-    float quality;
++    LYFixed quality;
+     long int maxbytes;
+ };
+ 
+@@ -440,7 +440,7 @@ static int ProcessMailcapEntry(FILE *fp, struct MailcapEntry *mc, AcceptMedia me
+     mc->printcommand = NULL;
+     mc->contenttype = NULL;
+     StrAllocCopy(mc->contenttype, rawentry);
+-    mc->quality = (float) 1.0;
++    mc->quality = LY_ONE;
+     mc->maxbytes = 0;
+     t = GetCommand(s, &mc->command);
+     if (!t) {
+@@ -479,9 +479,9 @@ static int ProcessMailcapEntry(FILE *fp, struct MailcapEntry *mc, AcceptMedia me
+ 		/* no support for now.  What does this do anyways? */
+ 		/* ExceptionalNewline(mc->contenttype, atoi(eq)); */
+ 	    } else if (eq && !strcmp(arg, "q")) {
+-		mc->quality = (float) atof(eq);
+-		if (mc->quality > 0.000 && mc->quality < 0.001)
+-		    mc->quality = (float) 0.001;
++		mc->quality = LYdecimal(eq, NULL, 6);
++		if (mc->quality > 0 && mc->quality < 1000)
++		    mc->quality = 1000;
+ 	    } else if (eq && !strcmp(arg, "mxb")) {
+ 		mc->maxbytes = atol(eq);
+ 		if (mc->maxbytes < 0)
+@@ -508,7 +508,7 @@ static int ProcessMailcapEntry(FILE *fp, struct MailcapEntry *mc, AcceptMedia me
+ 			  mc->command,
+ 			  mc->testcommand,
+ 			  mc->quality,
+-			  3.0, 0.0, mc->maxbytes, media);
++			  LY_UNIT(3), 0, mc->maxbytes, media);
+     }
+     FREE(mc->command);
+     FREE(mc->testcommand);
+@@ -1107,11 +1107,11 @@ void HTFileInit(void)
+ 	 */
+ #ifndef VMS
+ 	/* for csh exec links */
+-	HTSetSuffix(".csh", "application/x-csh", "8bit", 0.8);
+-	HTSetSuffix(".sh", "application/x-sh", "8bit", 0.8);
+-	HTSetSuffix(".ksh", "application/x-ksh", "8bit", 0.8);
++	HTSetSuffix(".csh", "application/x-csh", "8bit", 800000);
++	HTSetSuffix(".sh", "application/x-sh", "8bit", 800000);
++	HTSetSuffix(".ksh", "application/x-ksh", "8bit", 800000);
+ #else
+-	HTSetSuffix(".com", "application/x-VMS_script", "8bit", 0.8);
++	HTSetSuffix(".com", "application/x-VMS_script", "8bit", 800000);
+ #endif /* !VMS */
+ #endif /* EXEC_SCRIPTS */
+ 
+@@ -1206,9 +1206,9 @@ void HTFileInit(void)
+ 
+ 	SET_SUFFIX5(".hqx",	"application/mac-binhex40",	"8bit", "Mac BinHex");
+ 
+-	HTSetSuffix5(".o",	STR_BINARY,			"binary", "Prog. Object", 0.5);
+-	HTSetSuffix5(".a",	STR_BINARY,			"binary", "Prog. Library", 0.5);
+-	HTSetSuffix5(".so",	STR_BINARY,			"binary", "Shared Lib", 0.5);
++	HTSetSuffix5(".o",	STR_BINARY,			"binary", "Prog. Object", 500000);
++	HTSetSuffix5(".a",	STR_BINARY,			"binary", "Prog. Library", 500000);
++	HTSetSuffix5(".so",	STR_BINARY,			"binary", "Shared Lib", 500000);
+ #endif
+ 
+ 	SET_SUFFIX5(".oda",	"application/oda",		"binary", "ODA");
+@@ -1275,7 +1275,7 @@ void HTFileInit(void)
+ 	SET_SUFFIX5(".bck-Z",	STR_BINARY,			"compress", "Comp. BAK File");
+ 	SET_SUFFIX5(".bck_Z",	STR_BINARY,			"compress", "Comp. BAK File");
+ #else
+-	HTSetSuffix5(".bak",	NULL,				"binary", "Backup", 0.5);
++	HTSetSuffix5(".bak",	NULL,				"binary", "Backup", 500000);
+ 	SET_SUFFIX5(".bkp",	STR_BINARY,			"binary", "VMS BAK File");
+ 	SET_SUFFIX5(".bck",	STR_BINARY,			"binary", "VMS BAK File");
+ #endif
+diff --git a/src/HTML.c b/src/HTML.c
+index 25e7f68..ccaf6d4 100644
+--- a/src/HTML.c
++++ b/src/HTML.c
+@@ -2069,7 +2069,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
+ 		    value[HTML_TAB_INDENT] &&
+ 		    isdigit(UCH(*value[HTML_TAB_INDENT])))) {
+ 	    int column, target = -1;
+-	    int enval = 2;
++	    unsigned int enval = 2;
+ 
+ 	    column = HText_getCurrentColumn(me->text);
+ 	    if (HaveAttrValue(HTML_TAB_TO)) {
+@@ -2089,7 +2089,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
+ 		 * Divide it by enval, rounding odd values up.  - FM
+ 		 */
+ 		target =
+-		    (int) (((1.0 * atoi(value[HTML_TAB_INDENT])) / enval) + (0.5));
++		    (int) (((unsigned) atoi(value[HTML_TAB_INDENT]) + 1U) / enval);
+ 	    }
+ 	    FREE(temp);
+ 	    /*
+diff --git a/src/LYFixed.h b/src/LYFixed.h
+new file mode 100644
+index 0000000..02f2387
+--- /dev/null
++++ b/src/LYFixed.h
+@@ -0,0 +1,12 @@
++#ifndef LYFIXED_H
++#define LYFIXED_H
++/* ALynx 68k experiment. Signed millionths for MIME qualities and
++ * conversion delays. Configuration delays use separate milliseconds. */
++typedef int LYFixed;
++#define LY_ONE 1000000
++#define LY_UNIT(n) ((n) * LY_ONE)
++extern int LYdecimal(const char *text, char **end, int places);
++extern int LYscanFixed(const char *text, LYFixed *value);
++extern int LYscanFixed2(const char **text, LYFixed *value);
++extern int LYscanMillis(const char *text, int *value);
++#endif
+diff --git a/src/LYMain.c b/src/LYMain.c
+index 99482bb..0618968 100644
+--- a/src/LYMain.c
++++ b/src/LYMain.c
+@@ -4193,7 +4193,11 @@ in double-quotes (\"-\") on VMS)", NULL, TRUE);
+ 	    sprintf(temp, "%d", *(q->int_value));
+ 	    break;
+ 	case TIME_ARG:
+-	    sprintf(temp, SECS_FMT, (double) Secs2SECS(*(q->int_value)));
++	    {
++                int ms = *(q->int_value);
++                unsigned v = ms < 0 ? 0U - (unsigned)ms : (unsigned)ms;
++                sprintf(temp, "%s%u.%03u", ms < 0 ? "-" : "", v / 1000, v % 1000);
++            }
+ 	    break;
+ 	case STRING_ARG:
+ 	    if ((value = *(q->str_value)) != NULL
+@@ -4457,10 +4461,10 @@ static BOOL parse_arg(char **argv,
+ 
+ 	case TIME_ARG:
+ 	    if ((q->int_value != NULL) && (next_arg != NULL)) {
+-		float ival;
++		int ival;
+ 
+-		if (1 == LYscanFloat(next_arg, &ival)) {
+-		    *(q->int_value) = (int) SECS2Secs(ival);
++		if (1 == LYscanMillis(next_arg, &ival)) {
++		    *(q->int_value) = ival;
+ 		}
+ 	    }
+ 	    break;
+diff --git a/src/LYMainLoop.c b/src/LYMainLoop.c
+index f8906fb..71ac435 100644
+--- a/src/LYMainLoop.c
++++ b/src/LYMainLoop.c
+@@ -5350,7 +5350,7 @@ static void handle_LYK_PWD(void)
+     int save_secs = InfoSecs;
+     BOOLEAN save_wait = no_pause;
+ 
+-    if (Secs2SECS(save_secs) < 1)
++    if (save_secs < SECS2Secs(1))
+ 	InfoSecs = SECS2Secs(1);
+     no_pause = FALSE;
+ 
+@@ -6485,7 +6485,7 @@ int mainloop(void)
+ 			HTAtom *encoding;
+ 
+ 			if (HTFileFormat(temp, &encoding, NULL) != WWW_HTML) {
+-			    HTSetSuffix(temp, STR_HTML, "8bit", 1.0);
++			    HTSetSuffix(temp, STR_HTML, "8bit", LY_ONE);
+ 			}
+ 		    }
+ 		    if ((cp = strrchr(temp, '/')) != NULL) {
+diff --git a/src/LYReadCFG.c b/src/LYReadCFG.c
+index 3bdc0f7..4f78b08 100644
+--- a/src/LYReadCFG.c
++++ b/src/LYReadCFG.c
+@@ -991,7 +991,7 @@ static int suffix_fun(char *value)
+     const char *encoding = NULL;
+     char *sq = NULL;
+     char *description = NULL;
+-    double q = 1.0;
++    LYFixed q = LY_ONE;
+ 
+     if ((strlen(value) < 3)
+ 	|| (NULL == (mime_type = StrChr(value, ':')))) {
+@@ -1048,14 +1048,14 @@ static int suffix_fun(char *value)
+ 	    encoding = "binary";
+     }
+     if (!sq) {
+-	q = 1.0;
++	q = LY_ONE;
+     } else {
+-	double df = strtod(sq, &p);
++	LYFixed df = LYdecimal(sq, &p, 6);
+ 
+-	if (p == sq && df <= 0.0) {
++	if (p == sq && df <= 0) {
+ 	    CTRACE((tfp, "Invalid q=%s for SUFFIX:%s, using -1.0\n",
+ 		    sq, value));
+-	    q = -1.0;
++	    q = -LY_ONE;
+ 	} else {
+ 	    q = df;
+ 	}
+@@ -1100,7 +1100,7 @@ static int system_editor_fun(char *value)
+ }
+ 
+ #define SetViewer(mime_type, viewer) \
+-    HTSetPresentation(mime_type, viewer, NULL, 1.0, 3.0, 0.0, 0L, mediaCFG)
++    HTSetPresentation(mime_type, viewer, NULL, LY_ONE, LY_UNIT(3), 0, 0L, mediaCFG)
+ 
+ static int viewer_fun(char *value)
+ {
+@@ -1977,10 +1977,10 @@ BOOL LYSetConfigValue(const char *name,
+ 
+     case CONF_TIME:
+ 	if (q->int_value != NULL) {
+-	    float ival;
++	    int ival;
+ 
+-	    if (1 == LYscanFloat(value, &ival)) {
+-		*(q->int_value) = (int) SECS2Secs(ival);
++	    if (1 == LYscanMillis(value, &ival)) {
++		*(q->int_value) = ival;
+ 	    }
+ 	}
+ 	break;
+diff --git a/src/LYStrings.c b/src/LYStrings.c
+index 591e568..f05579e 100644
+--- a/src/LYStrings.c
++++ b/src/LYStrings.c
+@@ -5443,77 +5443,89 @@ const char *LYLineeditHelpURL(void)
+     return result;
+ }
+ 
+-/*
+- * Wrapper for sscanf to ensure that lynx can "always" read a POSIX float.
+- * In some locales, the decimal point changes.
+- */
+-int LYscanFloat2(const char **source, float *result)
++/* Locale-independent finite decimal. Retain the first ten significant
++ * digits, adjust the decimal point for any exponent, then truncate toward
++ * zero. The 68k result saturates at +/-2147483647. Invalid input consumes
++ * nothing. No unbounded loop over an exponent supplied by a document. */
++int LYdecimal(const char *text, char **end, int places)
+ {
+-    int count = 0;
+-    char *temp;
+-    const char *src = *source;
+-
+-    src = LYSkipCBlanks(src);
+-    *result = 0.0;
+-    if (StrChr(src, '.') != NULL) {
+-	long frc_part = 0;
+-	float scale = 1.0;
+-
+-	if (*src != '.') {
+-	    temp = NULL;
+-	    frc_part = strtol(src, &temp, 10);
+-	    *result = (float) frc_part;
+-	    src = temp;
+-	}
+-	if (src != NULL && *src == '.') {
+-	    ++src;
+-	    if (isdigit(UCH(*src))) {
+-		temp = NULL;
+-		frc_part = strtol(src, &temp, 10);
+-		if (temp != NULL) {
+-		    int digits = (int) (temp - src);
+-
+-		    while (digits-- > 0)
+-			scale *= (float) 10.0;
+-		    *result += ((float) frc_part / scale);
+-		}
+-		src = temp;
+-	    }
+-	}
+-	if (src != NULL && *src != '\0' && StrChr(" \t+", *src) == NULL) {
+-	    char *extra = (char *) malloc(2 + strlen(src));
+-
+-	    if (extra != NULL) {
+-		extra[0] = '1';
+-		strcpy(extra + 1, src);
+-		if (sscanf(extra, "%f", &scale) == 1) {
+-		    *result *= scale;
+-		}
+-		FREE(extra);
+-		src = LYSkipCNonBlanks(src);
+-	    } else {
+-		src = NULL;
+-	    }
+-	}
+-	if (src != NULL)
+-	    count = 1;
+-    } else {
+-	count = sscanf(src, "%f", result);
+-	src = LYSkipCNonBlanks(src);
++    const char *p = text;
++    char digits[10];
++    int neg, any = 0, dot = 0, n = 0, i, v = 0;
++    long pos = places;
++    while (*p == ' ' || (*p >= '\t' && *p <= '\r'))
++        ++p;
++    neg = (*p == '-');
++    if (*p == '+' || neg)
++        ++p;
++    while ((*p >= '0' && *p <= '9') || (!dot && *p == '.')) {
++        if (*p == '.') {
++            dot = 1;
++        } else {
++            any = 1;
++            if (n || *p != '0') {
++                if (n < 10)
++                    digits[n++] = *p - '0';
++                if (!dot && pos < 1000000000L)
++                    ++pos;
++            } else if (dot && pos > -1000000000L) {
++                --pos;
++            }
++        }
++        ++p;
++    }
++    if (!any) {
++        if (end) *end = (char *)text;
++        return 0;
++    }
++    if (*p == 'e' || *p == 'E') {
++        const char *q = p + 1;
++        int minus = (*q == '-');
++        long e = 0;
++        if (*q == '+' || minus)
++            ++q;
++        if (*q >= '0' && *q <= '9') {
++            do {
++                if (e < 100000000L)
++                    e = e * 10 + (*q - '0');
++                ++q;
++            } while (*q >= '0' && *q <= '9');
++            p = q;
++            pos += minus ? -e : e;
++        }
++    }
++    if (end) *end = (char *)p;
++    if (!n || pos <= 0) return 0;
++    for (i = 0; i < pos; ++i) {
++        int d = i < n ? digits[i] : 0;
++        if (v > 214748364 || (v == 214748364 && d > 7)) {
++            v = 2147483647;
++            break;
++        }
++        v = v * 10 + d;
+     }
+-    CTRACE2(TRACE_CFG,
+-	    (tfp, "LYscanFloat \"%s\" -> %f (%s)\n",
+-	     *source, *result,
+-	     count ? "ok" : "error"));
+-    *source = src;
+-    return count;
++    return neg ? -v : v;
+ }
+ 
+-int LYscanFloat(const char *source, float *result)
++int LYscanFixed2(const char **text, LYFixed *value)
+ {
+-    const char *temp = source;
++    char *end;
++    *value = LYdecimal(*text, &end, 6);
++    if (*text == end) return 0;
++    *text = end;
++    return 1;
++}
+ 
+-    return LYscanFloat2(&temp, result);
++int LYscanFixed(const char *text, LYFixed *value)
++{
++    return LYscanFixed2(&text, value);
++}
++
++int LYscanMillis(const char *text, int *value)
++{
++    char *end;
++    *value = LYdecimal(text, &end, 3);
++    return end != text;
+ }
+ 
+ /*
+diff --git a/src/LYStrings.h b/src/LYStrings.h
+index 83fed40..7e5a421 100644
+--- a/src/LYStrings.h
++++ b/src/LYStrings.h
+@@ -5,6 +5,7 @@
+ #define LYSTRINGS_H
+ 
+ #include <LYCurses.h>
++#include <LYFixed.h>
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -67,8 +68,6 @@ extern "C" {
+ 			    int masked,
+ 			    unsigned max_cols,
+ 			    RecallType recall);
+-    extern int LYscanFloat(const char *source, float *result);
+-    extern int LYscanFloat2(const char **source, float *result);
+     extern char *LYstrsep(char **stringp,
+ 			  const char *delim);
+     extern char *LYstrstr(char *chptr,
+diff --git a/src/LYUtils.c b/src/LYUtils.c
+index 336aa4c..bb74905 100644
+--- a/src/LYUtils.c
++++ b/src/LYUtils.c
+@@ -3568,8 +3568,8 @@ static int fmt_tempname(char *result,
+ 	long get_rand = (long) lynx_rand();
+ 	long max_rand = (long) LYNX_RAND_MAX;
+ 
+-	counter = (unsigned) (((float) MAX_TEMPNAME * (float) get_rand) /
+-			      (float) max_rand + 1);
++	counter = (unsigned) (((unsigned long long) MAX_TEMPNAME * get_rand) /
++                              max_rand + 1);
+ 	/*
+ 	 * Avoid reusing a temporary name, since there are places in the code
+ 	 * which can refer to a temporary filename even after it has been

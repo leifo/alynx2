@@ -68,13 +68,24 @@ patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/markdown.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/cpu.patch"
 patch -d "$WORK/lynx2.9.3" -p1 < "$PORT/usability.patch"
 patch --batch --fuzz=0 -d "$WORK/lynx2.9.3" -p1 < "$PORT/local-reader.patch"
+case "${ALYNX_INTEGER:-1}" in
+    1) patch --batch --fuzz=0 -d "$WORK/lynx2.9.3" -p1 < "$PORT/integer.patch"
+       python3 "$ROOT/tests/alynx/check_integer.py" "$WORK/lynx2.9.3" "$build_cc"
+       mathlib=; arithmetic=integer ;;
+    0) mathlib=-lm; arithmetic=float ;;
+    *) echo "ALYNX_INTEGER must be 0 or 1" >&2; exit 1 ;;
+esac
 cp "$PORT/HTMarkdown.c" "$WORK/lynx2.9.3/src/"
 mkdir "$WORK/lynx" "$WORK/include"
 cp "$WORK/md4c-0.6.0/src/"*.h "$WORK/include/"
 cp gcc/alynx_version.h "$PORT/include/curses.h" src_alynx/src/LYWebSearch.h "$WORK/include/"
 # Keep the front end, document readers, Lynx and linked runtime on one CPU baseline.
-cpu=68000
-flags="-mcrt=clib2 -m$cpu"
+cpu=${ALYNX_CPU:-68000}
+case "$cpu" in
+    68000) flags="-mcrt=clib2 -m68000" ;;
+    68060) flags="-mcrt=clib2 -m68060 -mtune=68060 -msoft-float" ;;
+    *) echo "ALYNX_CPU must be 68000 or 68060" >&2; exit 1 ;;
+esac
 # Keep Intuition/Curses, the Amiga version tag and the network exit hook
 # out of LTO. See optimization.md for the failures and measurements.
 make -j"$jobs" -f Makefile.gcc -f - CPU="$cpu" BUILD="$WORK/ui" \
@@ -118,7 +129,7 @@ cat >> lynx_cfg.h <<'EOF'
 #define HAVE_NAPMS 1
 #define ALYNX_293 1
 EOF
-sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_network.o $WORK/ui/native_xfd.o $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o $WORK/ui/md4c-html.o $WORK/ui/md4c.o $WORK/ui/entity.o -lunix -lnet -lm" makefile
+sed -i "/^LIBS[[:space:]]*=/c\\LIBS = $WORK/ui/native_network.o $WORK/ui/native_xfd.o $WORK/ui/native_io.o $WORK/ui/browser/LYWebSearch.o $WORK/ui/libcurses-alynx.a $WORK/ui/amms-disabled.o $WORK/ui/md4c-html.o $WORK/ui/md4c.o $WORK/ui/entity.o -lunix -lnet $mathlib" makefile
 # Apply LTO only to target code after configure has run its feature tests.
 # Lynx passes CFLAGS and LY_CFLAGS on recursive make command lines.
 cat >> makefile <<EOF
@@ -149,7 +160,11 @@ cp -R "$WORK/lynx2.9.3/lynx_help/"*.html "$WORK/lynx2.9.3/lynx_help/keystrokes" 
 sed 's/Lynx 2.5 User Guide/Lynx 2.9.3 User Guide/' "$ROOT/src_alynx/distr/ALynx/lynx_help/alynx_help.html" > "$pkg/lynx_help/alynx_help.html"
 printf 'Build %s (%s)\nhttps://github.com/leifo/alynx2/tree/%s\n' "$commit" "$date" "$commit" > "$pkg/BUILD.txt"
 
+printf 'CPU %s, %s, 16 KiB file reads\n' "$cpu" "$arithmetic" >> "$pkg/BUILD.txt"
 archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$commit.zip"
+if [ "$cpu" != 68000 ] || [ "$arithmetic" != integer ]; then
+    archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$cpu-$arithmetic-$commit.zip"
+fi
 (cd "$pkg" && zip -q -r "$work/$archive" .)
 cp "$work/$archive" "$build_root/"
 printf 'Distro: %s\nZIP: %s\n' "$pkg" "$build_root/$archive"

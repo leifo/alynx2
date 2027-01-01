@@ -3,7 +3,8 @@ ALynx 2 - Lynx 2.9.3 Intuition test for AmigaOS 3 / WinUAE
 
 Unpack into a NEW drawer. Keep ALynx, lynx.cfg and lynx_help together.
 Do not replace an older installation. This is a separate test build.
-Use AmigaOS 3.0+, 68000+ and Fast RAM. For WinUAE start with 2 MiB Chip
+Check BUILD.txt for the CPU target. The 68060 build requires a 68060.
+Use AmigaOS 3.0+ and Fast RAM. For WinUAE start with 2 MiB Chip
 and 8 MiB Fast RAM. Start the local tests with UAE socket emulation
 disabled and no TCP/IP stack running. For online use enable emulation
 or start a stack providing bsdsocket.library V3+. HTTPS also needs

@@ -73,6 +73,19 @@ CSV files or binaries are imported. The sources are compiled as code. The tests
 reject missing or ambiguous reader boundaries. If the port's patch order or
 function layout changes, update `conftest.py` alongside it.
 
+## 68k integer tests
+
+Each integer build runs 36 assertions on the decimal, rate and KiB
+helpers in the fully patched sources. To rerun them separately, use
+
+    python3 tests/alynx/check_integer.py /path/to/work.X/lynx2.9.3
+
+The packaged browser tests use the CPU and arithmetic recorded in BUILD.txt.
+They include a round trip through HTTP Accept quality values, exponent
+notation in a delay, a fractional suffix weight, actual DOS read sizes and
+a CR-only Guide spanning multiple refills. See the [smoke test instructions](../ports/lynx-2.9.3/README.md).
+The external AmiSSL runtime requires its own system math libraries.
+
 ## Extending the suite
 
 Add a `TEST(Group, Name)` to an existing C file in `alynx/`, or register a

@@ -53,6 +53,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(400, "Unexpected User-Agent")
             else:
                 self.send_page()
+        elif self.path == "/quality":
+            media = ",".join(self.headers.get_all("Accept", []))
+            if ("application/x-regression;q=0.375;mxb=16384" not in media or
+                    "application/x-small;q=0.001" not in media):
+                self.send_error(400, "Incorrect MIME quality or size")
+            else:
+                self.send_page()
         elif self.path == "/fixture":
             self.send_page()
         else:
@@ -218,7 +225,10 @@ def main():
     if b"\0$VER: ALynx " not in (args.package / "ALynx").read_bytes():
         raise SystemExit("Missing AmigaDOS $VER tag in ALynx")
     print("PASS: AmigaDOS $VER tag in the packaged executable")
-    for cpu in ("68000", "68020"):
+    info = (args.package / "BUILD.txt").read_text() if (args.package / "BUILD.txt").exists() else ""
+    # vamos supports 040 emulation for the soft-float 060 build.
+    cpus = ("68040",) if "CPU 68060" in info else ("68000", "68020")
+    for cpu in cpus:
         print(f"Testing the same ALynx executable on {cpu}")
         test_cpu(args, cpu)
 
@@ -241,6 +251,17 @@ def test_cpu(args, cpu):
             "-V", f"PKG:{work}", "-a", "PROGDIR:PKG:", "-a", "T:PKG:", "--", "PKG:ALynx",
         ]
 
+        # The installed OS3 AmiSSL runtime opens its own IEEE libraries.
+        # Disable them for the browser-only checks, including plain HTTP.
+        tls_cmd = cmd.copy()
+        info = args.package / "BUILD.txt"
+        if info.exists() and ", integer," in info.read_text():
+            image = (work / "ALynx").read_bytes().lower()
+            for lib in ("mathieeesingbas", "mathieeedoubbas", "mathieeedoubtrans"):
+                if (lib + ".library").encode() in image:
+                    raise SystemExit(f"Integer binary still imports {lib}")
+                cmd[1:1] = ["-O", lib + ".library=mode:off"]
+            print("PASS: integer executable has no IEEE library imports")
         online = cmd
         cmd = online[:-2] + ["-O", "bsdsocket.library=mode:off", "-l", "libmgr:info",
                              *online[-2:]]
@@ -256,6 +277,35 @@ def test_cpu(args, cpu):
             raise SystemExit("Local homepage was not used")
         if "Display Test" not in invoke(cmd, *command, "PKG:TestDisplay.html"):
             raise SystemExit("Explicit DOS file did not override the homepage")
+        # Cross two refills. Check DOS calls, not just the fread size.
+        line = b"1234567890" * 6 + b"\n"
+        (work / "buffered.txt").write_bytes(line * 550 + b"tail-ok\n")
+        traced = cmd[:-2] + ["-l", "dos:info", *cmd[-2:]]
+        traced += ["-dump", "-nolist", "PKG:buffered.txt"]
+        result = subprocess.run(traced, capture_output=True, timeout=30, check=True)
+        reads = [r for r in result.stderr.splitlines() if b"Read(" in r and b"buffered.txt" in r]
+        if sum(b", 16384)" in r for r in reads) < 3:
+            raise SystemExit(f"Expected 16 KiB DOS reads, got {reads[:4]}")
+        if result.stdout.count(line.rstrip()) != 550 or b"tail-ok" not in result.stdout:
+            raise SystemExit("Data missing across 16 KiB refills")
+        print("PASS: 16 KiB DOS refills, complete text and short final block")
+
+        (work / "numeric.cfg").write_text(
+            "HTTP_PROTOCOL:1.1\nCHARACTER_SET:iso-8859-1\nGLOBAL_MAILCAP:/PKG/test.cap\nPREFERRED_MEDIA_TYPES:all\n"
+            "SUFFIX:.tst:text/html:8bit:0.75\n", encoding="ascii")
+        (work / "test.cap").write_text(
+            "application/x-regression; echo %s; q=0.375; mxb=16384\n"
+            "application/x-small; echo %s; q=0.00001\n", encoding="ascii")
+        (work / "sample.tst").write_bytes(b"<p>abc<b>def</b>ghi</p>")
+        numeric = ["-cfg=PROGDIR:numeric.cfg"]
+        if "abcdefghi" not in invoke(cmd, *numeric, "-dump", "PKG:sample.tst"):
+            raise SystemExit("Custom suffix with fractional quality was not applied")
+        for value, expected in (("1.234", "1.234"), ("2.57e-1", "0.257")):
+            help_text = invoke(cmd, "-delay=" + value, "-help")
+            if not any("-delay=NNN" in ln and "(" + expected + ")" in ln
+                       for ln in help_text.splitlines()):
+                raise SystemExit(f"Incorrect delay for {value}")
+        print("PASS: decimal delays, exponent notation and SUFFIX quality")
         guide = invoke(cmd, "-dump", "PROGDIR:TestGuide")
         if "TestGuide?node=chapter" not in guide or "Selected chapter" in guide:
             raise SystemExit("Guide detection or node isolation failed")
@@ -279,6 +329,13 @@ def test_cpu(args, cpu):
             node = invoke(cmd, "-dump", f"file://localhost/PKG/{name}?node=programmer")
             if "Große Grüße" not in node:
                 raise SystemExit(f"Wrong Guide node or charset: {node!r}")
+        # Exercise the CR lookahead rewind and a node beyond several refills.
+        data = (b'@database "Large"\r@node MAIN "Index"\r' + b"body\r" * 7000 +
+                b'@endnode\r@node final "Last"\rSelected tail node\r@endnode')
+        (work / "large.guide").write_bytes(data)
+        node = invoke(cmd, "-dump", "file://localhost/PKG/large.guide?node=final")
+        if "Selected tail node" not in node or "body" in node:
+            raise SystemExit("CR-only Guide position drift")
         print("PASS: Latin-1 and UTF-8 AmigaGuide headings, body, labels and linked nodes")
         doc = invoke(cmd, "-dump", "PKG:Test.doc")
         if doc.count("#autodoc-1") != 2 or doc.count("#autodoc-2") != 1:
@@ -325,6 +382,8 @@ def test_cpu(args, cpu):
         cmd = online
         with serve() as port:
             base = f"http://127.0.0.1:{port}/"
+            render(cmd + numeric, base + "quality")
+            print("PASS: HTTP Accept with fractional q, minimum q and maxbytes")
             for path in ("manual", "manual.md?test=1"):
                 if base + "next.md" not in invoke(cmd, "-dump", base + path):
                     raise SystemExit(f"HTTP Markdown failed for {path}")
@@ -334,7 +393,7 @@ def test_cpu(args, cpu):
                 print("PASS: HTTP redirect to HTTPS refused on 68000")
             else:
                 invoke(cmd, "-dump", base.replace("http:", "https:"), error="HTTPS requires AmiSSL.")
-                print("PASS: missing AmiSSL reports an error on 68020")
+                print(f"PASS: missing AmiSSL reports an error on {cpu}")
             render(cmd, base + "agent")
             render(cmd + ["-useragent=CustomAgent/1.0"], base + "override")
             print("PASS: ALynx User-Agent and command-line override")
@@ -342,7 +401,7 @@ def test_cpu(args, cpu):
             render(cmd, f"http://127.0.0.1:{port}/form", post=True)
         print("PASS: HTTP/1.1 GET and POST via bsdsocket.library, redirect, and MIME charset")
         if args.amissl_runtime and cpu == "68020":
-            test_tls(cmd, work, args.amissl_runtime)
+            test_tls(tls_cmd, work, args.amissl_runtime)
 
 
 if __name__ == "__main__":

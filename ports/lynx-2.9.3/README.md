@@ -123,11 +123,42 @@ For an offline build, put all three archives (MD4C as `v0.6.0`) in
 directory and ZIP path. It creates a fresh work directory for each build.
 The optional first argument replaces the default output directory.
 
+## Reader and arithmetic profiles
+
+The default GCC build targets the 68000 and uses the INT1 fixed-point
+changes. Set ALYNX_CPU=68060 for a tuned soft-float 060 build. Set
+ALYNX_INTEGER=0 to compare either target with the previous arithmetic.
+The same file and Guide changes apply to both settings. See BUILD.txt in
+the package for the selected CPU and arithmetic.
+
+    ALYNX_CPU=68060 sh ports/lynx-2.9.3/build.sh
+    ALYNX_INTEGER=0 sh ports/lynx-2.9.3/build.sh
+
+Sequential local documents use a 16 KiB stdio buffer in clib2. WarpOS uses
+32 KiB. Both ports request the buffer before the first probe and let libc
+manage its lifetime. Parser and network blocks remain 4 KiB. AmigaGuide
+counts successful byte reads locally and resets its position only after
+a successful seek. The lookahead for classic CR line endings is covered
+by file and memory tests.
+
+The 68k patch represents MIME quality and conversion time in millionths
+and configuration delays in milliseconds. Non-representable fractions are
+truncated toward zero. It uses wide intermediates for transfer rates and
+progress. Neither integer executable imports the three IEEE math libraries.
+The external AmiSSL 6.2 OS3 runtime still opens IEEE libraries for HTTPS.
+Keep the system libraries installed. WarpOS keeps its own arithmetic.
+
+Bench 0.2 RunAll on one A4000/060 measured 5.18% more time per round
+for INT1 with 68000 code and 0.69% less with 68060 code. These results
+apply to the benchmark binaries. The main benefits of the integer profile
+are smaller executables and fewer startup dependencies. The selectable
+float profile makes the performance tradeoff easy to recheck.
+
 ## Integration
 
 - The build stages the upstream sources, AmigaGuide and AutoDoc readers.
   It applies the clib2, AmiSSL, Intuition, network, XFD, Guide charset,
-  Markdown, CPU and usability patches.
+  Markdown, CPU, usability and local-reader patches, then the optional integer patch.
   The legacy browser sources remain separate.
 - The display adapter handles GadTools events, ASL file and screen mode
   requesters, clipboard, scrollers, edge navigation and the title bar.
@@ -189,10 +220,15 @@ Both runtime options are optional. Local tests disable bsdsocket.library
 and check the library manager log for open attempts. With XFD installed
 the suite generates PP20 fixtures and verifies that inputs stay intact.
 
-The checks run one executable on 68000 and 68020 and cover version, 4 KiB initial shell
+The default binary runs in 68000 and 68020 modes. The tuned 68060 binary runs
+in vamos 68040 mode. Tests cover version, a 4 KiB initial shell
 stack, HTML and UTF-8 input, DOS paths, homepage, Guide nodes, AutoDoc
 links, local and HTTP Markdown, HTTP redirects, GET and POST. TLS checks include a missing runtime,
 untrusted certificate, mismatched host and successful verified requests.
+With an integer binary, the local and HTTP tests disable all three IEEE
+libraries. The optional TLS test runs with AmiSSL's normal dependencies.
+The suite checks actual 16 KiB DOS reads, CR-only Guide node selection,
+decimal delays, fractional suffix weights and the HTTP Accept header.
 
 ## Scope of this test build
 
