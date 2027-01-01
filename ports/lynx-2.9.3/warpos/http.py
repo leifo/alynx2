@@ -6,6 +6,7 @@ def edit(file,*changes):
   assert a in s,a
   s=s.replace(a,b)
  p.write_text(s,'latin1')
+edit('inc/native_lynx.h', ('#define ALYNX_NATIVE_LYNX_H', '#define ALYNX_NATIVE_LYNX_H\n#define ALYNX_PPC_BOOKMARKS 1'))
 edit('www/HTFormat.c',('#ifndef ALYNX_LOCAL','#if 1 /* PPC HTTP */'))
 edit('www/HTAccess.c',('#ifdef ALYNX_LOCAL\n    HTRegisterProtocol(&HTFile);','#ifdef ALYNX_LOCAL\n    HTRegisterProtocol(&HTFile);\n    HTRegisterProtocol(&HTTP);\n    HTRegisterProtocol(&HTTPS);'))
 edit('www/www_tcp.h',('#endif /* TCP_H */','#ifdef WOS_SOCKETS\n#include <wosnet.h>\n#endif\n#endif /* TCP_H */'))

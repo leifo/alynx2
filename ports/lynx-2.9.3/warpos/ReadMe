@@ -23,6 +23,17 @@ Bei HTML muessen die Umlaute und "Text after script." erscheinen.
 "SCRIPT MUST STAY HIDDEN" darf nicht auftauchen. Anschliessend folgen
 Markdown, Guide und AutoDoc. CheckPPC ruft keine Website auf.
 
+Lesezeichen
+-----------
+  ALynxPPC TestDisplay.html
+
+RAmiga+A, dann D fuer das Dokument und Return fuer den Titel.
+Mit Q beenden und neu starten. Den Eintrag unter Bookmarks aufrufen.
+RAmiga+V zeigt die Liste. Mit r den markierten Eintrag entfernen.
+Ohne HOME liegt lynx_bookmarks.html in PROGDIR: neben dem Programm.
+Ein gesetztes HOME hat Vorrang. Alte Listen in T: bei Bedarf vor
+dem Neustart sichern. Vorhandene Dateien nicht ueberschreiben.
+
 Fenster und Farben
 ------------------
   Unter Settings > Colour Scheme stehen ALynx, Dark ANSI und Use WB
@@ -69,8 +80,7 @@ betrifft die 68k-Seite. Kein AltiVec erforderlich.
 Die Ausgabe wird gesammelt und pro Block an den 68k uebergeben.
 -wosprobe prueft die Bruecke. Bei Grafikproblemen -wosdirect testen.
 -wosstats gibt beim Beenden die Zahl der Bloecke und Fehler aus.
-Kein XFD, keine Verzeichnisansicht, kein Schreiben von Lesezeichen
-oder Homepage. Die 8-Bit-Pruefung erfolgt nach der ASL-Auswahl.
+Kein XFD, keine Verzeichnisansicht, kein Speichern der Homepage. Die 8-Bit-Pruefung erfolgt nach der ASL-Auswahl.
 Die Testdateien und die Konfiguration im Ordner belassen.
 
 Tests mit CPU-Emulation und nachgebildeten Systemdiensten bestanden.

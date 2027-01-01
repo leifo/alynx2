@@ -191,8 +191,7 @@ static void native_bookmarks(void)
     bookmarks_dirty = 0;
     LYStrNCpy(last_page, page, sizeof(last_page) - 1);
     limit = NativeBookmarkLimit();
-    if (limit && !LYValidate && *page) {
-        LYAddPathToHome(path, sizeof(path), page);
+    if (limit && !LYValidate && *page && NativeBookmarkPath(path, sizeof(path), page)) {
         fp = fopen(path, TXT_R);
         if (fp) {
             items = calloc(1, sizeof(*items));

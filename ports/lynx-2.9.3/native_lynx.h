@@ -6,6 +6,7 @@ const char *NativeDocumentTitle(HTParentAnchor *anchor, const char **guide, cons
 extern char NativeStartfile[2048];
 extern int NativeImplicitHome;
 void NativeFileURL(char **target, const char *path);
+int NativeBookmarkPath(char *out, int size, const char *page);
 int NativePath(const char *name, char *out, int size);
 const char *NativeHoverURL(int i);
 void NativeStyleLink(int i, int selected);

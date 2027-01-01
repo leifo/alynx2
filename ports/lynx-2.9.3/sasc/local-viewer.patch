@@ -152,8 +152,8 @@
  void save_bookmark_link(const char *address,
  			const char *title)
  {
-+#ifdef ALYNX_LOCAL
-+    /* The test viewer must not rewrite existing bookmarks via ftruncate. */
++#if defined(ALYNX_LOCAL) && !defined(ALYNX_PPC_BOOKMARKS)
++    /* The offline SAS/C test viewer remains read-only. */
 +    (void) address;
 +    (void) title;
 +    HTAlert("Saving bookmarks is disabled in this offline test.");
@@ -173,7 +173,7 @@
  void remove_bookmark_link(int cur,
  			  char *cur_bookmark_page)
  {
-+#ifdef ALYNX_LOCAL
++#if defined(ALYNX_LOCAL) && !defined(ALYNX_PPC_BOOKMARKS)
 +    (void) cur;
 +    (void) cur_bookmark_page;
 +    HTAlert("Deleting bookmarks is disabled in this offline test.");
@@ -181,14 +181,12 @@
      FILE *fp, *nfp;
      char *buf = NULL;
      int n;
-@@ -977,6 +989,7 @@
-     } else {
- 	(void) LYRemoveTemp(newfile);
+@@ -1032,4 +1044,5 @@
      }
+ #endif
 +#endif
  }
  
- /*
 --- a/src/LYCurses.c
 +++ b/src/LYCurses.c
 @@ -2184,8 +2184,8 @@

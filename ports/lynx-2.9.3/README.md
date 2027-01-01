@@ -52,17 +52,20 @@ In Intuition, **Bookmarks > Add Bookmark...** (RAmiga+A) invokes Lynx's
 usual `a` command. When prompted, choose D for the document or L for
 the selected link, then confirm the title. **View Bookmarks** (RAmiga+V
 or plain `v`) opens the full list. Select a link there and press `r` to
-remove it. The WarpOS and offline SAS/C readers are read-only.
+remove it. Both ALynx and ALynxPPC can save and remove bookmarks. The offline
+SAS/C viewer remains read-only.
 
 The menu shows the first entries of the active Lynx HTML bookmark file
 in file order, up to the space available on the screen. Only the labels
 are shortened. Additions and deletions refresh the menu. Use View
 Bookmarks to refresh it after editing the file externally.
 
-The 68k browser uses Lynx's existing HOME directory. Without a usable
-HOME it falls back to **T:lynx_bookmarks.html**, normally in RAM.
-Set HOME to a persistent drawer before launching to keep bookmarks
-across reboots. Save Settings does not copy or move this file.
+With HOME unset or empty, both browsers use **PROGDIR:lynx_bookmarks.html**
+beside the executable. A configured HOME takes precedence. For one shared
+list, put both executables in the same drawer or set HOME to the same
+writable drawer. Save Settings does not affect bookmarks. If you have an
+older file in T:, copy it to the new location before rebooting. Check for
+an existing list there first. ALynx never migrates or merges lists on startup.
 
 ## Window position and size
 

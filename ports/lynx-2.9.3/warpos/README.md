@@ -10,8 +10,14 @@ Sequential local files request 32 KiB, parser and socket blocks remain
 The program runs on AmigaOS 3 with WarpOS. It does not need AltiVec.
 Local documents work without a TCP/IP stack. HTTP requires bsdsocket.library.
 HTTPS is rejected without a cleartext fallback. Use the 68k ALynx build
-for AmiSSL, FTP or XFD. Directory listings and writing bookmarks or
-the homepage are not available in this PPC port.
+for AmiSSL, FTP or XFD. Directory listings and saving the homepage are
+not available in this PPC port.
+
+The HTTP browser can add, view and delete bookmarks. It uses
+`PROGDIR:lynx_bookmarks.html` unless HOME is set to a non-empty value.
+Updates use a sibling temporary file and an AmigaDOS rename with rollback.
+The linked PPC regression test covers first write, append, multi-block
+copy, URL resolution, forced rename failure and deletion.
 
 ## Build on Linux x86-64
 

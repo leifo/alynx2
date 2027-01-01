@@ -158,7 +158,7 @@ static const struct NewMenu primary_menu[] = {
     {NM_ITEM, "Search...", "S", 0, 0, ACTION(NATIVE_SEARCH)},
 #ifdef ALYNX_293
     {NM_TITLE, "Bookmarks", NULL, 0, 0, NULL},
-#ifdef ALYNX_LOCAL
+#if defined(ALYNX_LOCAL) && !defined(ALYNX_PPC_BOOKMARKS)
     {NM_ITEM, "Add Bookmark...", "A", NM_ITEMDISABLED, 0, ACTION(NATIVE_ADD_BOOKMARK)},
 #else
     {NM_ITEM, "Add Bookmark...", "A", 0, 0, ACTION(NATIVE_ADD_BOOKMARK)},

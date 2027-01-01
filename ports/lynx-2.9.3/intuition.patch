@@ -766,3 +766,102 @@ index 35a4ad8..ade20b4 100644
  	LYClean$o LYShowInfo$o LYEdit$o LYStrings$o LYMail$o \
  	HTAlert$o GridText$o LYGetFile$o LYMain$o LYMainLoop$o \
  	LYCurses$o LYBookmark$o LYmktime$o LYUtils$o LYOptions$o \
+--- a/src/LYBookmark.c
++++ b/src/LYBookmark.c
+@@ -28,0 +29 @@
++#include <native_bookmarks.inc>
+@@ -115,3 +116,4 @@
+-    LYAddPathToHome(filename_buffer,
+-		    sizeof(filename_buffer),
+-		    BookmarkPage);
++    if (!NativeBookmarkPath(filename_buffer, sizeof(filename_buffer), BookmarkPage)) {
++        HTAlert(BOOKMARK_OPEN_FAILED);
++        return "";
++    }
+@@ -138 +140 @@
+-	    LYLocalFileToURL(URL, filename_buffer);
++	    NativeFileURL(URL, filename_buffer);
+@@ -377,0 +380,3 @@
++#ifdef ALYNX_PPC_BOOKMARKS
++    struct BookmarkEdit edit;
++#endif
+@@ -500,3 +505,4 @@
+-	LYAddPathToHome(filename_buffer,
+-			sizeof(filename_buffer),
+-			BookmarkPage);
++	if (!NativeBookmarkPath(filename_buffer, sizeof(filename_buffer), BookmarkPage)) {
++            HTAlert(BOOKMARK_OPEN_FAILED);
++            goto bookmark_cleanup;
++        }
+@@ -506 +512,6 @@
+-    if ((fp = fopen(filename_buffer, (first_time ? TXT_W : "r+"))) == NULL) {
++#ifdef ALYNX_PPC_BOOKMARKS
++    fp = first_time ? bookmark_begin(&edit, filename_buffer, 0) : fopen(filename_buffer, "rb");
++#else
++    fp = fopen(filename_buffer, (first_time ? TXT_W : "r+"));
++#endif
++    if (!fp) {
+@@ -627,0 +639,8 @@
++#ifdef ALYNX_PPC_BOOKMARKS
++        fp = bookmark_prefix(&edit, filename_buffer, fp, limit_Edit);
++        if (!fp) {
++            FREE(trailing_tag);
++            HTAlert(BOOKMARK_OPEN_FAILED);
++            goto bookmark_cleanup;
++        }
++#endif
+@@ -694,0 +714,6 @@
++#ifdef ALYNX_PPC_BOOKMARKS
++    if (!bookmark_commit(&edit, fp, filename_buffer)) {
++        HTAlert(BOOKMARK_OPEN_FAILED);
++        goto bookmark_cleanup;
++    }
++#else
+@@ -700,0 +726 @@
++#endif
+@@ -766,0 +793,3 @@
++#ifdef ALYNX_PPC_BOOKMARKS
++    struct BookmarkEdit edit;
++#else
+@@ -767,0 +797 @@
++#endif
+@@ -773,3 +803,4 @@
+-    LYAddPathToHome(filename_buffer,
+-		    sizeof(filename_buffer),
+-		    cur_bookmark_page);
++    if (!NativeBookmarkPath(filename_buffer, sizeof(filename_buffer), cur_bookmark_page)) {
++        HTAlert(BOOKMARK_OPEN_FAILED_FOR_DEL);
++        return;
++    }
+@@ -783 +814,9 @@
+-    LYAddPathToHome(homepath, sizeof(homepath), "");
++#ifdef ALYNX_PPC_BOOKMARKS
++    nfp = bookmark_begin(&edit, filename_buffer, 1);
++    if (!nfp) {
++        LYCloseInput(fp);
++        HTAlert(BOOKSCRA_OPEN_FAILED_FOR_DEL);
++        return;
++    }
++#else
++    NativeBookmarkPath(homepath, sizeof(homepath), "");
+@@ -802,0 +842 @@
++#endif
+@@ -850,0 +891,16 @@
++#ifdef ALYNX_PPC_BOOKMARKS
++    FREE(buf);
++    if (ferror(fp) || !feof(fp))
++        goto failure;
++    LYCloseInput(fp);
++    if (!bookmark_commit(&edit, nfp, filename_buffer))
++        HTAlert(BOOKMARK_DEL_FAILED);
++    return;
++
++  failure:
++    FREE(buf);
++    LYCloseInput(fp);
++    fclose(nfp);
++    remove(edit.staging);
++    HTAlert(BOOKMARK_DEL_FAILED);
++#else
+@@ -979,0 +1036 @@
++#endif
