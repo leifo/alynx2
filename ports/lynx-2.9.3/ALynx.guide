@@ -1,11 +1,11 @@
 @database ALynx.guide
-@remark $VER: ALynx.guide 2.1 (01.01.2027) RC1
-@remark ALynx 2.1 RC1 - AmigaOS 3, 68k edition
+@remark $VER: ALynx.guide 2.0 (01.01.2027) RC1
+@remark ALynx 2.0 RC1 - AmigaOS 3, 68k edition
 @index INDEX
 
-@node MAIN "ALynx 2.1 RC1 - User Guide"
+@node MAIN "ALynx 2.0 RC1 - User Guide"
 @next WELCOME
-  @{b}ALynx 2.1 RC1@{ub}   Back to the roots. Back on the web.
+  @{b}ALynx 2.0 RC1@{ub}   Back to the roots. Back on the web.
 
   @{" 1  Welcome & History" LINK WELCOME}
   @{" 2  Requirements" LINK NEEDS}
@@ -39,7 +39,7 @@ AmigaGuide format or search Aminet for a utility. The same
 keys take you from one link to the next in all three.
 
 This edition pairs Lynx 2.9.3 with a native Intuition interface.
-The first ALynx 2 release used the older Lynx 2.4-FM core.
+The ALynx 2 pre-release used the older Lynx 2.4-FM core.
 
 New to ALynx? Try the @{"offline tour" LINK START}. If you already know
 Lynx, go straight to the @{"Amiga shortcuts" LINK MENUS}.
@@ -81,25 +81,26 @@ MultiView can read this guide even when ALynx is not running.
 
 1. Create a drawer, for example Work:Internet/ALynx2.
 2. Unpack the distribution ZIP there, keeping all subdrawers.
-3. Check that ALynx, lynx.cfg and lynx_help are together.
+3. Keep Docs, Licenses and Tests beside ALynx and lynx.cfg.
 4. Open an AmigaShell and type
 
      CD Work:Internet/ALynx2
-     ALynx TestDisplay.html
+     ALynx Tests/TestDisplay.html
 
 No Installer script or change to S:User-Startup is needed.
 You can move the whole drawer later.
 
 @{b}Updating@{ub}
 
-Unpack into a new drawer. Copy your settings into lynx.cfg.
-If HOME is unset, copy your old lynx_bookmarks.html beside
-ALynx before starting it. If HOME points to a drawer, ALynx
-uses its list directly. Back up your list first.
+Back up lynx.cfg and lynx_bookmarks.html before unpacking.
+Use a new drawer. Transfer your settings into the new lynx.cfg.
+If HOME is unset, replace the supplied lynx_bookmarks.html
+with your old list. Otherwise ALynx uses the list in HOME.
 
 Both copies share @{"saved preferences" LINK PREFS}. The ZIP contains
 @{"starter bookmarks" LINK BOOKMARKS} and a standalone HTML edition
-of this manual, ALynx-Guide.html.
+of this manual, Docs/ALynx-Guide.html. For our tests on an
+Amiga 4000, see Docs/Compilers.md under Project > Help.
 @endnode
 
 @node START "4. Getting Started"
@@ -108,7 +109,7 @@ of this manual, ALynx-Guide.html.
 @next SHELL
 @{b}Your first trip needs no network@{ub}
 
-From the ALynx drawer, type    ALynx TestDisplay.html
+From the ALynx drawer, type    ALynx Tests/TestDisplay.html
 
 1. Click "Open the second local page". You should see
    "ALynx link target". Click Back, then Next, then Back.
@@ -135,21 +136,23 @@ closes ALynx. See also @{"Starting from the Shell" LINK SHELL}.
   ALynx
   ALynx -book
   ALynx https://example.com/
-  ALynx -term=window TestDisplay.html
+  ALynx -term=window Tests/TestDisplay.html
   ALynx -term=screen "Work:Docs/My Manual.guide"
-  ALynx -term=screen=YourScreen Test.doc
-  ALynx -term=ansi TestDisplay.html
+  ALynx -term=screen=YourScreen Tests/Test.doc
+  ALynx -term=ansi Tests/TestDisplay.html
 
 Replace YourScreen with the name of an open public screen.
 Use quotes around names with spaces. An explicit filename or
 URL takes priority over your homepage.
+In ANSI mode, wait for a pending network operation to finish.
+The Z key cannot interrupt it in this 68k build.
 
-  ALynx -dump -nolist TestDisplay.html >RAM:page.txt
+  ALynx -dump -nolist Tests/TestDisplay.html >RAM:page.txt
   ALynx -version
 
 The first command writes a plain text copy to RAM:. The second
 reports the browser core version. For the ALynx build ID,
-choose Project > About or read BUILD.txt.
+choose Project > About or read Docs/BUILD.txt.
 @endnode
 
 @node DISPLAY "5. Workbench, Own Screen & Public Screens"
@@ -163,8 +166,8 @@ Right Amiga + 2   Own Screen
 Right Amiga + 3   Public Screen
 
 On a fresh setup, ALynx opens its own screen. To pick a mode,
-go to Settings > Display Settings. Clone Workbench Mode starts
-checked. It uses the Workbench display mode for a separate
+go to Settings > Display Settings. The third item, Clone
+Workbench Mode, starts checked. It uses the Workbench display mode for a separate
 ALynx screen. Choosing a mode yourself turns cloning off.
 
 Only 8-bit Modes includes lower depths. Clear it to list deeper
@@ -182,7 +185,7 @@ named public screens have separate layouts. Display Settings
 > Reset Window restores the standard size and position.
 
 Settings > Colour Scheme offers ALynx, Dark ANSI and Use WB
-Palette. Try TestMarkdown.md on an eight-colour Own Screen.
+Palette. Try Tests/TestMarkdown.md on an eight-colour Own Screen.
 ALynx uses dark red headings and salmon search matches.
 Dark ANSI uses cyan links and an amber selection on black.
 On a shared screen, ALynx leaves the host palette intact.
@@ -198,7 +201,9 @@ On a shared screen, ALynx leaves the host palette intact.
 
   Navigate    B   Back               N   Next
               R   Reload             H   Home
-              G   Go to URL          C   Copy Link Address
+              G   Go to URL
+              C   Copy Document Address
+              L   Copy Link Address
               F   Find in Page       S   Search
 
   Bookmarks   A   Add Bookmark       V   View Bookmarks
@@ -209,8 +214,9 @@ On a shared screen, ALynx leaves the host palette intact.
 Next retraces a Back step. Opening a different link starts a
 new path. Reload asks for a fresh copy of the current page.
 
-To reuse a link, select it, press Right Amiga + C, then
-Right Amiga + G. Click Paste in the requester.
+Press Right Amiga + C for the current page address or
+Right Amiga + L for the selected link. Press Right Amiga + G
+and click Paste to use the copied address.
 
 @{"Cursor keys and keypad" LINK KEYS}   @{"Bookmarks" LINK BOOKMARKS}   @{"Displays" LINK DISPLAY}
 @endnode
@@ -251,8 +257,8 @@ to go Back. Slide away before releasing to cancel.
 @{b}Your first list@{ub}
 
 Open Bookmarks or press Right Amiga + V to see all entries.
-A fresh list contains DuckDuckGo Lite, amigascne.org, German
-Wikipedia, Aminet, the Amiga Hardware Database and a1k.org.
+The supplied list contains Example Domain, DuckDuckGo Lite
+and a1k.org. It is an ordinary HTML file.
 These are web links. Opening the list itself works offline.
 
   ALynx -book
@@ -272,8 +278,8 @@ Changes take effect immediately without Save Settings.
 
 ALynx uses lynx_bookmarks.html in the HOME drawer, or in
 PROGDIR: beside ALynx if HOME is empty or unset. The drawer
-must be writable to save changes. On first use ALynx copies
-DefaultBookmarks.html only if your list does not exist.
+must be writable to save changes. ALynx does not populate
+your list from the search settings.
 Removing an entry keeps it removed on the next launch.
 Changing SEARCH entries later leaves your list untouched.
 
@@ -360,9 +366,9 @@ drawer on first use and remembers your last selection.
 @next GUIDES
 @{b}Try the supplied examples@{ub}
 
-Open TestMarkdown.md. Follow a link in its contents, then
+Open Tests/TestMarkdown.md. Follow a link in its contents, then
 use Back. Try a link to another local file. Resize a window
-to see the text reflow. For a longer example open version.md.
+to see the text reflow. For a longer example open Docs/version.md.
 
 ALynx recognises .md and .markdown files and Markdown web
 responses. It displays headings, emphasis, links, lists,
@@ -381,7 +387,7 @@ title bar and the current node title on the right.
 
 ALynx displays one node at a time, starting with MAIN or the
 first available node. A guide can also be recognised by its
-database header. Try TestGuide, which has no .guide suffix.
+database header. Try Tests/TestGuide, which has no .guide suffix.
 
 Back retraces the chapters you visited. From the first one
 it takes you back to the document you were reading before.
@@ -397,7 +403,7 @@ start MultiView and select ALynx.guide in its file requester.
 @next XFD
 @{b}Look up a function without losing your place@{ub}
 
-Open Test.doc from the ALynx drawer. It contains two example
+Open Tests/Test.doc from the ALynx drawer. It contains two example
 functions. The file starts with TABLE OF CONTENTS.
 
 1. Follow sample.library/Close in the contents.
@@ -446,7 +452,7 @@ button immediately. Include https:// for a secure web address.
 Choose Settings > Save Settings to keep the change.
 
 With no file or URL on the command line, ALynx opens HOMEPAGE
-from lynx.cfg. The supplied value opens DuckDuckGo Lite.
+from lynx.cfg. The default is http://www.example.com/.
 Clear it to use STARTFILE, which points to local help.
 On a 68000 or 68010, an HTTPS homepage leads to STARTFILE
 instead. The saved address is preserved for faster CPUs.
@@ -454,7 +460,7 @@ instead. The saved address is preserved for faster CPUs.
 For an offline start with the example page, replace the
 HOMEPAGE line in lynx.cfg with
 
-  HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html
+  HOMEPAGE:file://localhost/PROGDIR/Tests/TestDisplay.html
 
 This build uses lynx.cfg, menus and @{"Shell options" LINK SHELL}.
 Workbench ToolTypes are not yet supported.
@@ -514,9 +520,9 @@ the new name. The menu can list up to 29 engines.
 @prev ENGINES
 @next NETWORK
 @{b}ALynx cannot open the start page@{ub}
-Try ALynx TestDisplay.html from the program drawer. If that
+Try ALynx Tests/TestDisplay.html from the program drawer. If that
 works, check the @{"homepage" LINK CONFIG} and @{"network" LINK NETWORK}. For missing
-help, check that lynx_help is still next to the executable.
+help, check the Docs/lynx_help drawer beside ALynx.
 
 @{b}My public screen is unavailable@{ub}
 ALynx can fall back to a Workbench window. Open the public
@@ -561,7 +567,7 @@ ALynx does not send the message for you.
 @{b}Help us reproduce it@{ub}
 
 Choose Project > About and note the ALynx build ID and date.
-The file BUILD.txt also identifies the build.
+The file Docs/BUILD.txt also identifies the build.
 
 Please include
 
@@ -609,7 +615,7 @@ Lynx is distributed under the GNU General Public License,
 version 2. Read Lynx-COPYHEADER together with Lynx-COPYING
 for the upstream notices and exceptions.
 
-The ALynx distribution also includes COPYING, LICENSES.md,
+The Licenses drawer contains COPYING, LICENSES.md,
 LICENSE-CURSES.md, MD4C-LICENSE.txt and WWW-Copyright.txt.
 Keep these notices with the program. Individual components
 retain their own terms.
@@ -618,7 +624,7 @@ retain their own terms.
 
   https://github.com/leifo/alynx2
 
-Use the commit in BUILD.txt to identify the matching sources.
+Use the commit in Docs/BUILD.txt to identify the matching sources.
 The build instructions for this edition are in the repository
 under ports/lynx-2.9.3.
 @endnode

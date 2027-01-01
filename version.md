@@ -1,8 +1,8 @@
 # ALynx version history
 
-## ALynx 2.1 RC1 for 68k (01.01.2027)
+## ALynx 2.0 RC1 for 68k (01.01.2027)
 
-Changes since the public 2.0 release
+Changes since the 2.0 pre-release
 
 - Lynx 2.9.3 replaces the earlier core. One integer build runs on
   68000 and later. HTTP uses bsdsocket.library on demand. HTTPS is
@@ -14,13 +14,17 @@ Changes since the public 2.0 release
   status bar, click form fields and choose ALynx, Dark ANSI or the
   Workbench palette. Save window positions and sizes in Settings.
 - Add a bookmark with RAmiga+A and view the list with RAmiga+V.
-  New lists start with the five search sites and a1k.org. Your list
-  lives in HOME or beside ALynx if HOME is unset.
+  The supplied list contains Example Domain, DuckDuckGo Lite and a1k.org.
+  The default homepage is `http://www.example.com/`.
+- In Navigate, RAmiga+C copies the document address and RAmiga+L
+  copies the selected link address. Clone Workbench Mode is now the
+  third item under Display Settings.
 - The 68k ZIP includes an AmigaGuide manual, a standalone HTML copy,
   a quick reference under Project > Help and offline sample files.
 
-The separate WarpOS browser supports local files and HTTP. The SAS/C
-project remains available for local builds. Neither is in this 68k ZIP.
+We also tested WarpOS (WarpUP) and SAS/C builds of ALynx, as well as
+an experimental version of AmiSSL with PowerPC support. Choose
+Project > Help > Compilers and benchmarks for the A4000 results.
 
 ## ALynx 2 with Lynx 2.9.3 (29.12.2026, experimental)
 
@@ -32,7 +36,7 @@ record the core changes, shared UI, tests and outstanding hardware checks.
 
 ## ALynx 2 development on the earlier core (December 2026)
 
-The original ALynx 2.0 release is based on Lynx 2.4-FM. It incorporates the
+The ALynx 2.0 pre-release was based on Lynx 2.4-FM. It incorporated the
 HTML grammar, character tables and original user guide from Lynx 2.5
 (released 02.05.1996). `Project > Help` opens the ALynx 2 quick guide,
 which links to the Lynx 2.5 guide. The local start and help pages are
@@ -59,12 +63,14 @@ and HTTPS via AmiSSL. The milestone includes Workbench and public screen
 windows, an own screen mode, configurable web search and native download
 requesters. Historical tag `v2.0-milestone`.
 
-## ALynx revival and v1.34 (December 2026)
+## ALynx revival (21.12.2026) and v1.34 (22.12.2026)
 
-The SAS/C code was brought up on m68k-amigaos GCC with libnix. Native
-sockets and AmiSSL restored HTTP and added HTTPS, including form POST.
-Intuition menus and configurable web search followed.
-Historical tag `v1.34`.
+On 21 December, Peter Marquardt's original sources were imported and
+ALynx 1.33 was built with m68k-amigaos GCC and libnix. Native sockets
+restored HTTP, and AmiSSL added HTTPS.
+
+On 22 December, HTTPS form submission, Intuition menus and configurable
+web search followed. The historical tag `v1.34` points to build `755c0cf`.
 
 ## ALynx 1.33 (03.02.1996)
 

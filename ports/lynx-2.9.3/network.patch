@@ -51,11 +51,17 @@
  #include <HTTCP.h>
  #include <HTParse.h>
  #include <HTAccess.h>
-@@ -1763,7 +1764,7 @@
+@@ -1763,7 +1764,13 @@
  
      /* clib2 select(0) reports the shell, while wgetch waits on an
       * unrelated Intuition port. Never consume a user event during I/O. */
 -    if (NativeConsoleActive())
++#ifdef ALYNX_68K_RELEASE
++    /* A Shell can look readable to clib2 select() even when idle.
++     * LYgetch then blocks on the first HTTP request. As in Intuition,
++     * leave key handling to the main loop, equivalent to -nozap. */
++    if (AnsiConsoleActive()) return TRUE;
++#endif
 +    if (NativeConsoleActive() || !NativeNetworkActive())
          return TRUE;
  

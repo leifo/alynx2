@@ -495,6 +495,12 @@ static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN 
             newdoc.link = 0;
         }
         return LYK_DO_NOTHING;
+    case NATIVE_COPY_DOCUMENT:
+        if (non_empty(curdoc.address) && NativeCopyText(curdoc.address))
+            HTInfoMsg("Document address copied.");
+        else
+            HTInfoMsg("Cannot copy this address.");
+        return LYK_DO_NOTHING;
     case NATIVE_COPY_LINK:
         if (curdoc.link >= 0 && curdoc.link < nlinks && links[curdoc.link].lname &&
             NativeCopyText(links[curdoc.link].lname))

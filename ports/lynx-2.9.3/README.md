@@ -1,19 +1,19 @@
 # Lynx 2.9.3 with the ALynx 2 Intuition interface
 
-The 68k release candidate **ALynx 2.1 RC1** links the upstream 2.9.3 browser and libwww
+The 68k release candidate **ALynx 2.0 RC1** links the upstream 2.9.3 browser and libwww
 to the existing native ALynx console and Intuition front end. Workbench
 Window, Own Screen and named Public Screen share one browser session.
 The classic ALynx build stays available through Makefile.gcc.
 
 Run `ALynx ALynx.guide` for the offline user manual or open
-`ALynx-Guide.html` in a desktop browser. Both editions come from
+`Docs/ALynx-Guide.html` in a desktop browser. Both editions come from
 one AmigaGuide source. Project > Help opens the quick reference.
-`START-HERE.txt` contains installation notes and hardware checks.
+`Docs/START-HERE.txt` contains installation notes and hardware checks.
 
 ## Markdown
 
-Open `TestMarkdown.md` in the distribution with
-`ALynx -term=screen TestMarkdown.md`. Follow a heading in Contents,
+Open `Tests/TestMarkdown.md` in the distribution with
+`ALynx -term=screen Tests/TestMarkdown.md`. Follow a heading in Contents,
 try the local links and use Back. Switch to a Workbench window and
 resize it. The original source is cached for reflow. Use `-source` to
 read the original bytes.
@@ -53,16 +53,10 @@ take priority over previews.
 
 ## Bookmarks
 
-Run `ALynx -book` for an offline start. The 68k distribution supplies
-`DefaultBookmarks.html` separately. On first use of the standard list,
-ALynx copies it to a writable bookmark drawer if the file is absent.
-The initial entries are DuckDuckGo Lite, amigascne.org, German Wikipedia,
-Aminet, the Amiga Hardware Database and a1k.org. Search uses the query
-templates in lynx.cfg independently of these ordinary HTML links.
-
-To add selected defaults to an existing list, open DefaultBookmarks.html,
-select a link, press RAmiga+A and choose L. To update a portable installation,
-copy your previous list into the new drawer before first launch.
+Run `ALynx -book` for an offline start. The 68k ZIP includes an ordinary
+`lynx_bookmarks.html` with Example Domain, DuckDuckGo Lite and a1k.org.
+Back up your previous file before unpacking into a fresh drawer. The
+search settings never add or restore bookmarks.
 
 In Intuition, **Bookmarks > Add Bookmark...** (RAmiga+A) invokes Lynx's
 usual `a` command. When prompted, choose D for the document or L for
@@ -100,6 +94,10 @@ smaller screen does not overwrite your saved layout.
 
 ## Input and prompts
 
+In Navigate, RAmiga+C copies the current document address and RAmiga+L
+copies the selected link address. Use Paste in Go to URL (RAmiga+G).
+In 68k ANSI mode, Z cannot interrupt a pending network operation.
+
 Shift + Up/Down pages through the document. Shift + Left/Right still
 cycles public screens outside text entry. Click anywhere across a text
 field to focus it, including the empty part. Passwords remain masked.
@@ -109,7 +107,7 @@ status bar. **Settings > Other Settings > Beep on Prompt** also requests
 the system alert once per question. Its sound or flash depends on system
 preferences. Use Save Settings to persist the switch (ALynxBeepOnPrompt).
 
-The default HTTP User-Agent is `ALynx/2.1 (AmigaOS 3; m68k) Lynx/2.9.3`.
+The default HTTP User-Agent is `ALynx/2.0 (AmigaOS 3; m68k) Lynx/2.9.3`.
 Use `-useragent` to override it.
 
 ## Colour schemes
@@ -166,7 +164,7 @@ Use `bash ports/lynx-2.9.3/release.sh ALynx` for the standard browser.
 The profile selects m68k-amigaos-gcc 16.2.1b with clib2, `-m68000`,
 `-msoft-float` and INT1. The core uses `-Os` and selective LTO. HTML,
 GridText, UCAux, SGML and HTChunk use `-O2` without LTO. The native UI,
-version tag and network exit hook stay outside LTO too. See BUILD.txt in
+version tag and network exit hook stay outside LTO too. See Docs/BUILD.txt in
 the package and [optimization.md](optimization.md).
 
 For [WarpOS](warpos/README.md) choose `ALynxPPC`. The default `all`
@@ -224,8 +222,8 @@ float profile makes the performance tradeoff easy to recheck.
 ## Reading files offline
 
 Supply a local file on the command line or configure a local homepage
-such as `HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html`. With no
-argument the supplied configuration requests DuckDuckGo Lite on 68020+.
+such as `HOMEPAGE:file://localhost/PROGDIR/Tests/TestDisplay.html`. With no
+argument the supplied configuration opens http://www.example.com/.
 On a 68000 or 68010, startup and Home use STARTFILE whenever the configured
 homepage uses HTTPS. Local and HTTP homepages work on every CPU. On 68020+
 the interactive browser can fall back to a local STARTFILE if its implicit
@@ -253,7 +251,7 @@ use the same reader for PowerPacker and other supported data formats.
 
 ## Testing
 
-Read START-HERE.txt for the three display modes and local fixtures.
+Read Docs/START-HERE.txt for the three display modes and local fixtures.
 For automated checks install amitools with its 68k emulator, and OpenSSL
 for the optional TLS checks. Use the extracted OS3 runtime directory for
 TLS, with its Libs and Certs subdirectories. The server is loopback-only.
@@ -291,9 +289,9 @@ decimal delays, fractional suffix weights and the HTTP Accept header.
 
 The source of the Amiga integration is in
 [leifo/alynx2](https://github.com/leifo/alynx2/tree/alynx-unified).
-The ZIP contains BUILD.txt with the tested revision. Licensing information
+The ZIP contains Docs/BUILD.txt with the tested revision. Licensing information
 for the imported core is in the upstream COPYING and COPYHEADER files
-(packaged as Lynx-COPYING and Lynx-COPYHEADER), alongside the ALynx notices.
+(packaged as Lynx-COPYING and Lynx-COPYHEADER), in Licenses/ with the ALynx notices.
 
 MD4C is statically linked under the MIT license. The distribution includes
-its copyright and license in MD4C-LICENSE.txt.
+its copyright and license in Licenses/MD4C-LICENSE.txt.

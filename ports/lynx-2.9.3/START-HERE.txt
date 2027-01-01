@@ -1,4 +1,4 @@
-ALynx 2.1 RC1 for AmigaOS 3 - 68k edition
+ALynx 2.0 RC1 for AmigaOS 3 - 68k edition
 ==========================================
 
 Unpack the complete ZIP into a new writable drawer. Keep the subdrawers.
@@ -9,24 +9,20 @@ From AmigaShell, CD to that drawer. No installer is needed.
   ALynx                    Open your homepage
   Version ALynx FILE FULL  Check the Amiga version string
 
-ALynx-Guide.html is the same manual for a desktop browser. Project > Help
-opens the short reference. See version.md for changes since ALynx 2.0
-and BUILD.txt for the exact revision.
+Open Docs/ALynx-Guide.html in a desktop browser or choose Project > Help
+in ALynx. See Docs/version.md for changes since the 2.0 pre-release,
+Docs/BUILD.txt for the exact revision and Docs/Compilers.md for our
+Amiga 4000 results. The sample documents are in Tests/ and the copyright
+and licence notices are in Licenses/.
 
-Updating from an older version
-------------------------------
-Back up lynx.cfg and lynx_bookmarks.html first. Transfer your custom
-settings into the new lynx.cfg. If HOME is unset, copy your old list
-beside ALynx before starting it. If HOME is set, its list takes priority.
-Settings in ENV: and ENVARC: can be shared across installations.
-
-On first use ALynx copies DefaultBookmarks.html only if your standard
-list is missing. Open Bookmarks or press Right Amiga + V to see all
-five search sites and a1k.org on a fresh install. An existing list,
-even an empty one, stays yours. To add one of the supplied links, open
-DefaultBookmarks.html, highlight the link and press Right Amiga + A.
-Choose L and confirm the title. Remove an entry with r in View Bookmarks.
-Changes are saved immediately. Search configuration is independent.
+Upgrading
+---------
+Back up lynx.cfg and lynx_bookmarks.html before unpacking. Transfer your
+settings into the new lynx.cfg. Settings in ENV: and ENVARC: can be shared
+across installations. ALynx reads the bookmark list in HOME if set.
+Otherwise it uses lynx_bookmarks.html beside ALynx. Replace the supplied
+file with your previous list to keep your bookmarks in the new drawer.
+The supplied file contains Example Domain, DuckDuckGo Lite and a1k.org.
 
 Requirements
 ------------
@@ -45,10 +41,10 @@ Start with local files. Confirm that a second launch with -book keeps
 your changes without adding duplicate entries.
 
   ALynx -version
-  ALynx -term=window TestDisplay.html
-  ALynx -term=screen TestDisplay.html
-  ALynx -term=screen TestMarkdown.md
-  ALynx -term=screen=YourScreen TestDisplay.html
+  ALynx -term=window Tests/TestDisplay.html
+  ALynx -term=screen Tests/TestDisplay.html
+  ALynx -term=screen Tests/TestMarkdown.md
+  ALynx -term=screen=YourScreen Tests/TestDisplay.html
 
 For the last command, replace YourScreen with the
 name of an existing, unlocked public screen other than Workbench.
@@ -77,7 +73,8 @@ Check the screen name and Settings checkmark to distinguish the two.
    returns to the Workbench window.
 4. Type a name in TestForm.html, change display and check the value.
    An edited form can be clipped on resize to preserve unsent input.
-   Test Copy Link Address, Go to URL (Right Amiga + G) and Paste.
+   Try Copy Document Address (Right Amiga + C) and Copy Link Address
+   (Right Amiga + L). Check each with Go to URL (Right Amiga + G) and Paste.
    On the mail link try Copy Address. Use Project > Help and About.
 5. Project > Open File. Check TestGuide (no .guide suffix), its chapter
    link and the title bar. Back twice should return to the page you
@@ -124,7 +121,7 @@ Check the screen name and Settings checkmark to distinguish the two.
     Go back, then click the HTML link to open TestDisplay.html.
     Repeat on a Public Screen. Try dragging off a link to cancel.
     Switch to Window, resize and check the same links and line breaks.
-    Try version.md as a longer example. No network is needed for either.
+    Try Docs/version.md as a longer example. No network is needed for either.
 
 11. Settings > Colour Scheme
     Try Use WB Palette, Dark ANSI and ALynx on TestMarkdown.md
@@ -151,15 +148,15 @@ Check the screen name and Settings checkmark to distinguish the two.
     system alert depends on your Sound preferences. Save and restart
     to test persistence. Ordinary information should remain quiet.
 
-ALynx alone opens the configured homepage (DuckDuckGo Lite via HTTPS).
-If you kept an older lynx.cfg, use Settings > Other Settings > Set Homepage
-to enter https://lite.duckduckgo.com/lite/ and choose Settings > Save Settings.
-On 68000/010, startup and Home use STARTFILE (local help by default)
-instead of an HTTPS homepage. Your saved homepage stays intact. If the
-default HTTPS page fails on 68020+, interactive startup tries local help.
-To start offline on all CPUs, set a local homepage in lynx.cfg, for example
+ALynx opens http://www.example.com/ with the supplied settings.
+On a 68000 or 68010, a custom HTTPS homepage opens STARTFILE instead.
+An explicit HTTPS request never switches to HTTP. To start offline
+on every CPU, set a local homepage in lynx.cfg, for example
 
-  HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html
+  HOMEPAGE:file://localhost/PROGDIR/Tests/TestDisplay.html
+
+In -term=ansi, wait for a pending network operation to finish. The
+68k console cannot interrupt it with Z.
 
 Settings > Save Settings can change the active cfg and
 the shared ALynx preferences in ENV: / ENVARC:. Back up custom settings

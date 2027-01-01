@@ -89,5 +89,7 @@ sc.adapt(out)
 sc.local_viewer(out, sources)
 for file in (PORT / 'tests').iterdir():
     copy(file, out / file.name)
-cfg = (PORT / 'lynx.cfg').read_bytes().splitlines(keepends=True)
+# WarpOS still places its help and test files beside the program.
+cfg = (PORT / 'lynx.cfg').read_bytes().replace(b'PROGDIR/Docs/lynx_help/', b'PROGDIR/lynx_help/')
+cfg = cfg.replace(b'PROGDIR:Tests/', b'PROGDIR:').splitlines(keepends=True)
 (out / 'lynx.cfg').write_bytes(b''.join(l for l in cfg if not l.startswith((b'HOMEPAGE:', b'SEARCH:'))))

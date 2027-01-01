@@ -1,4 +1,4 @@
-# ALynx 2.1 RC1 auf dem Amiga testen (68k)
+# ALynx 2.0 RC1 auf dem Amiga testen (68k)
 
 AmigaOS 3.0 oder neuer und 68000 oder schneller. Für Netztests Roadshow
 oder die bsdsocket.library-Emulation in WinUAE verwenden. Für HTTPS
@@ -11,22 +11,22 @@ die bisherige Datei vor dem ersten Start neben das neue Programm kopieren.
 Mit `HOME` verwendet ALynx die Datei im dort eingestellten Verzeichnis.
 
 Die Programmversion und das Builddatum lassen sich direkt aus der Datei
-lesen. Erwartet wird `ALynx 2.1 (TT.MM.JJJJ) RC1`. `-version` zeigt zusätzlich
+lesen. Erwartet wird `ALynx 2.0 (TT.MM.JJJJ) RC1`. `-version` zeigt zusätzlich
 die Lynx-Basis 2.9.3.
 
     Version ALynx FILE FULL
     ALynx -version
 
 `ALynx` ohne Argumente öffnet auf einer frischen Installation einen eigenen
-Screen im Workbench-Modus. Auf 68020+ ist DuckDuckGo Lite voreingestellt,
-auf 68000 und 68010 öffnet sich die lokale Hilfe. Unter **Settings →
-Display Settings** steht **Clone Workbench Mode** an erster Stelle. Das
+Screen im Workbench-Modus. Auf allen CPUs startet `http://www.example.com/`.
+Unter **Settings → Display Settings** steht **Clone Workbench Mode** nach
+**Choose Screen Mode** und **Only 8-bit Modes** an dritter Stelle. Das
 Häkchen lässt sich mit **Save Settings** speichern. Wählt man einen Modus
 über **Choose Screen Mode…**, wird das Klonen ausgeschaltet. Ist es aus
 und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
 **Project → Help** öffnet die mitgelieferte Hilfe. Für die Offline-Testseite:
 
-    ALynx -cfg=lynx.cfg -term=window TestDisplay.html
+    ALynx -cfg=lynx.cfg -term=window Tests/TestDisplay.html
 
 1. **Workbench-Fenster.** Im Titel soll `ALynx 2 - TestDisplay.html` stehen.
    Den anderen Link mit den Pfeiltasten anwählen und öffnen. Linkfarbe,
@@ -36,8 +36,8 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
    blättern auf einer längeren Seite.
 
 2. **Menüs und Eingabe.** Unter **Project** die Hilfe und **About…** öffnen.
-   Die erste Zeile zeigt `ALynx 2.1 RC1 (TT.MM.JJJJ)`. Den Build unter
-   dem Namen mit `BUILD.txt` vergleichen.
+   Die erste Zeile zeigt `ALynx 2.0 RC1 (TT.MM.JJJJ)`. Den Build unter
+   dem Namen mit `Docs/BUILD.txt` vergleichen.
    **Go to URL…** und **Find…** öffnen ihren Dialog auch mit rechter
    Amiga-Taste + **G** bzw. **F**.
    Beide Dialoge sollen knapp unter den Buttons enden. Nach `CyberVision`
@@ -125,6 +125,12 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
 7. **ANSI.** Dieselbe Offline-Seite mit `-term=ansi` starten. Das
    Shellfenster vergrößern oder verkleinern und **Ctrl+W** drücken.
    Manuell gesetzte `COLS` und `LINES` haben weiterhin Vorrang.
+   Mit aktivem TCP/IP-Stack eine bekannte HTTP-Seite im Fenster und mit
+   `ALynx -term=ansi http://www.example.com/` aufrufen. Alternativ eine
+   lokale HTTP-Testseite verwenden. ANSI muss ohne Tastendruck über
+   „Looking up…“ hinauskommen. Einem Link folgen und mit Pfeil links
+   zurückkehren. Wie in Intuition ist **z** zum Abbrechen einer laufenden
+   Übertragung im 68k-Build deaktiviert.
 
 8. **Warnmeldungen.** **Settings → Other Settings → Warning Delay…**
    zeigt beim ersten Start **500 ms**. Die
@@ -188,7 +194,9 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
     vorherigen Position im selben Dokument zurück.
 
 13. **Zwischenablage.** Auf der Offline-Testseite einen Link markieren
-    und **Navigate → Copy Link Address** (rechte Amiga-Taste + **C**)
+    und mit **Navigate → Copy Document Address** (RAmiga+C) die Adresse
+    der aktuellen Seite kopieren. In **Go to URL…** mit **Paste** prüfen.
+    Danach **Navigate → Copy Link Address** (RAmiga+L)
     wählen. **Go to URL…** öffnen und **Paste** drücken. Die Zieladresse
     erscheint im Eingabefeld. Erst **Open** lädt sie. Bei leerem Clipboard,
     Grafikdaten oder zu langem Text bleibt das Feld unverändert.
@@ -198,18 +206,19 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
     Amiga-Taste + **V** einfügen. **OK** schließt den Requester, ohne das
     Clipboard zu ändern.
 
-14. **Bookmarks.** Mit `ALynx -book` offline starten. Bei einer frischen
-    Installation ohne vorhandene Liste sollen die fünf Suchseiten und
-    „Herzlich Willkommen auf www.a1k.org“ erscheinen. Eine lokale Seite
+14. **Bookmarks.** Mit `ALynx -book` offline starten. Ohne gesetztes HOME
+    sollen im frisch entpackten Ordner genau „Example Domain“, „DuckDuckGo
+    Lite“ und „Herzlich Willkommen auf www.a1k.org“ erscheinen. Eine lokale Seite
     öffnen und mit RAmiga+A speichern. Über RAmiga+V wiederfinden und
     mit **r** entfernen. Nach einem Neustart dürfen entfernte Einträge
-    nicht wieder erscheinen. Die Datei `DefaultBookmarks.html` bleibt
+    nicht wieder erscheinen. Auch Änderungen an SEARCH lassen die Liste
     unverändert.
 
 15. **Handbuch.** Unter **Project → Help** beide Handbuchfassungen öffnen.
     In `ALynx.guide` den Abschnitt Bookmarks und den Index prüfen. Zurück
     führt über den ersten Knoten hinaus zur Kurzhilfe. Die HTML-Version
-    muss auch ohne Netz in einem Desktop-Browser lesbar sein.
+    muss auch ohne Netz in einem Desktop-Browser lesbar sein. Über
+    **Compilers and benchmarks** den Artikel `Docs/Compilers.md` öffnen.
 
 Bei Darstellungsfehlern helfen ein Foto, Amiga-Modell, Kickstart-Version
 und Screen Mode. Bei Netzfehlern helfen Test-URL und genaue Meldung.

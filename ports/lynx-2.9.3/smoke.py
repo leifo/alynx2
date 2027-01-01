@@ -2,6 +2,7 @@
 """Exercise the Amiga build with amitools vamos and loopback HTTP servers."""
 
 import argparse
+import re
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -47,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif self.path in ("/agent", "/override"):
-            expected = ("ALynx/2.1 (AmigaOS 3; m68k) Lynx/2.9.3"
+            expected = ("ALynx/2.0 (AmigaOS 3; m68k) Lynx/2.9.3"
                         if self.path == "/agent" else "CustomAgent/1.0")
             if self.headers.get("User-Agent") != expected:
                 self.send_error(400, "Unexpected User-Agent")
@@ -177,11 +178,11 @@ def test_xfd(offline, work, library):
     shutil.copyfile(library, libs / "xfdmaster.library")
     cmd = offline[:-2] + ["-a", "LIBS:PKG:libs", *offline[-2:]]
     samples = {
-        "packed guide": (work / "TestGuide").read_bytes(),
+        "packed guide": (work / "Tests" / "TestGuide").read_bytes(),
         "packed.guide": (work / "latin-1.guide").read_bytes(),
-        "packed.doc": (work / "Test.doc").read_bytes(),
+        "packed.doc": (work / "Tests" / "Test.doc").read_bytes(),
         "packed.html": PAGE,
-        "packed.md": (work / "TestMarkdown.md").read_bytes(),
+        "packed.md": (work / "Tests" / "TestMarkdown.md").read_bytes(),
         "packed.txt": b"Ordinary compressed text.\n",
         "binary.txt": b"FORM\0\0\0\x04ILBM",
     }
@@ -216,35 +217,35 @@ def test_xfd(offline, work, library):
 
 def check_manual_and_bookmarks(cmd, package, work):
     user_list = work / "lynx_bookmarks.html"
-    if (package / user_list.name).exists():
-        raise SystemExit("Distribution would overwrite personal bookmarks")
-    for name in ("DefaultBookmarks.html", "ALynx.guide", "ALynx-Guide.html"):
-        shutil.copyfile(package / name, work / name)
-    for url in ("file://localhost/PKG/ALynx.guide?node=BOOKMARKS", "PKG:ALynx-Guide.html"):
+    expected = [
+        ("http://www.example.com/", "Example Domain"),
+        ("https://lite.duckduckgo.com/lite/", "DuckDuckGo Lite"),
+        ("https://www.a1k.org/", "Herzlich Willkommen auf www.a1k.org"),
+    ]
+    if re.findall(r'<a href="([^"]+)">([^<]+)</a>', user_list.read_text()) != expected:
+        raise SystemExit("Incorrect distribution bookmarks")
+    for url in ("file://localhost/PKG/ALynx.guide?node=BOOKMARKS", "PKG:Docs/ALynx-Guide.html"):
         if "Your first list" not in invoke(cmd, "-dump", "-nolist", url):
             raise SystemExit(f"Bookmark chapter missing from {url}")
-    if user_list.exists():
-        raise SystemExit("Reading local documents in dump mode created a bookmark file")
+    help_page = invoke(cmd, "-dump", "PKG:Docs/lynx_help/alynx_help.html")
+    for path in ("Docs/Compilers.md", "ALynx.guide", "Tests/Test.doc", "Docs/ALynx-Guide.html"):
+        if "/PKG/" + path not in help_page:
+            raise SystemExit(f"Local help link missing: {path}")
+    if "Why ALynx ships" not in invoke(cmd, "-dump", "PKG:Docs/Compilers.md"):
+        raise SystemExit("Compiler article missing")
 
     def read_list():
         return invoke(cmd, "-dump", "-book", "-nolist")
 
     listing = read_list()
-    seed = (work / "DefaultBookmarks.html").read_bytes()
-    if user_list.read_bytes() != seed:
-        raise SystemExit("Initial bookmark copy differs from template")
-    for label in ("DuckDuckGo Lite", "amigascne.org", "Die freie Enzyklopädie",
-                  "Aminet - Latest packages", "Amiga Hardware Database",
-                  "Herzlich Willkommen auf www.a1k.org"):
+    for _, label in expected:
         if listing.count(label) != 1:
             raise SystemExit(f"Missing or duplicate title in -book output: {label}")
     personal = b'<html><body><ol>\n<li><a href="https://example.org/">My own list</a></li>\n</ol></body></html>\n'
     user_list.write_bytes(personal)
     if "My own list" not in read_list() or user_list.read_bytes() != personal:
         raise SystemExit("Existing bookmarks were replaced")
-    if (work / "DefaultBookmarks.html").read_bytes() != seed:
-        raise SystemExit("Template modified")
-    print("PASS: both manuals, offline -book, six starter titles and personal bookmarks")
+    print("PASS: both manuals, local help links, compiler article and three offline bookmarks")
 
 
 def main():
@@ -258,7 +259,7 @@ def main():
     if b"\0$VER: ALynx " not in (args.package / "ALynx").read_bytes():
         raise SystemExit("Missing AmigaDOS $VER tag in ALynx")
     print("PASS: AmigaDOS $VER tag in the packaged executable")
-    info = (args.package / "BUILD.txt").read_text() if (args.package / "BUILD.txt").exists() else ""
+    info = (args.package / "Docs" / "BUILD.txt").read_text() if (args.package / "Docs" / "BUILD.txt").exists() else ""
     # vamos supports 040 emulation for the soft-float 060 build.
     cpus = ("68040",) if "CPU 68060" in info else (("68020", "68040") if "CPU 68020" in info else ("68000", "68020"))
     for cpu in cpus:
@@ -269,14 +270,11 @@ def main():
 def test_cpu(args, cpu):
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
-        for name in ("ALynx", "lynx.cfg"):
-            shutil.copyfile(args.package / name, work / name)
-        for name in ("TestGuide", "Test.doc", "TestDisplay.html", "TestMarkdown.md"):
-            shutil.copyfile(args.package / name, work / name)
+        shutil.copytree(args.package, work, dirs_exist_ok=True)
         (work / "fixture.html").write_bytes(PAGE)
         (work / "test #100%.html").write_bytes(PAGE)
         (work / "local.cfg").write_text(
-            "STARTFILE:file://localhost/PKG/TestDisplay.html\n"
+            "STARTFILE:file://localhost/PKG/Tests/TestDisplay.html\n"
             "HOMEPAGE:file://localhost/PKG/fixture.html\n"
             "CHARACTER_SET:iso-8859-1\n", encoding="ascii")
         cmd = [
@@ -287,7 +285,7 @@ def test_cpu(args, cpu):
         # The installed OS3 AmiSSL runtime opens its own IEEE libraries.
         # Disable them for the browser-only checks, including plain HTTP.
         tls_cmd = cmd.copy()
-        info = args.package / "BUILD.txt"
+        info = args.package / "Docs" / "BUILD.txt"
         if info.exists() and ", integer," in info.read_text():
             image = (work / "ALynx").read_bytes().lower()
             for lib in ("mathieeesingbas", "mathieeedoubbas", "mathieeedoubtrans"):
@@ -298,7 +296,7 @@ def test_cpu(args, cpu):
         online = cmd
         cmd = online[:-2] + ["-O", "bsdsocket.library=mode:off", "-l", "libmgr:info",
                              *online[-2:]]
-        if "ALynx 2.1 RC1 / Lynx Version 2.9.3" not in invoke(cmd, "-version"):
+        if "ALynx 2.0 RC1 / Lynx Version 2.9.3" not in invoke(cmd, "-version"):
             raise SystemExit("Incorrect Lynx version")
         print("PASS: Lynx 2.9.3 startup with a 4 KiB shell stack")
         check_manual_and_bookmarks(cmd, args.package, work)
@@ -309,7 +307,7 @@ def test_cpu(args, cpu):
         command = ["-dump", "-cfg=PROGDIR:local.cfg"]
         if HEADING not in invoke(cmd, *command):
             raise SystemExit("Local homepage was not used")
-        if "Display Test" not in invoke(cmd, *command, "PKG:TestDisplay.html"):
+        if "Display Test" not in invoke(cmd, *command, "PKG:Tests/TestDisplay.html"):
             raise SystemExit("Explicit DOS file did not override the homepage")
         # Cross two refills. Check DOS calls, not just the fread size.
         line = b"1234567890" * 6 + b"\n"
@@ -340,10 +338,10 @@ def test_cpu(args, cpu):
                        for ln in help_text.splitlines()):
                 raise SystemExit(f"Incorrect delay for {value}")
         print("PASS: decimal delays, exponent notation and SUFFIX quality")
-        guide = invoke(cmd, "-dump", "PROGDIR:TestGuide")
+        guide = invoke(cmd, "-dump", "PROGDIR:Tests/TestGuide")
         if "TestGuide?node=chapter" not in guide or "Selected chapter" in guide:
             raise SystemExit("Guide detection or node isolation failed")
-        if "Selected chapter" not in invoke(cmd, "-dump", "file://localhost/PKG/TestGuide?node=chapter"):
+        if "Selected chapter" not in invoke(cmd, "-dump", "file://localhost/PKG/Tests/TestGuide?node=chapter"):
             raise SystemExit("Guide node selection failed")
         sample = (
             '@database "Guide"\r\n@title "Lösungen"\r\n'
@@ -371,21 +369,21 @@ def test_cpu(args, cpu):
         if "Selected tail node" not in node or "body" in node:
             raise SystemExit("CR-only Guide position drift")
         print("PASS: Latin-1 and UTF-8 AmigaGuide headings, body, labels and linked nodes")
-        doc = invoke(cmd, "-dump", "PKG:Test.doc")
+        doc = invoke(cmd, "-dump", "PKG:Tests/Test.doc")
         if doc.count("#autodoc-1") != 2 or doc.count("#autodoc-2") != 1:
             raise SystemExit("AutoDoc cross-references failed")
         print("PASS: PROGDIR, AmigaDOS paths, homepage, AmigaGuide nodes and AutoDoc links")
 
-        md = invoke(cmd, "-dump", "PKG:TestMarkdown.md")
+        md = invoke(cmd, "-dump", "PKG:Tests/TestMarkdown.md")
         for value in ("Contents", "TestMarkdown.md#type-and-colour",
-                      "/PKG/TestDisplay.html", "/PKG/TestGuide?node=chapter",
+                      "/PKG/Tests/TestDisplay.html", "/PKG/Tests/TestGuide?node=chapter",
                       "Grüße", "<b> & **stars**", "<b>This is not bold.</b>",
                       "Right Amiga + 3"):
             if value not in md:
                 raise SystemExit(f"Markdown missing {value!r} in {md!r}")
         if md.count("TestMarkdown.md#code") != 2 or "**bold text**" in md:
             raise SystemExit("Markdown headings, fragments or emphasis failed")
-        if "**bold text**" not in invoke(cmd, "-source", "PKG:TestMarkdown.md"):
+        if "**bold text**" not in invoke(cmd, "-source", "PKG:Tests/TestMarkdown.md"):
             raise SystemExit("Markdown source was lost")
         sample = "# One\n\n## One\n\n**word**\n"
         (work / "duplicate.MARKDOWN").write_text(sample, encoding="ascii")
@@ -399,16 +397,10 @@ def test_cpu(args, cpu):
         invoke(cmd, "-dump", "http://127.0.0.1:1/", error="requires bsdsocket.library")
         offline_error = CPU_ERROR if cpu == "68000" else "requires bsdsocket.library"
         invoke(cmd, "-dump", "https://127.0.0.1:1/", error=offline_error)
-        if cpu == "68000":
-            shutil.copytree(args.package / "lynx_help", work / "lynx_help")
-            if "Lynx help files" not in invoke(cmd, "-dump"):
-                raise SystemExit("The local start page did not replace the HTTPS homepage")
-            print("PASS: default local startup and HTTPS rejection before socket or AmiSSL open")
-        else:
-            startup = invoke(cmd, "-dump", error="requires bsdsocket.library")
-            if "https://lite.duckduckgo.com/lite/" not in startup:
-                raise SystemExit("Default startup did not request DuckDuckGo Lite")
-            print("PASS: default startup requests DuckDuckGo Lite")
+        startup = invoke(cmd, "-dump", error="requires bsdsocket.library")
+        if "http://www.example.com/" not in startup:
+            raise SystemExit("Default startup did not request Example Domain")
+        print("PASS: default startup requests Example Domain via HTTP")
         print("PASS: no socket open for local files, clear error on an offline network request")
         if args.xfd_library:
             test_xfd(cmd, work, args.xfd_library)

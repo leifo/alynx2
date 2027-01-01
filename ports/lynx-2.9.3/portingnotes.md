@@ -37,14 +37,15 @@ compilation separately when comparing toolchains.
 ## 68k release candidate (1 January 2027)
 
 The metadata above describes the original porting session. For ALynx
-2.1 RC1 use `alynx-unified` and `bash ports/lynx-2.9.3/release.sh 68k`.
+2.0 RC1 use `alynx-unified` and `bash ports/lynx-2.9.3/release.sh 68k`.
 The [build notes](README.md) document the integer target and TLS gate.
 
 - The 68k build defines `ALYNX_68K_RELEASE` for the core, UI and version
   tag. Check the Amiga version, About, -version and HTTP agent together.
 - [native_bookmarks.inc](native_bookmarks.inc) resolves HOME or PROGDIR:
-  for both the menu and -book. The 68k template is separate from the
-  writable list. Never ship a user file or overwrite an empty list.
+  for both the menu and -book. The 68k ZIP includes an ordinary
+  lynx_bookmarks.html. Unpack into a fresh drawer to protect existing lists.
+  Search settings and startup must never populate the bookmark file.
 - Edit [ALynx.guide](ALynx.guide) once. [guide_html.py](68k/guide_html.py)
   checks node references and builds the standalone edition. The 68k
   package adds [an introduction](68k/help.html) to the shared quick help.
@@ -83,9 +84,9 @@ log alone cannot tell you whether the final binary supports HTTPS.
 
 [version.md](../../version.md) records the revival, the Shell prototype and
 the original dates. Its early commit links refer to the private predecessor.
-The public [v2.0 release](https://github.com/leifo/alynx2/releases/tag/v2.0)
+The [v2.0 pre-release](https://github.com/leifo/alynx2/releases/tag/v2.0)
 and the integrated test build both use the product name **ALynx 2**.
-Use `ALynx -version` for the upstream engine and About or `BUILD.txt` for
+Use `ALynx -version` for the upstream engine and About or `Docs/BUILD.txt` for
 the revision.
 
 | Stage | What changed for ALynx |

@@ -157,33 +157,40 @@ EOF
 make -j"$jobs"
 
 pkg="$work/ALynx"
-mkdir -p "$pkg/lynx_help"
+docs="$pkg/Docs"
+licenses="$pkg/Licenses"
+mkdir -p "$docs/lynx_help" "$licenses" "$pkg/Tests"
+cp "$PORT/Docs/Compilers.md" "$PORT/START-HERE.txt" "$ROOT/version.md" "$docs/"
 m68k-amigaos-strip lynx -o "$pkg/ALynx"
-cp "$PORT/DefaultBookmarks.html" "$PORT/lynx.cfg" "$PORT/START-HERE.txt" "$PORT/tests/"* "$pkg/"
-cp "$PORT/ALynx.guide" "$pkg/"
-python3 "$PORT/68k/guide_html.py" "$pkg/ALynx.guide" "$pkg/ALynx-Guide.html"
-cp "$ROOT/COPYING" "$ROOT/LICENSE-CURSES.md" "$ROOT/version.md" "$pkg/"
+cp "$PORT/lynx_bookmarks.html" "$PORT/lynx.cfg" "$PORT/ALynx.guide" "$pkg/"
+cp "$PORT/tests/"* "$pkg/Tests/"
+sed -i 's|(version.md)|(../Docs/version.md)|g' "$pkg/Tests/TestMarkdown.md"
+python3 "$PORT/68k/guide_html.py" "$pkg/ALynx.guide" "$docs/ALynx-Guide.html"
+cp "$ROOT/COPYING" "$ROOT/LICENSE-CURSES.md" "$licenses/"
 sed -e 's|src_alynx/distr/ALynx/about_lynx/COPYHEADER|Lynx-COPYHEADER|' \
-    -e 's|src_alynx/WWW/Copyright.txt|WWW-Copyright.txt|' "$ROOT/LICENSES.md" > "$pkg/LICENSES.md"
-cp "$WORK/md4c-0.6.0/LICENSE.md" "$pkg/MD4C-LICENSE.txt"
+    -e 's|src_alynx/WWW/Copyright.txt|WWW-Copyright.txt|' "$ROOT/LICENSES.md" > "$licenses/LICENSES.md"
+cp "$WORK/md4c-0.6.0/LICENSE.md" "$licenses/MD4C-LICENSE.txt"
 sed -E "s|\]\(([[:alnum:]/._-]+\.md(#[[:alnum:]_-]+)?)\)|](https://github.com/leifo/alynx2/blob/$commit/ports/lynx-2.9.3/\1)|g" \
-    "$PORT/README.md" > "$pkg/Lynx-2.9.3.md"
-cp "$ROOT/src_alynx/WWW/Copyright.txt" "$pkg/WWW-Copyright.txt"
-cp "$WORK/lynx2.9.3/COPYING" "$pkg/Lynx-COPYING"
-cp "$WORK/lynx2.9.3/COPYHEADER" "$pkg/Lynx-COPYHEADER"
-cp -R "$WORK/lynx2.9.3/lynx_help/"*.html "$WORK/lynx2.9.3/lynx_help/keystrokes" "$pkg/lynx_help/"
+    "$PORT/README.md" > "$docs/Lynx-2.9.3.md"
+cp "$ROOT/src_alynx/WWW/Copyright.txt" "$licenses/WWW-Copyright.txt"
+cp "$WORK/lynx2.9.3/COPYING" "$licenses/Lynx-COPYING"
+cp "$WORK/lynx2.9.3/COPYHEADER" "$licenses/Lynx-COPYHEADER"
+cp -R "$WORK/lynx2.9.3/lynx_help/"*.html "$WORK/lynx2.9.3/lynx_help/keystrokes" "$docs/lynx_help/"
+# Point the upstream About page at the two packaged Lynx notices.
+sed -i -e 's|href="COPYHEADER"|href="../../Licenses/Lynx-COPYHEADER"|g' \
+    -e 's|href="COPYING"|href="../../Licenses/Lynx-COPYING"|g' "$docs/lynx_help/about_lynx.html"
 sed -e 's/Lynx 2.5 User Guide/Lynx 2.9.3 User Guide/' \
     -e "/^<h1>/r $PORT/68k/help.html" \
-    "$ROOT/src_alynx/distr/ALynx/lynx_help/alynx_help.html" > "$pkg/lynx_help/alynx_help.html"
-printf 'Build %s (%s)\nhttps://github.com/leifo/alynx2/tree/%s\n' "$commit" "$date" "$commit" > "$pkg/BUILD.txt"
+    "$ROOT/src_alynx/distr/ALynx/lynx_help/alynx_help.html" > "$docs/lynx_help/alynx_help.html"
+printf 'Build %s (%s)\nhttps://github.com/leifo/alynx2/tree/%s\n' "$commit" "$date" "$commit" > "$docs/BUILD.txt"
 
-printf 'ALynx 2.1 RC1, Lynx 2.9.3\nCPU %s, %s, 16 KiB file reads\n' "$cpu" "$arithmetic" >> "$pkg/BUILD.txt"
+printf 'ALynx 2.0 RC1, Lynx 2.9.3\nCPU %s, %s, 16 KiB file reads\n' "$cpu" "$arithmetic" >> "$docs/BUILD.txt"
 printf '%s\n' "$(m68k-amigaos-gcc --version | head -1)" \
     "$flags -Os, selective LTO" \
-    "HTML GridText UCAux SGML HTChunk: -O2 without LTO" >> "$pkg/BUILD.txt"
-archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$commit.zip"
+    "HTML GridText UCAux SGML HTChunk: -O2 without LTO" >> "$docs/BUILD.txt"
+archive="ALynx-2.0-RC1-68k-$commit.zip"
 if [ "${ALYNX_BENCH:-0}" = 1 ]; then
-    echo "ALynx Bench 0.3 (requires separate Docs)" >> "$pkg/BUILD.txt"
+    echo "ALynx Bench 0.3 (requires separate Docs)" >> "$docs/BUILD.txt"
     archive="ALynx-Bench-0.3-$cpu-$arithmetic-$commit.zip"
 elif [ "$cpu" != 68000 ] || [ "$arithmetic" != integer ]; then
     archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$cpu-$arithmetic-$commit.zip"

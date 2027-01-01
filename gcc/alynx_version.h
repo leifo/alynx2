@@ -1,11 +1,10 @@
 #ifndef ALYNX_VERSION_INFO_H
 #define ALYNX_VERSION_INFO_H
 
+#define ALYNX_VERSION "2.0"
 #ifdef ALYNX_68K_RELEASE
-#define ALYNX_VERSION "2.1"
 #define ALYNX_SUFFIX " RC1"
 #else
-#define ALYNX_VERSION "2.0"
 #define ALYNX_SUFFIX ""
 #endif
 #define ALYNX_DISPLAY_NAME "ALynx 2"

@@ -49,7 +49,7 @@
 #else
 #define SETTINGS_MENU 2
 #endif
-#define CLONE_WORKBENCH_MENU_ITEM FULLMENUNUM(SETTINGS_MENU, 4, 0)
+#define CLONE_WORKBENCH_MENU_ITEM FULLMENUNUM(SETTINGS_MENU, 4, 2)
 #define MIN_CLIENT_WIDTH 288
 #define MIN_CLIENT_HEIGHT 58
 #define TEXT_LEFT_MARGIN 3
@@ -151,7 +151,13 @@ static const struct NewMenu primary_menu[] = {
     {NM_ITEM, "Reload", "R", 0, 0, ACTION(NATIVE_RELOAD)},
     {NM_ITEM, "Home", "H", 0, 0, ACTION(NATIVE_HOME)},
     {NM_ITEM, "Go to URL...", "G", 0, 0, ACTION(NATIVE_GOTO)},
+#ifdef ALYNX_293
+    {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
+    {NM_ITEM, "Copy Document Address", "C", 0, 0, ACTION(NATIVE_COPY_DOCUMENT)},
+    {NM_ITEM, "Copy Link Address", "L", 0, 0, ACTION(NATIVE_COPY_LINK)},
+#else
     {NM_ITEM, "Copy Link Address", "C", 0, 0, ACTION(NATIVE_COPY_LINK)},
+#endif
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
     {NM_ITEM, "Find in Page...", "F", 0, 0, ACTION(NATIVE_FIND)},
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
@@ -201,13 +207,13 @@ static struct Menu *create_browser_menu(int own, struct NativeBookmarks *items)
     next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
 
     memcpy(menus, browser_menu, sizeof(browser_menu));
-    *next++ = (struct NewMenu){NM_SUB, "Clone Workbench Mode", NULL,
-                              CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH)};
     *next++ = (struct NewMenu){NM_SUB, "Choose Screen Mode...", NULL, 0, 0,
                               ACTION(NATIVE_SCREEN_MODE)};
     *next++ = (struct NewMenu){NM_SUB, "Only 8-bit Modes", NULL,
                               CHECKIT | MENUTOGGLE | (only_8bit_modes ? CHECKED : 0), 0,
                               ACTION(NATIVE_MODE_FILTER)};
+    *next++ = (struct NewMenu){NM_SUB, "Clone Workbench Mode", NULL,
+                              CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH)};
     *next++ = (struct NewMenu){NM_SUB, "Choose Public Screen...", NULL, 0, 0,
                               ACTION(NATIVE_CHOOSE_PUBLIC)};
     *next++ = (struct NewMenu){NM_SUB, "Reset Window", NULL,

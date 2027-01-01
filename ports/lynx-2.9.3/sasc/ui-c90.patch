@@ -20,23 +20,23 @@
 @@ -169,50 +181,45 @@
  
      memcpy(menus, browser_menu, sizeof(browser_menu));
--    *next++ = (struct NewMenu){NM_SUB, "Clone Workbench Mode", NULL,
--                              CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH)};
 -    *next++ = (struct NewMenu){NM_SUB, "Choose Screen Mode...", NULL, 0, 0,
 -                              ACTION(NATIVE_SCREEN_MODE)};
 -    *next++ = (struct NewMenu){NM_SUB, "Only 8-bit Modes", NULL,
 -                              CHECKIT | MENUTOGGLE | (only_8bit_modes ? CHECKED : 0), 0,
 -                              ACTION(NATIVE_MODE_FILTER)};
+-    *next++ = (struct NewMenu){NM_SUB, "Clone Workbench Mode", NULL,
+-                              CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH)};
 -    *next++ = (struct NewMenu){NM_SUB, "Choose Public Screen...", NULL, 0, 0,
 -                              ACTION(NATIVE_CHOOSE_PUBLIC)};
 -    *next++ = (struct NewMenu){NM_SUB, "Reset Window", NULL,
 -                              own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW)};
-+    set_menu_entry(next++, NM_SUB, (STRPTR)"Clone Workbench Mode",
-+                   CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH));
 +    set_menu_entry(next++, NM_SUB, (STRPTR)"Choose Screen Mode...",
 +                   0, 0, ACTION(NATIVE_SCREEN_MODE));
 +    set_menu_entry(next++, NM_SUB, (STRPTR)"Only 8-bit Modes",
 +                   CHECKIT | MENUTOGGLE | (only_8bit_modes ? CHECKED : 0), 0, ACTION(NATIVE_MODE_FILTER));
++    set_menu_entry(next++, NM_SUB, (STRPTR)"Clone Workbench Mode",
++                   CHECKIT | MENUTOGGLE, 0, ACTION(NATIVE_CLONE_WORKBENCH));
 +    set_menu_entry(next++, NM_SUB, (STRPTR)"Choose Public Screen...",
 +                   0, 0, ACTION(NATIVE_CHOOSE_PUBLIC));
 +    set_menu_entry(next++, NM_SUB, (STRPTR)"Reset Window",

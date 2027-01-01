@@ -8,10 +8,10 @@ in a Workbench window, on its own screen or on a public screen.
 
 Read local HTML, Markdown, AmigaGuide and AutoDoc files offline. HTTP
 uses bsdsocket.library. The same executable enables HTTPS automatically
-on a 68020 or newer with AmiSSL 6.2. On a 68000 or 68010 the default
-HTTPS homepage gives way to local help. Fast RAM is recommended.
+on a 68020 or newer with AmiSSL 6.2. The supplied homepage is
+`http://www.example.com/` on all CPUs. Fast RAM is recommended.
 
-## ALynx 2.1 RC1 for 68k
+## ALynx 2.0 RC1 for 68k
 
 Unpack into a new drawer. From AmigaShell, run `ALynx ALynx.guide` for
 the [user manual](ports/lynx-2.9.3/ALynx.guide) or `ALynx -book` for
@@ -19,10 +19,13 @@ the bookmark list. Both work offline. The ZIP also includes the manual
 as a self-contained HTML page and a [quick start](ports/lynx-2.9.3/START-HERE.txt).
 
 The Bookmarks menu lists saved pages. Use RAmiga+A to add a document
-or link and RAmiga+V to view the list. A fresh install starts with the
-five search sites and a1k.org. ALynx keeps an existing list in HOME
-or, if HOME is unset, in PROGDIR:. When upgrading without HOME, copy
-your old `lynx_bookmarks.html` into the new drawer before first launch.
+or link and RAmiga+V to view the list. The supplied file contains Example
+Domain, DuckDuckGo Lite and a1k.org. Back up your list first. ALynx reads
+the file in HOME if set. Otherwise copy your previous `lynx_bookmarks.html`
+over the supplied list beside ALynx to keep your bookmarks.
+
+Read [the compiler comparison](ports/lynx-2.9.3/Docs/Compilers.md) for
+the measurements behind the single 68k executable.
 
 ## Distribution profiles
 
@@ -87,7 +90,7 @@ SAS/C remains a local target. CI neither builds nor packages the SAS/C
 Workbench project.
 
 For a quick offline test, unpack the browser ZIP and run
-`ALynx TestDisplay.html` from its drawer. See the
+`ALynx Tests/TestDisplay.html` from its drawer. See the
 [2.9.3 build and test instructions](ports/lynx-2.9.3/README.md) for Linux and WSL.
 The [porting notes](ports/lynx-2.9.3/portingnotes.md) cover the core upgrade.
 
