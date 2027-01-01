@@ -1,3 +1,7 @@
 /build-gcc/
 /dist/
 /build-warpos/
+/.pytest_cache/
+/.venv/
+/build-tests/
+/tests/**/__pycache__/

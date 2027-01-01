@@ -20,6 +20,11 @@ HTTPS homepage gives way to local help. Fast RAM is recommended.
 
 ## Build and test
 
+Run the [local Unity Fixture, fff and pytest suite](tests/README.md) with
+`python3 -m pytest -q` after installing `tests/requirements.txt`.
+The [reusable test kit](tests/kit/README.md) also supports Amiga 68000,
+68060 and WarpOS PPC cross-builds.
+
 [GitHub Actions](https://github.com/leifo/alynx2/actions/workflows/amiga-build.yml)
 builds and tests every branch on push. Use **Run workflow** to rebuild a
 branch manually. Each successful run keeps two ZIPs under **Artifacts**
