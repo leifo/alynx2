@@ -1,4 +1,4 @@
-ALynx 2 fuer CyberStormPPC / WarpOS                 Reader, 01.01.2027
+ALynx 2 fuer CyberStormPPC / WarpOS
 ======================================================================
 
 Testbuild fuer den Amiga 4000. AmigaOS 3.x, funktionierendes
@@ -10,16 +10,15 @@ In einen eigenen Ordner entpacken. Eine vorhandene Installation bleibt
 getrennt. In der Shell in den entpackten Ordner ALynx-WOS wechseln.
 Falls beim Entpacken die E-Bits fehlen, zuerst ausfuehren
 
-  Protect ALynxLocalPPC +e
   Protect ALynxPPC +e
 
 Erster Test ohne Netz
 ---------------------
   Stack 262144
-  ALynxLocalPPC -version
+  ALynxPPC -version
   Execute CheckPPC
 
-Erwartet werden ALynx 2 PPC Local, Lynx 2.9.3 und lesbare Textausgaben.
+Erwartet werden ALynx 2 PPC HTTP, Lynx 2.9.3 und lesbare Textausgaben.
 Bei HTML muessen die Umlaute und "Text after script." erscheinen.
 "SCRIPT MUST STAY HIDDEN" darf nicht auftauchen. Anschliessend folgen
 Markdown, Guide und AutoDoc. CheckPPC ruft keine Website auf.
@@ -50,16 +49,18 @@ Version. Fuer diesen Test gelten die Einschraenkungen in dieser Datei.
 
 Technik und Grenzen
 -------------------
-ALynxLocalPPC   lokaler Leser, kein Netzwerktransport
 ALynxPPC        lokaler Leser und HTTP/IPv4, ohne AmiSSL und FTP
 
-Beide Programme verwenden den 68k-Startcode von vbcc WarpOS. Lynx,
-libwww, Dokumentleser und UI sind PowerPC-Code aus StormGCC 2.95.2
-mit -mcpu=604. OS-Aufrufe gehen ueber die WarpOS-Bruecke zum 68k.
+ALynxPPC verwendet den 68k-Startcode von vbcc WarpOS. Lynx,
+libwww, Dokumentleser und UI sind PowerPC-Code aus StormGCC 16.2.0
+mit -mcpu=604 -O2 ohne LTO. Dateipuffer 32 KiB.
+OS-Aufrufe gehen ueber die WarpOS-Bruecke zum 68k.
 Der PPC-Stack ist auf 512 KiB eingestellt. Die Shell-Stack-Angabe
 betrifft die 68k-Seite. Kein AltiVec erforderlich.
 
-Basis ist der lokale Teststand ALynxSC12 vom 30.12.2026, 6d89839.
+Die Ausgabe wird gesammelt und pro Block an den 68k uebergeben.
+-wosprobe prueft die Bruecke. Bei Grafikproblemen -wosdirect testen.
+-wosstats gibt beim Beenden die Zahl der Bloecke und Fehler aus.
 Kein XFD, keine Verzeichnisansicht, kein Schreiben von Lesezeichen
 oder Homepage. Die 8-Bit-Pruefung erfolgt nach der ASL-Auswahl.
 Die Testdateien und die Konfiguration im Ordner belassen.
@@ -71,5 +72,5 @@ und ggf. Fehleradresse bzw. Meldung angeben. Bei einem Fehler in CheckPPC
 zeigt die letzte Nummer, welcher Test aktiv war.
 
 Lizenztexte liegen unter Notices. Build-Skripte, Portierungsdateien
-und Testprotokoll stehen im Branch lynx-2.9.3-reader-int68k unter
+und Testprotokoll stehen unter
 https://github.com/leifo/alynx2

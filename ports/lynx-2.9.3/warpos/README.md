@@ -1,112 +1,79 @@
-# ALynx 2 for WarpOS, local reader
+# ALynxPPC for WarpOS
 
-1 January 2027. Target hardware is an Amiga 4000 with CyberStormPPC
-and WarpOS. Both programs linked and passed the emulated checks.
-**No test on real hardware yet.**
+The regular build combines the HTTP/IPv4 browser with the batched 68k
+renderer from Bench 0.3. All 171 C units use StormGCC 16.2.0 targeting
+`powerpc-unknown-warpos`, `-mcpu=604 -O2`, without LTO. The unit list
+includes the local document readers, HTTCP, HTTP and native_network.
+Sequential local files request 32 KiB, parser and socket blocks remain
+4 KiB and AmigaGuide tracks its byte offset locally.
 
-| Executable | Features | C units | Link map |
-| --- | --- | ---: | --- |
-| ALynxLocalPPC | Local documents | 168 | offline.map |
-| ALynxPPC | Local documents plus HTTP over IPv4 | 171 | local.map |
-
-This branch builds on WarpOS Test 1 and SAS/C offline commit `5dbfd2a`. The build reconstructs
-the prepared ALynxSC12 inputs from this checkout and verified Lynx 2.9.3
-and MD4C 0.6.0 archives. It reuses the SAS/C preparation code and generates
-character tables on Linux. No SAS/C installation or starter project is needed.
-The WarpOS changes are applied in the build directory.
+The program runs on AmigaOS 3 with WarpOS. It does not need AltiVec.
+Local documents work without a TCP/IP stack. HTTP requires bsdsocket.library.
+HTTPS is rejected without a cleartext fallback. Use the 68k ALynx build
+for AmiSSL, FTP or XFD. Directory listings and writing bookmarks or
+the homepage are not available in this PPC port.
 
 ## Build on Linux x86-64
 
-Tested with Debian 13, GCC 14.2, GNU Make, Bash, Git, Python 3.12,
-curl, patch, tar with bzip2 and gzip, and zip. Start in the root of
-this ALynx checkout with a fresh tools directory outside the repository.
-The [Linux host notes](https://github.com/leifo/stormgcc/tree/6a3795d209271546cb487ef1d1e87fc2cffb737c/cross)
-describe the compiler build.
+Use absolute paths without spaces. The pinned
+[StormGCC instructions](https://github.com/leifo/stormgcc/tree/fb78a5caba984ad088494024363abd7c9158bfcc/warpos16)
+list host dependencies including binutils-powerpc-linux-gnu. The tool
+build includes a vlink fix for mixing ELF and EHF. Build both assemblers.
 
     export ALYNX="$PWD"
-    mkdir ../wos-tools
-    cd ../wos-tools
-    git clone --branch cross-linux-warpos https://github.com/leifo/stormgcc.git
-    git -C stormgcc checkout 6a3795d209271546cb487ef1d1e87fc2cffb737c
-    bash stormgcc/cross/build.sh
-    export STORM_CC1="$PWD/stormgcc/build-cross/build/gcc/cc1"
-    git clone https://github.com/AmigaPorts/vasm.git
-    git -C vasm checkout de93f7dd067001532cff663730133601edb274cb
-    make -C vasm CPU=ppc SYNTAX=std
-    git clone https://github.com/AmigaPorts/vlink.git
-    git -C vlink checkout ce46ccfda0e30eda5b12b9a5d0259d8eaefdefe9
-    make -C vlink
-    export PATH="$PWD/vasm:$PWD/vlink:$PATH"
-
-Extract [vbcc_target_ppc-warpos.lha](https://aminet.net/dev/c/vbcc_target_ppc-warpos.lha) and the [AmigaPorts 16.2-rc29 Linux archive](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/download/v16.2-rc29/m68k-amigaos-gcc-16.2-rc29-x86_64-linux.tar.xz) under this directory. The latter supplies only NDK headers. The former supplies WarpOS headers, library stubs, startup and C runtime. External tools and SDK files are not included.
-
-    export WOS="$PWD/vbcc_target_ppc-warpos/targets/ppc-warpos"
-    export NDK="$PWD/m68k-amigaos-gcc-16.2/m68k-amigaos/ndk-include"
+    git clone https://github.com/leifo/stormgcc.git ../stormgcc
+    export STORM=$(realpath ../stormgcc)
+    cd "$STORM"
+    git checkout --detach fb78a5caba984ad088494024363abd7c9158bfcc
+    JOBS=4 bash warpos16/build.sh
+    bash warpos16/build-tools.sh
+    make -C build-warp-tools/vasm CPU=m68k SYNTAX=mot
+    export PATH="$STORM/build-warp-tools/vasm:$STORM/build-warp-tools/vlink:$PATH"
     cd "$ALYNX"
-    bash ports/lynx-2.9.3/warpos/build.sh
-    cd build-warpos
-    sha256sum -c SHA256SUMS
 
-The output directory must be new. Pass a different path as the first
-argument to build.sh for another build. Set `DOWNLOADS` to an absolute
-directory with `lynx2.9.3.tar.bz2` and `v0.6.0` for offline use.
-[stage.py](stage.py) checks both hashes. See stage.log, obj-local/*.log,
-obj/*.log and link.log for diagnostics.
+Set `WARP_CC` only if the compiler lives outside the default
+`$STORM/build-warpos16/install/bin`. The PPC build uses GCC's own stdarg
+header and the WarpOS SDK startup and runtime. It does not need SAS/C,
+the old StormGCC compiler or the 68k GCC compiler.
 
-The [original Test 1 hashes](SHA256SUMS) remain a historical reference.
-Set SOURCE_DATE_EPOCH and BUILD_COMMIT to reproduce a specific build. The output directory
-and package contain checksums for the newly built executables.
+Extract [vbcc_target_ppc-warpos.lha](https://aminet.net/dev/c/vbcc_target_ppc-warpos.lha) and the [AmigaPorts 16.2-rc29 Linux archive](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/download/v16.2-rc29/m68k-amigaos-gcc-16.2-rc29-x86_64-linux.tar.xz) under a separate SDK directory. The latter supplies only NDK headers. The former supplies WarpOS headers, library stubs, startup and C runtime. External tools and SDK files are not included.
 
-Both profiles use a 32 KiB stdio buffer for local documents. The parser
-and socket reads still use 4 KiB blocks. The Guide reader tracks successful
-reads and seeks locally, including the lookahead for a single CR.
-The 68k integer patch is separate and does not apply to WarpOS.
+    export WOS=/path/to/vbcc_target_ppc-warpos/targets/ppc-warpos
+    export NDK=/path/to/m68k-amigaos-gcc-16.2/m68k-amigaos/ndk-include
+    bash ports/lynx-2.9.3/release.sh ALynxPPC
 
-## First checks on the Amiga
+The ZIP is in `build-gcc/release/ALynxPPC/`. Use an optional second
+argument for another output root. For offline builds set `DOWNLOADS`
+to a directory with `lynx2.9.3.tar.bz2` and `v0.6.0`.
+[stage.py](stage.py) verifies both hashes. Each build has a fresh work
+directory. See browser/stage.log, browser/obj/*.log and browser/link.log.
 
-Extract `ALynx-2-WarpOS-Reader.zip` in a separate directory and follow
-[ReadMe](ReadMe) for requirements and the full test plan. Start in
-`ALynx-WOS` in an AmigaShell with WarpOS powerpc.library V15 or newer.
+## Tests
 
-    Stack 262144
-    ALynxLocalPPC -version
-    Execute CheckPPC
+Use Python with unicorn 2.1.4 and capstone 5.0.7. From a fresh build run
 
-[CheckPPC](CheckPPC) runs five commands offline. Inspect the text and
-return codes. Try window and screen modes afterwards, then a plain
-HTTP page with Roadshow. Log the CPU, WarpOS version, command, last
-output and any fault address. Avoid credentials on unencrypted HTTP.
+    bash build-gcc/release/ALynxPPC/work.*/browser/check.sh
 
-## What runs where
+If several work directories exist, substitute the printed directory for
+`work.*`. The suite checks the linked program, ABI, batched graphics,
+document dumps, a 32 KiB refill, a simulated HTTP exchange and failures
+for absent networking and HTTPS. The graphics test runs the actual 68k
+callback and verifies two rectangles in one transfer. Library vectors
+and network replies are simulated. These checks do not verify physical
+WarpOS task switching, screen output or the TCP/IP stack.
 
-StormGCC from leifo/stormgcc provides the real powerpc-unknown-storm cc1 backend and its PowerOpen ABI. The Linux port in the compiler repository replaces the compiler's Amiga host path and ARexx integration. The i686 configure host is a historical configuration workaround. GCC builds a 64-bit Linux executable with non-PIE addresses. This is an experimental host port, without a compiler conformance test suite. GNU cpp from the Linux host preprocesses with target headers and explicit defines. The historical assembler and linker are not used.
+On an A4000 with CyberStormPPC, unpack the ZIP in a separate drawer,
+open ALynx-WOS in the Shell and run `Execute CheckPPC` offline.
+[ReadMe](ReadMe) covers interactive and HTTP checks. Use `-wosprobe`
+for the PPC to 68k handshake, `-wosstats` to count transfers at exit,
+and `-wosdirect` to compare unbatched drawing.
 
-The startup hunk is 628 bytes of 68k code and data. The WarpOS runtime dispatches to __ppc_startup. The C sources are compiled with -O1 -mcpu=604. Both builds use vasmppc_std and vlink -bamigaehf. Each consists of ten load hunks. The local build has 168 C inputs including the compatibility layer. HTTP has 171. The linker resolved all references. Each profile still has six discarded-const warnings from fwrite calls against the runtime header.
+## Comparison builds
 
-The port provides DOS file metadata, descriptor shims, string functions, a 512 KiB PPC stack request, FPR save/restore and PowerOpen varargs bridges. The latter put r3 through r10 into the parameter home area for specific vbcc runtime and Amiga tag-list calls. The ASL callback originally required an A1 argument on 68k. After a selection, PPC code now checks the display mode. Compile-time checks cover several OS structure sizes and offsets.
-
-The HTTP profile keeps the local file handling and adds Lynx HTTP.c, HTTCP.c, socket reads in HTFormat.c and native_network.c. Socket descriptor zero is valid on Amiga and is independent of stdin. Socket calls use the WarpOS amiga.lib stubs. The HTTP profile handles IPv4, without TLS, FTP or XFD. HTTPS is rejected. No fallback to cleartext was added. The local profile has no socket transport. Neither profile supports directory listings, saving bookmarks or writing the homepage. No AltiVec instructions are required.
-
-## Run tests
-
-    python3 -m pip install unicorn==2.1.4 capstone==5.0.7
-    bash check.sh >run.log
-    grep '^PASS' run.log
-
-Run from the build directory after build.sh, with Python assertions enabled. The [historical log](tests/tests060.log) covers Test 1. This suite checks 19 cases, including expected failures for a missing socket library and an HTTPS URL. Both profiles run a version check and seven document dumps. A text fixture verifies a 32 KiB request to the low-level reader and the content across a refill. The mock HTTP server accepts a GET to example.test and returns synthetic HTML in blocks of at most 37 bytes. The socket test inspects the argument registers in the Run68K parameter block. Additional checks exercise relocation, strings, URL resolution, formatting, Markdown and OpenWindowTags parameter transfer.
-
-The 68k startup and PPC code run in separate emulators with a simulated RunPPC boundary. The harness replaces OS services, memory allocation, time, locale, environment and low-level file access. It does not open a real screen, contact a network, run a Kickstart ROM or execute powerpc.library. Cache coherency, real task switching, library behavior, interactive input, timing and performance remain unverified.
-
-Unicorn 2.1.4 has a model ordering mismatch. Its [M68K enum](https://github.com/unicorn-engine/unicorn/blob/2.1.4/include/unicorn/m68k.h) assigns value 5 to M68060. The [core table](https://github.com/unicorn-engine/unicorn/blob/2.1.4/qemu/target/m68k/cpu.c) indexes the 68060 at 4 and the M5206 at 5. Index 5 stopped at startup offset 0x5e. The unmodified startup ran with index 4. The harness uses that index and PPC model UC_CPU_PPC32_604E_V2_4. Check the mapping again when changing versions.
-
-An independent Musashi 68040 run checked the HTTP executable's startup, argument packing and return from a simulated RunPPC. This test ends at the CPU boundary and injects return code 12.
-
-    git clone https://github.com/kstenerud/Musashi.git musashi
-    git -C musashi checkout 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
-    make -C musashi CFLAGS="-O1 -fPIC"
-    gcc -Imusashi muscheck.c musashi/m68kcpu.o musashi/m68kops.o musashi/softfloat/softfloat.o -lm -o muscheck
-    python3 -c 'from load import *;open("startup.dat","wb").write(segs[0])'
-    ./muscheck <startup.dat
+[Bench 0.3](../bench03/README.md) still produces the four offline
+variants. The Storm295-O1 control alone requires STORM_CC1.
+[Historical Test 1](https://github.com/leifo/alynx2/tree/6ea39778542e6352cf628b868bdc3bdad67a9728/ports/lynx-2.9.3/warpos)
+documents the previous two-program build and its older test logs.
 
 ## Input SHA-256
 

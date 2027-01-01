@@ -1,5 +1,6 @@
-"""Apply the Test 2 modifications to a temporary Test 1 source tree."""
+"""Enable batched 68k drawing in the staged WarpOS sources."""
 from pathlib import Path
+import os
 import re
 root=Path("ALynxSC12")
 def edit(f,func):
@@ -49,5 +50,8 @@ int main(int argc,char **argv){
 edit(root/'ui/native_ui.c',ui)
 edit(root/'ui/wrefresh.c',refresh)
 edit('port/compat.c',args)
-for f in ['src/LYMain.c','inc/alynx_version.h']:
-    edit(root/f,lambda s:s.replace('ALynx 2 PPC Local','ALynx 2 PPC Local T2').replace('ALynx 2 PPC HTTP','ALynx 2 PPC HTTP T2'))
+if os.environ['PROFILE'] == 'local':
+    for f in ['src/LYMain.c','inc/alynx_version.h']:
+        edit(root/f,lambda s:s.replace('ALynx 2 PPC Local','ALynx 2 PPC Local T2'))
+else:
+    edit('port/paint.inc', lambda s: s.replace('ALynx T2 ', 'ALynxPPC ').replace('WarpOS Test 2 ', 'ALynxPPC '))

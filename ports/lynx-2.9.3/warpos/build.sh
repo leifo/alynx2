@@ -1,56 +1,25 @@
 #!/usr/bin/env bash
-# Build the WarpOS profiles under a new directory.
+# Package the regular WarpOS browser, without benchmark instrumentation.
 set -euo pipefail
 export LC_ALL=C TZ=UTC
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-: "${STORM_CC1:?Set STORM_CC1 to the path to the powerpc-unknown-storm cc1}"
-: "${WOS:?Set WOS to the vbcc targets/ppc-warpos directory}"
-: "${NDK:?Set NDK to the ndk-include directory}"
-export STORM_CC1=$(realpath "$STORM_CC1")
-test -x "$STORM_CC1"
-test -f "$WOS/lib/warpup.o"
-test -f "$NDK/exec/types.h"
-for tool in gcc vasmppc_std vlink python3 patch tar zip curl; do
-    command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
-done
+BUILD_COMMIT=${BUILD_COMMIT:-$(git -C "$root" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)}
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct 2>/dev/null || date +%s)}
+export BUILD_COMMIT SOURCE_DATE_EPOCH
 out=${1:-"$root/build-warpos"}
-export BUILD_COMMIT="${BUILD_COMMIT:-$(git -C "$root" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)}"
-export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
-mkdir -- "$out"
-ln -s "$(realpath "$WOS")" "$out/wos"
-ln -s "$(realpath "$NDK")" "$out/ndk"
-cp -R "$here"/{port,abi.py,patch.py,http.py,build,link,files,localfiles} "$out/"
-cp "$here"/tests/*.{py,sh,c} "$out/"
-cd "$out"
-trap 'echo "Build failed in $PWD. See stage.log, obj/*.log and link.log." >&2' ERR
-python3 -B "$here/stage.py" >stage.log 2>&1
-cp -R base ALynxSC12
-python3 patch.py
-chmod +x build
-for PROFILE in local http; do
-    export PROFILE
-    if [ "$PROFILE" = http ]; then
-        python3 http.py
-        list=files
-    else
-        list=localfiles
-    fi
-    mkdir obj
-    python3 abi.py >obj/abi.s
-    vasmppc_std -quiet -m604 -Fhunk -o obj/abi.o obj/abi.s
-    vasmppc_std -quiet -m604 -Fhunk -o obj/fp.o port/fp.s
-    xargs -P"${JOBS:-4}" -n1 ./build <"$list"
-    bash link
-    if [ "$PROFILE" = local ]; then
-        mv obj obj-local
-        mv ALynxPPC ALynxLocalPPC
-        mv local.map offline.map
-    fi
-done
+mkdir -p "$out"
+out=$(realpath "$out")
+work=$(mktemp -d "$out/work.XXXXXX")
+echo "Build directory: $work"
+tools=$(realpath "${STORM:?}/warpos16")
+bash "$here/compile.sh" browser "$work/browser"
+cd "$work/browser"
+cp "$here"/tests/{check.sh,check_paint.py,emu.py,dump.py,nettest.py,startup.py} .
+cp "$tools/alynx/load.py" "$tools/tests/ehf.py" .
 pkg=ALynx-WOS
 mkdir -p "$pkg/Notices"
-cp ALynxPPC ALynxLocalPPC "$here"/{CheckPPC,ReadMe} \
+cp ALynxPPC "$here"/{CheckPPC,ReadMe} \
     base/{lynx.cfg,Test*,example.html} "$root/version.md" "$pkg/"
 mkdir -p "$pkg/lynx_help"
 cp -R lynx2.9.3/lynx_help/*.html lynx2.9.3/lynx_help/keystrokes "$pkg/lynx_help/"
@@ -61,8 +30,14 @@ cp "$root/src_alynx/WWW/Copyright.txt" "$pkg/Notices/WWW-Copyright.txt"
 cp md4c-0.6.0/LICENSE.md "$pkg/Notices/MD4C-LICENSE.txt"
 cp lynx2.9.3/COPYING "$pkg/Notices/Lynx-COPYING"
 cp lynx2.9.3/COPYHEADER "$pkg/Notices/Lynx-COPYHEADER"
-printf 'Build %s (WarpOS, 32 KiB file reads)\n' "$BUILD_COMMIT" >"$pkg/BUILD.txt"
-sha256sum ALynxPPC ALynxLocalPPC >SHA256SUMS
-cp SHA256SUMS "$pkg/"
-zip -qr ALynx-2-WarpOS-Reader.zip "$pkg"
-echo "$PWD/ALynx-2-WarpOS-Reader.zip"
+cat >"$pkg/BUILD.txt" <<EOF
+Build $BUILD_COMMIT ($(date -u -d "@$SOURCE_DATE_EPOCH" +%F))
+https://github.com/leifo/alynx2/tree/$BUILD_COMMIT
+ALynxPPC, WarpOS GCC 16.2.0 -mcpu=604 -O2 without LTO
+Batched 68k renderer, 32 KiB file reads, HTTP/IPv4 only
+EOF
+(cd "$pkg" && sha256sum ALynxPPC >SHA256SUMS)
+archive="ALynx-2-WarpOS-PPC-$BUILD_COMMIT.zip"
+zip -qr "$work/$archive" "$pkg"
+cp "$work/$archive" "$out/"
+printf 'Distro: %s\nZIP: %s\n' "$PWD/$pkg" "$out/$archive"

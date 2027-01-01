@@ -1,16 +1,5 @@
 # ALynx 2
 
-**[ALynx Bench 0.3](ports/lynx-2.9.3/bench03/README.md)** consolidates
-the integer 68000, 68020 and 68060 readers, WarpOS with GCC 16.2
-and a native SAS/C project. The measurement kit is built separately.
-
-**WarpOS reader build** for the Amiga 4000 with CyberStormPPC is in
-[ports/lynx-2.9.3/warpos](ports/lynx-2.9.3/warpos/README.md).
-It contains the local and HTTP/IPv4 profiles, build instructions and
-emulation results. Hardware testing is pending. The 68k features,
-AmiSSL support and GitHub Actions build described below apply to the
-regular Amiga port. Build the PPC profiles separately on Linux.
-
 **Back to the roots. Back on the web.**
 
 ALynx 2 is a native text-mode web browser for AmigaOS 3.0+ (68000+).
@@ -22,6 +11,25 @@ uses bsdsocket.library. The same executable enables HTTPS automatically
 on a 68020 or newer with AmiSSL 6.2. On a 68000 or 68010 the default
 HTTPS homepage gives way to local help. Fast RAM is recommended.
 
+## Distribution profiles
+
+| Program | Target | Compiler | Local file buffer |
+| --- | --- | --- | ---: |
+| ALynx | 68000+ with INT1, no hardware FPU required | Amiga GCC 16.2.1b, clib2, `-Os`, selective LTO and five `-O2` units | 16 KiB |
+| ALynxPPC | WarpOS PPC 604, batched 68k drawing | StormGCC 16.2.0, `-O2` without LTO | 32 KiB |
+
+The HTTPS support above applies to **ALynx**. **ALynxPPC** reads local
+files and supports plain HTTP over IPv4. It has no TLS or FTP support.
+Both use a local AmigaGuide position counter and 4 KiB parser and socket blocks.
+
+With the [68k](ports/lynx-2.9.3/README.md#reader-and-arithmetic-profiles)
+and [PPC](ports/lynx-2.9.3/warpos/README.md) toolchains installed, run
+`bash ports/lynx-2.9.3/release.sh all` for two separate ZIPs. Pass
+`ALynx` or `ALynxPPC` for a single target with just its own toolchain.
+The other CPU, compiler and arithmetic variants stay in the
+[Bench 0.3 matrix](ports/lynx-2.9.3/bench03/README.md).
+See the [A4000 results and rationale](https://github.com/leifo/alynx2/tree/5b39b4dcea8433f8146a1286f785eeea38451b5f/0.3/2027-01-01-a4000-060-ppc-pal).
+
 ## Build and test
 
 Run the [local Unity Fixture, fff and pytest suite](tests/README.md) with
@@ -30,7 +38,7 @@ The [reusable test kit](tests/kit/README.md) also supports Amiga 68000,
 68020, 68060 and WarpOS PPC cross-builds.
 
 [GitHub Actions](https://github.com/leifo/alynx2/actions/workflows/amiga-build.yml)
-builds and tests every branch on push. Use **Run workflow** to rebuild a
+builds and tests the 68k browser on every branch push. Use **Run workflow** to rebuild a
 branch manually. Each successful run keeps two ZIPs under **Artifacts**
 for 30 days.
 

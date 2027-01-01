@@ -125,15 +125,23 @@ The optional first argument replaces the default output directory.
 
 ## Reader and arithmetic profiles
 
-The default GCC build targets the 68000 and uses the INT1 fixed-point
-changes. Set ALYNX_CPU=68020 or ALYNX_CPU=68060 for tuned soft-float builds. Set
-ALYNX_INTEGER=0 to compare each target with the previous arithmetic.
-The same file and Guide changes apply to both settings. See BUILD.txt in
-the package for the selected CPU and arithmetic.
+Use `bash ports/lynx-2.9.3/release.sh ALynx` for the standard browser.
+The profile selects m68k-amigaos-gcc 16.2.1b with clib2, `-m68000`,
+`-msoft-float` and INT1. The core uses `-Os` and selective LTO. HTML,
+GridText, UCAux, SGML and HTChunk use `-O2` without LTO. The native UI,
+version tag and network exit hook stay outside LTO too. See BUILD.txt in
+the package and [optimization.md](optimization.md).
 
-    ALYNX_CPU=68020 sh ports/lynx-2.9.3/build.sh
-    ALYNX_CPU=68060 sh ports/lynx-2.9.3/build.sh
-    ALYNX_INTEGER=0 sh ports/lynx-2.9.3/build.sh
+For [WarpOS](warpos/README.md) choose `ALynxPPC`. The default `all`
+builds both in separate subdirectories of `build-gcc/release/`.
+The optional second argument selects a different output root. Set
+`DOWNLOADS` to an absolute directory to share the verified archives.
+With `all`, the PPC stage reuses the 68k downloads automatically.
+
+The release script overrides benchmark environment variables. Use the
+[Bench 0.3 instructions](bench03/README.md#rebuilding-from-the-repository-root)
+for the 68020, 68060, floating-point, native SAS/C and alternate PPC
+measurements. The low-level build scripts remain available for staging.
 
 Sequential local documents use a 16 KiB stdio buffer in clib2. WarpOS uses
 32 KiB. Both ports request the buffer before the first probe and let libc

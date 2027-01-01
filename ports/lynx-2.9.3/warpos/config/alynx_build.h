@@ -1,4 +1,4 @@
 #define ALYNX_BUILD_DATE "@ISO_DATE@"
 #define ALYNX_BUILD_COMMIT "@COMMIT@"
-#define ALYNX_BUILD_BRANCH "lynx-2.9.3-reader-int68k"
+#define ALYNX_BUILD_BRANCH "@BRANCH@"
 #define ALYNX_AMIGA_DATE "@AMIGA_DATE@"

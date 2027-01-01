@@ -21,8 +21,9 @@ done
 
 mkdir -p "$build_root"
 build_root=$(CDPATH= cd -- "$build_root" && pwd)
-downloads="$build_root/downloads"
+downloads=${DOWNLOADS:-"$build_root/downloads"}
 mkdir -p "$downloads"
+downloads=$(CDPATH= cd -- "$downloads" && pwd)
 work=$(mktemp -d "$build_root/work.XXXXXX")
 echo "Build directory: $work"
 
@@ -170,6 +171,9 @@ sed 's/Lynx 2.5 User Guide/Lynx 2.9.3 User Guide/' "$ROOT/src_alynx/distr/ALynx/
 printf 'Build %s (%s)\nhttps://github.com/leifo/alynx2/tree/%s\n' "$commit" "$date" "$commit" > "$pkg/BUILD.txt"
 
 printf 'CPU %s, %s, 16 KiB file reads\n' "$cpu" "$arithmetic" >> "$pkg/BUILD.txt"
+printf '%s\n' "$(m68k-amigaos-gcc --version | head -1)" \
+    "$flags -Os, selective LTO" \
+    "HTML GridText UCAux SGML HTChunk: -O2 without LTO" >> "$pkg/BUILD.txt"
 archive="ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$commit.zip"
 if [ "${ALYNX_BENCH:-0}" = 1 ]; then
     echo "ALynx Bench 0.3 (requires separate Docs)" >> "$pkg/BUILD.txt"

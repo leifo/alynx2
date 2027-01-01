@@ -5,7 +5,9 @@ This branch combines the INT1 and reader work (`db51512`) with the
 SAS/C Workbench project (`6407fc4`). Its default WarpOS **benchmark**
 compiler is [GCC 16.2.0 from StormGCC](https://github.com/leifo/stormgcc/tree/fb78a5caba984ad088494024363abd7c9158bfcc/warpos16).
 Regular GitHub Actions still builds the standard 68k distribution.
-The benchmark is opt-in. The experimental WarpOS HTTP build is unchanged.
+The benchmark is opt-in. [release.sh](../release.sh) builds the two
+uninstrumented browsers. The regular WarpOS HTTP build and the offline
+measurements share [compiler and renderer code](../warpos/compile.sh).
 
 ## Comparison matrix
 
@@ -25,8 +27,8 @@ The first four use m68k-amigaos-gcc 16.2.1b with clib2 and
 `-msoft-float`. The first three use fixed-point arithmetic and have no
 IEEE library names in the binary. The fourth keeps the former arithmetic
 as a control. External libraries such as AmiSSL can have separate math
-dependencies. All tests are offline. Keep the 060 profile until hardware
-measurements justify a change. A 020 executable running on a 060 does
+dependencies. All tests are offline. Keep the 020 and 060 builds as
+benchmark controls. A 020 executable running on a 060 does
 not measure the performance of a physical 020.
 
 The WarpOS targets use the same local reader, PPC 604 target and
@@ -126,7 +128,11 @@ the default build-warpos16/install directory. Use fresh output directories.
 
 * [0.2 hardware data](https://github.com/leifo/alynx2/tree/e7c61dcb583423120612868d98fd642c5638f199/0.2/2027-01-01-a4000-060-ppc-pal)
   recorded 241.516 s for 000 INT1, 224.958 s for 060 INT1 and 100.059 s
-  for WarpOS across five rounds. The 020 and SAS/C comparisons remain open.
+  for WarpOS across five rounds.
+* [0.3 hardware data](https://github.com/leifo/alynx2/tree/5b39b4dcea8433f8146a1286f785eeea38451b5f/0.3/2027-01-01-a4000-060-ppc-pal)
+  includes all nine builds. The three integer builds finished within
+  0.14% on the 060. PPC O2-LTO saved 1.04% over O2 at a cost of 165 KiB.
+  These measurements informed the two distribution profiles.
 * Separate A4000 HTChunk runs on 1 January 2027, microseconds per
   10,000 records, were 280125 / 282250 / 282250 for BenchSC,
   173333 / 175000 / 173333 for GCC O2 and 189090 / 189090 / 189090
@@ -137,7 +143,7 @@ the default build-warpos16/install directory. Use fresh output directories.
   graphics and clock calls. These do not establish native timings.
 * The 167 staged SAS/C modules passed a GCC C90 compile and link check.
   A GCC substitute ran the local benchmark under AROS. It cannot verify
-  the SAS/C pragmas, IEEE runtime or SLink. Test 14 needs native validation.
+  the SAS/C pragmas, IEEE runtime or SLink. SC14a subsequently completed five rounds on the A4000.
 * AROS reported an unfreed signal 0x10000 after the full GCC browser,
   including an uninstrumented -version control. This remains open.
   Verify on AmigaOS, including an LC060 without a hardware FPU.
