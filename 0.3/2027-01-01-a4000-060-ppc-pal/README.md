@@ -1,12 +1,14 @@
 # ALynx Bench 0.3 · A4000 · 2027-01-01
 
-[Interactive HTML report](./ALynx-Bench-0.3-A4000-SASC.html?raw=true) · [Eight original A4000 CSVs](./alynx-bench-0.3-a4000-results.zip?raw=true) · [SAS/C on A4000](./ALynx03-SASC-5-bf85cf69-A4.csv) · [SAS/C on WinUAE](./ALynx03-SASC-5-96664f86-Em.csv) · [SHA-256 checksums](./SHA256SUMS)
+**Closed on 2027-01-01.** [Final interactive report · 13 A4000 runs](./ALynx-Bench-0.3-A4000-vbcc.html?raw=true) · [vbcc comparison](#vbcc-comparison)
 
-Open the German HTML report locally to compare two builds across all 51 measurement groups. It includes the reported 1,290,524-byte size of ALynxLocal. The original eight-build ZIP and both SAS/C files retain their uploaded names and contents.
+[Earlier report including the WinUAE control](./ALynx-Bench-0.3-A4000-SASC.html?raw=true) · [Eight original A4000 CSVs](./alynx-bench-0.3-a4000-results.zip?raw=true) · [SAS/C on A4000](./ALynx03-SASC-5-bf85cf69-A4.csv) · [SAS/C on WinUAE](./ALynx03-SASC-5-96664f86-Em.csv) · [SHA-256 checksums](./SHA256SUMS)
+
+Download the final German HTML file and open it locally. It compares all 51 measurement groups and defaults to GCCPPC versus VBPPC. The first nine hardware runs and four paired comparison runs use the same workload. The earlier report, original eight-build ZIP and both SAS/C files are preserved.
 
 ## Recommended build profiles
 
-Use one 68k build and one WarpOS build for future distributions. These are recommendations based on the local document workload. This results branch does not change the browser or CI.
+The local document measurements support one GCC build per architecture. SAS/C and vbcc remain useful for native development and comparison. This results branch records the decision without changing the browser or CI.
 
 | Setting | ALynx | ALynxPPC |
 |---|---|---|
@@ -25,7 +27,7 @@ Keep parser and network blocks at 4 KiB. Only sequential local file buffering di
 
 ## Five-round hardware results
 
-All nine programs ran on the same A4000 with a 68060 and CyberStormPPC. Exec 46, AttnFlags `0x80ff`, PAL 640 × 256, eight colours, 77 × 28 characters, 27 document rows, ReadEClock at 709,379 Hz.
+All 13 runs took place on the same A4000 with a 68060 and CyberStormPPC. Exec 46, AttnFlags `0x80ff`, PAL 640 × 256, eight colours, 77 × 28 characters, 27 document rows, ReadEClock at 709,379 Hz.
 
 | Executable | CSV build | CSV file | Total · s | Per round · s | File · bytes |
 |---|---|---|---:|---:|---:|
@@ -38,8 +40,25 @@ All nine programs ran on the same A4000 with a 68060 and CyberStormPPC. Exec 46,
 | ALynxP2L | `GCC16-O2-LTO` | `ALynx03-PPC-5-49d4a154.csv` | 89.844 | 17.969 | 1,761,044 |
 | ALynxPsL | `GCC16-Os-LTO` | `ALynx03-PPC-5-4d8ff22d.csv` | 93.367 | 18.673 | 1,346,588 |
 | ALynxOld | `Storm295-O1` | `ALynx03-PPC-5-425a0fc0.csv` | 99.266 | 19.853 | 1,555,028 |
+| GCC000 | `GCC16-INT` | [Run-GCC000.csv](./Run-GCC000.csv) | 229.670 | 45.934 | 1,328,664 |
+| VB000 | `vbcc-mix-INT` | [Run-VB000.csv](./Run-VB000.csv) | 330.603 | 66.121 | 1,471,876 |
+| GCCPPC | `GCC16-O2` | [Run-GCCPPC.csv](./Run-GCCPPC.csv) | 89.840 | 17.968 | 1,591,020 |
+| VBPPC | `vbcc-mix` | [Run-VBPPC.csv](./Run-VBPPC.csv) | 119.934 | 23.987 | 1,651,720 |
 
 The total is the single `elapsed_us` value repeated in each CSV, counted once. It includes all buffer sizes, both Guide paths and benchmark housekeeping. Per-round time is the total divided by five. The report also shows a calculated workload using only the selected profiles. File size measures the executable on disk. Memory usage was not measured.
+
+## vbcc comparison
+
+The [paired kit at 7de93e2](https://github.com/leifo/alynx2/tree/7de93e2dd082687ac5d0086d9a88d968065d89e4/ports/lynx-2.9.3/vbcc) supplied GCC000, VB000 and GCCPPC. The [VBPPC retest at 6b4f9f8](https://github.com/leifo/alynx2/commit/6b4f9f8a14a945b5d61c1605312d73446007f873) completed all five rounds after fixing the trimmed-mean CSV output and the WarpOS GadTools and ASL calls. The A4000 tester confirmed the buttons, menus and scrollbar arrows. The partial CSV from the interrupted run and all Quick runs are excluded.
+
+| Matched pair | Extra elapsed time | Relative to GCC | Extra load and layout | Share of gap |
+|---|---:|---:|---:|---:|
+| VB000 vs GCC000 | +100.933 s | +43.95% | +98.397 s | 97.5% |
+| VBPPC vs GCCPPC | +30.094 s | +33.50% | +28.625 s | 95.1% |
+
+For this breakdown, sum the five raw runs of `load_layout` across all documents and profiles. Divide the difference by the difference in total elapsed time. The separately reported Markdown parser time is already part of loading. On PPC the first paint across all five rounds differed by just 89 ms. The two PPC readers use vc.lib. The 68k pair also differs in C library and network support.
+
+Both vbcc targets used `-O=1023` except for HTML.c at `-O=991`. VB000 did well on AmigaGuide with the local counter. Five fresh node changes took 721 ms compared with 965 ms for GCC000 and 656 ms for SAS/C, using trimmed means. This did not outweigh the overall time and file size advantage of GCC.
 
 ## Why these settings
 
@@ -65,9 +84,9 @@ The separate SAS/C run under WinUAE took 7.037 s for five rounds. Exec 40 and At
 ## Verification and provenance
 
 - [Benchmark source and method](https://github.com/leifo/alynx2/tree/c7bcca8dd20585014a690e76ce30bf4c92c5a170/ports/lynx-2.9.3/bench03) · [SC14a ExecBase fix](https://github.com/leifo/alynx2/commit/6ea39778542e6352cf628b868bdc3bdad67a9728)
-- All ten CSV files passed the kit's `Source/CheckCSV.py` with the original five documents. The report matches 2,550 raw timings and 510 trimmed means, including the WinUAE control. The Markdown parser timing is a subset of load and layout.
-- Run `sha256sum -c SHA256SUMS` in this directory before extracting the ZIP. To repeat the measurement checks, unpack the eight CSVs here and run `python3 /path/to/ALynx-Bench/Source/CheckCSV.py *.csv` with the kit's Docs directory beside Source.
-- The eight executable hashes below were verified against the original kit manifest. The CSVs contain no binary hashes. Only the size of the locally built SAS/C executable was supplied.
+- The final report matches 3,315 raw timings and 663 trimmed means from 13 A4000 CSVs. The separate WinUAE control is available in the earlier report. All 14 CSVs passed the [0.3 checker with vbcc support](https://github.com/leifo/alynx2/blob/6b4f9f8a14a945b5d61c1605312d73446007f873/ports/lynx-2.9.3/bench03/CheckCSV.py) with the original five documents. The Markdown parser timing is a subset of load and layout.
+- Run `sha256sum -c SHA256SUMS` in this directory before extracting the ZIP. To repeat the measurement checks, unpack the eight CSVs here and run `python3 /path/to/ALynx-VBPPC/Source/CheckCSV.py *.csv` with the kit's Docs directory beside Source.
+- The twelve executable hashes below were verified against the corresponding kit manifests. The CSVs contain no binary hashes. Only the size of the locally built SAS/C executable was supplied.
 
 | Test package executable | SHA-256 |
 |---|---|
@@ -79,3 +98,7 @@ The separate SAS/C run under WinUAE took 7.037 s for five rounds. Exec 40 and At
 | ALynxP2L | `0919d61d181af2f8dd4f45df012e035e88415f713f2e92859e01bfe911e7b431` |
 | ALynxPsL | `271d779b168ecba6bf0f78121ba9232ebee3fbe817e2b7d9522199dc76641596` |
 | ALynxOld | `1b9c535bf3bf43d266a0e4d7c0578553552d2521b14a4d6ef6db7c9f85ad38f4` |
+| GCC000 | `06492948b7b8499f54d93612b5a0c8376f5b718f0ff05aa1b1f7314678f262c6` |
+| VB000 | `2e318e9aeb1de07b9dfefef7c0811eeb018a70b168b13bff9a789819cdab0fec` |
+| GCCPPC | `75e3365c061979a95f8cf6bf3db5ed9ba918302de1114a911ba3138c375ca7d1` |
+| VBPPC | `332cf1301bc7f8447f46b2f92dffc77cc2e3f6750db7516372ef4d507dd5f50e` |
