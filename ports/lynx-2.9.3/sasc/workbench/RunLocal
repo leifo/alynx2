@@ -1,0 +1,7 @@
+Stack 262144
+If EXISTS ALynxLocal
+  ALynxLocal -term=screen TestDisplay.html
+Else
+  Echo "ALynxLocal is missing. Double-click Build and wait for SLink."
+  Wait 5
+EndIf

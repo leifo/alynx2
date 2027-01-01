@@ -1,0 +1,53 @@
+; Run from the ALynx project drawer. Never install Debug or change SCOPTIONS.
+FailAt 21
+If NOT EXISTS SMakefile
+  Echo "Open Setup-SASC in the ALynx project drawer."
+  Quit 10
+EndIf
+Assign >NIL: SC: EXISTS
+If WARN
+  Echo "SC: is not assigned. Activate your SAS/C installation first."
+  Quit 10
+EndIf
+
+; Check every missing icon before copying anything.
+If NOT EXISTS Build.info
+  If NOT EXISTS SC:starter_project/Build.info
+    Echo "Missing SC:starter_project/Build.info"
+    Quit 10
+  EndIf
+EndIf
+If NOT EXISTS SCOPTIONS.info
+  If NOT EXISTS SC:starter_project/SCoptions.info
+    Echo "Missing SC:starter_project/SCoptions.info"
+    Quit 10
+  EndIf
+EndIf
+If NOT EXISTS Edit.info
+  If NOT EXISTS SC:starter_project/Edit.info
+    Echo "Missing SC:starter_project/Edit.info"
+    Quit 10
+  EndIf
+EndIf
+If NOT EXISTS Find.info
+  If NOT EXISTS SC:starter_project/Find.info
+    Echo "Missing SC:starter_project/Find.info"
+    Quit 10
+  EndIf
+EndIf
+
+FailAt 5
+If NOT EXISTS Build.info
+  Copy SC:starter_project/Build.info TO Build.info
+EndIf
+If NOT EXISTS SCOPTIONS.info
+  Copy SC:starter_project/SCoptions.info TO SCOPTIONS.info
+EndIf
+If NOT EXISTS Edit.info
+  Copy SC:starter_project/Edit.info TO Edit.info
+EndIf
+If NOT EXISTS Find.info
+  Copy SC:starter_project/Find.info TO Find.info
+EndIf
+Echo "SAS/C icons ready. Existing files kept."
+Echo "Reopen the drawer if needed, then double-click Build."

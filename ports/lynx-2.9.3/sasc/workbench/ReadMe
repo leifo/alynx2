@@ -1,0 +1,39 @@
+ALynx 2 - SAS/C 6.58 Workbench project
+
+First build
+  1. Start with the normal SAS/C installation and OS 3 NDK active.
+     Keep SC:, LIB: and the compiler search path available.
+  2. Double-click Setup-SASC once if present. It copies missing Build,
+     SCoptions, Edit and Find icons from SC:starter_project. Reopen the
+     drawer if needed. Existing icons and compiler settings are kept.
+  3. Double-click Build. Wait for 167 modules and the final SLink.
+  4. Double-click RunLocal to open TestDisplay.html on its own screen.
+     Follow the link and try Back. Quit with Project > Quit.
+
+Build uses the first SMakefile target (local). It creates ALynxLocal
+without a program icon. RunLocal uses C:IconX to set a 262144 byte
+Shell stack and start it. Only run it after a successful link.
+A failed rebuild may leave an older executable in the drawer.
+
+Compiler options
+  Double-click SCOPTIONS, change a setting and choose Save. Then Build
+  again. The offline objects depend on SCOPTIONS. Try the optimiser
+  first. Keep the include paths, defines, FAR model, stack parameters
+  and IEEE maths. Leave automatic linking off. SMake chooses the output
+  files and supplies ALYNX_LOCAL. SLink uses Local.lnk separately.
+
+  To restore the supplied settings, use Project > Restore from... in
+  SCOpts, select SCOPTIONS.saved, then Save and Build again.
+  Use a fresh drawer after header changes.
+
+Edit and Find start the original SAS/C tools. To inspect the project
+rules, use Edit to open SMakefile or Local.lnk.
+
+Shell fallback from this drawer
+  Stack 262144
+  smake local
+  Execute RunLocal
+
+This is the offline viewer. See README.md for further tests and
+results.md for measurements. The network target (smake all) requires
+additional SDKs and is experimental.
