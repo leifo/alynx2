@@ -22,10 +22,31 @@ The HTTPS support above applies to **ALynx**. **ALynxPPC** reads local
 files and supports plain HTTP over IPv4. It has no TLS or FTP support.
 Both use a local AmigaGuide position counter and 4 KiB parser and socket blocks.
 
-With the [68k](ports/lynx-2.9.3/README.md#reader-and-arithmetic-profiles)
-and [PPC](ports/lynx-2.9.3/warpos/README.md) toolchains installed, run
-`bash ports/lynx-2.9.3/release.sh all` for two separate ZIPs. Pass
-`ALynx` or `ALynxPPC` for a single target with just its own toolchain.
+## One source tree, three targets
+
+Use `alynx-unified` for changes to the common browser and Intuition UI.
+Edit the shared code once in [src_curses](src_curses) and the
+[Lynx port](ports/lynx-2.9.3). The three target folders contain the
+platform-specific build steps. All three use **ALynx**, **Dark ANSI**
+and **Use WB Palette**. Old MagicWB and NComm ANSI preferences migrate
+on save. Window refits redraw the border and scrollbar.
+
+Run `bash ports/lynx-2.9.3/release.sh all` from the repository root.
+Replace `all` with a target below to build it independently. Each
+directory under `build-gcc/release/` receives a separate ZIP.
+
+| Target | Build script | Output directory | Contents |
+| --- | --- | --- | --- |
+| `68k` | [68k](ports/lynx-2.9.3/68k/build.sh) | `ALynx/` | 68000+ executable, HTTPS on 68020+ with AmiSSL |
+| `ppc` | [warpos](ports/lynx-2.9.3/warpos/build.sh) | `ALynxPPC/` | WarpOS executable, HTTP/IPv4 and local files |
+| `sasc` | [sasc](ports/lynx-2.9.3/sasc/build.sh) | `SASC/` | Workbench project for the offline viewer ALynxLocal |
+
+See the [68k](ports/lynx-2.9.3/README.md#reader-and-arithmetic-profiles)
+and [PPC](ports/lynx-2.9.3/warpos/README.md) toolchain instructions.
+The [SAS/C project](ports/lynx-2.9.3/sasc/README.md) uses the 68k
+toolchain for staging and SAS/C 6.58 on the Amiga for compilation.
+The original `ALynx` and `ALynxPPC` command names still work.
+
 The other CPU, compiler and arithmetic variants stay in the
 [Bench 0.3 matrix](ports/lynx-2.9.3/bench03/README.md).
 See the [A4000 results and rationale](https://github.com/leifo/alynx2/tree/5b39b4dcea8433f8146a1286f785eeea38451b5f/0.3/2027-01-01-a4000-060-ppc-pal).

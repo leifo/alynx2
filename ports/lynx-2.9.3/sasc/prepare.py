@@ -410,6 +410,13 @@ def main():
         icon = (wb / 'Project.info').read_bytes()
         tools = {}
     generate(args.work, args.output)
+    if not args.benchmark_kit and (args.output / 'BUILD.txt').is_file():
+        # Keep the revision and date, replace the staging compiler profile.
+        info = args.output / 'BUILD.txt'
+        lines = info.read_text().splitlines()[:2]
+        info.write_text('\n'.join(lines + [
+            'SAS/C 6.58 Workbench project for ALynxLocal, 68000, MATH=IEEE',
+            'Run Setup-SASC and Build on AmigaOS or use smake local.', '']))
     with drawer_info.open('xb') as f:
         f.write(icon)
     for name, data in tools.items():

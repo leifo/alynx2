@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# The two distribution profiles. Comparison builds use bench03/ directly.
+# Two browsers and the SAS/C Workbench project. Comparison builds use bench03/ directly.
 set -euo pipefail
 port=$(cd "$(dirname "$0")" && pwd)
 target=${1:-all}
 out=${2:-"$port/../../build-gcc/release"}
 case "$target" in
-    ALynx|ALynxPPC|all) ;;
-    *) echo "Usage: $0 [ALynx|ALynxPPC|all] [output-directory]" >&2; exit 2 ;;
+    68k) target=ALynx ;;
+    ppc) target=ALynxPPC ;;
+    sasc) target=SASC ;;
+    ALynx|ALynxPPC|SASC|all) ;;
+    *) echo "Usage: $0 [68k|ppc|sasc|all] [output-directory]" >&2; exit 2 ;;
 esac
 BUILD_COMMIT=${BUILD_COMMIT:-$(git -C "$port" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)}
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$port" log -1 --format=%ct 2>/dev/null || date +%s)}
@@ -21,11 +24,16 @@ if [[ $target != ALynxPPC ]]; then
         echo "For the ALynx profile use m68k-amigaos-gcc 16.2.1b (rc28)" >&2
         exit 1
     fi
-    sh "$port/build.sh" "$out/ALynx"
 fi
-if [[ $target != ALynx ]]; then
-    if [[ $target == all && -z ${DOWNLOADS:-} ]]; then
-        export DOWNLOADS="$out/ALynx/downloads"
-    fi
+if [[ $target == ALynx || $target == all ]]; then
+    sh "$port/68k/build.sh" "$out/ALynx"
+fi
+if [[ $target == all && -z ${DOWNLOADS:-} ]]; then
+    export DOWNLOADS="$out/ALynx/downloads"
+fi
+if [[ $target == ALynxPPC || $target == all ]]; then
     bash "$port/warpos/build.sh" "$out/ALynxPPC"
+fi
+if [[ $target == SASC || $target == all ]]; then
+    bash "$port/sasc/build.sh" "$out/SASC"
 fi

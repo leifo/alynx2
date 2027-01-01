@@ -23,6 +23,14 @@ Bei HTML muessen die Umlaute und "Text after script." erscheinen.
 "SCRIPT MUST STAY HIDDEN" darf nicht auftauchen. Anschliessend folgen
 Markdown, Guide und AutoDoc. CheckPPC ruft keine Website auf.
 
+Fenster und Farben
+------------------
+  Unter Settings > Colour Scheme stehen ALynx, Dark ANSI und Use WB
+  Palette zur Wahl. Auf dem eigenen Screen TestMarkdown.md pruefen.
+  Im Fenster nach dem Resize den Rand rechts vom Scrollbalken pruefen.
+  Die Locale-Einstellungen des Systems koennen unveraendert bleiben.
+  WarpOS verwendet intern die C-Locale fuer die Statuszeile.
+
 Intuition
 ---------
   ALynxPPC -cfg=PROGDIR:lynx.cfg -term=window TestDisplay.html

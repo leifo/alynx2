@@ -6,6 +6,18 @@ readers. The first successful executable was 1,277,076 bytes. See
 [results.md](results.md) for the comparison with GCC, the earlier HTChunk
 timings and the porting history.
 
+## Regular project ZIP
+
+From the repository root run `bash ports/lynx-2.9.3/release.sh sasc`.
+Use the same host toolchain and AMISSL_SDK as for the 68k build.
+Take `build-gcc/release/SASC/ALynx-SASC-<commit>.zip` to the Amiga.
+The script creates a separate IEEE staging build for the generated
+headers and file list. Its temporary GCC binary stays on the build host.
+Extract the ALynx-SASC drawer and its .info file together. Run
+**Setup-SASC**, **Build** and **RunLocal** or use `smake local`.
+The supplied project builds the offline viewer. Benchmark data and
+the commercial SAS/C toolchain are separate.
+
 ## Test 14 and ALynx Bench 0.3
 
 Add `--benchmark-kit /path/to/ALynx-Bench` to the generator below and
@@ -33,7 +45,7 @@ It applies the SAS/C patches only to the staged copy.
 Transfer `build-gcc/ALynxSC13.zip` to the Amiga. Omit `--references` to
 leave out the four prebuilt GCC probes and the compare target. No GCC
 objects or historical SAS/C libraries enter the browser link. The
-repository's automated distribution build still produces the GCC browser.
+GitHub Actions build produces the GCC browser.
 
 ## Workbench setup (Test 13)
 

@@ -133,10 +133,12 @@ version tag and network exit hook stay outside LTO too. See BUILD.txt in
 the package and [optimization.md](optimization.md).
 
 For [WarpOS](warpos/README.md) choose `ALynxPPC`. The default `all`
-builds both in separate subdirectories of `build-gcc/release/`.
+builds both browsers and generates the [SAS/C project](sasc/README.md)
+in separate subdirectories of `build-gcc/release/`. Use `68k`, `ppc` or
+`sasc` for one target.
 The optional second argument selects a different output root. Set
 `DOWNLOADS` to an absolute directory to share the verified archives.
-With `all`, the PPC stage reuses the 68k downloads automatically.
+With `all`, the PPC and SAS/C stages reuse the 68k downloads automatically.
 
 The release script overrides benchmark environment variables. Use the
 [Bench 0.3 instructions](bench03/README.md#rebuilding-from-the-repository-root)
