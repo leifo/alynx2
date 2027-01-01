@@ -59,13 +59,19 @@ The [reusable test kit](tests/kit/README.md) also supports Amiga 68000,
 68020, 68060 and WarpOS PPC cross-builds.
 
 [GitHub Actions](https://github.com/leifo/alynx2/actions/workflows/amiga-build.yml)
-builds and tests the 68k browser on every branch push. Use **Run workflow** to rebuild a
-branch manually. Each successful run keeps two ZIPs under **Artifacts**
-for 30 days.
+runs three independent jobs on each branch push or manual run.
+The two browsers use separate drawers and different `lynx.cfg` defaults.
+Each successful job keeps its ZIP under **Artifacts** for 30 days.
 
-- `ALynx-2-*.zip` contains the browser and runtime files. See **About ALynx 2**
-  or `BUILD.txt` for the commit and build date.
-- `ALynx2-Source-<commit>.zip` contains the matching repository sources.
+- `ALynx-68k-<commit>.zip` contains ALynx, tested with vamos.
+- `ALynx-PPC-<commit>.zip` contains ALynxPPC in ALynx-WOS, tested with Unicorn.
+- `ALynx-Source-<commit>.zip` contains the tracked sources for the same commit.
+
+The PPC job caches the installed StormGCC compiler, both assemblers
+and vlink by toolchain revision, runner architecture and Ubuntu version.
+A cold build takes longer. The job verifies the SDK checksums each run.
+SAS/C remains a local target. CI neither builds nor packages the SAS/C
+Workbench project.
 
 For a quick offline test, unpack the browser ZIP and run
 `ALynx TestDisplay.html` from its drawer. See the

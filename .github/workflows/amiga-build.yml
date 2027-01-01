@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   build:
+    name: 68k (GCC and vamos)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -45,45 +46,131 @@ jobs:
             'amitools[vamos]==0.11.0' 'machine68k==0.5.3' 'greenlet==3.5.6'
           echo "$RUNNER_TEMP/vamos/bin" >> "$GITHUB_PATH"
 
-      - name: Build, smoke-test and package the branch
+      - name: Package 68k
         id: package
         shell: bash
-        run: |
-          export BUILD_DATE="$(TZ=Europe/Berlin date +%F)"
-          export BUILD_COMMIT="$(git rev-parse --short=7 HEAD)"
-          port=ports/lynx-2.9.3
-          if [[ -f "$port/build.sh" ]]; then
-            JOBS="$(nproc)" sh "$port/build.sh"
-            distro="build-gcc/lynx293/ALynx-2-Lynx-2.9.3-Intuition-WinUAE-$BUILD_COMMIT.zip"
-            unzip -q "$distro" -d "$RUNNER_TEMP/distro"
-            python3 "$port/smoke.py" "$RUNNER_TEMP/distro"
-            source="build-gcc/lynx293/ALynx2-Source-$BUILD_COMMIT.zip"
-            git archive --format=zip --prefix="ALynx2-Source-$BUILD_COMMIT/" -o "$source" HEAD
-          else
-            make -f Makefile.gcc -j"$(nproc)"
-            python3 gcc/smoke.py
-            archives="$(python3 gcc/package.py)"
-            mapfile -t paths <<< "$archives"
-            test "${#paths[@]}" -eq 2
-            distro="${paths[0]}"
-            source="${paths[1]}"
-          fi
-          unzip -tq "$distro"
-          unzip -tq "$source"
-          printf 'distro=%s\nsource=%s\n' "$distro" "$source" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/package.sh 68k
 
-      - name: Upload distribution ZIP
+      - name: Upload 68k ZIP
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          path: ${{ steps.package.outputs.distro }}
+          path: ${{ steps.package.outputs.zip }}
           archive: false
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload source ZIP
+  warpos:
+    name: PPC (StormGCC and Unicorn)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      STORM_REF: fb78a5caba984ad088494024363abd7c9158bfcc
+      STORM: ${{ github.workspace }}/.ci-stormgcc
+    steps:
+      - name: Check out source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Check out the pinned StormGCC toolchain sources
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: leifo/stormgcc
+          ref: ${{ env.STORM_REF }}
+          path: .ci-stormgcc
+          sparse-checkout: warpos16
+          persist-credentials: false
+
+      - name: Install host tools and PPC emulator
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential binutils-powerpc-linux-gnu libgmp-dev libmpfr-dev libmpc-dev bison flex
+          python3.12 -m venv "$RUNNER_TEMP/emulator"
+          "$RUNNER_TEMP/emulator/bin/python" -m pip install --only-binary=:all: unicorn==2.1.4 capstone==5.0.7
+          echo "$RUNNER_TEMP/emulator/bin" >> "$GITHUB_PATH"
+
+      - name: Restore WarpOS compiler and tools
+        id: tools
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: warpos-ubuntu-24.04-${{ runner.arch }}-${{ env.STORM_REF }}-v1
+          path: |
+            .ci-stormgcc/build-warpos16/install
+            .ci-stormgcc/build-warp-tools/vasm/vasmppc_std
+            .ci-stormgcc/build-warp-tools/vasm/vasmm68k_mot
+            .ci-stormgcc/build-warp-tools/vlink/vlink
+
+      - name: Build StormGCC 16.2, vasm and vlink on a cache miss
+        if: steps.tools.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cd "$STORM"
+          trap 'tail -n 40 build-warpos16/build/{configure,make,install}.log build-warp-tools/*.log 2>/dev/null || true' ERR
+          CFLAGS='-O0 -g0' CXXFLAGS='-O0 -g0' JOBS="$(nproc)" bash warpos16/build.sh
+          bash warpos16/build-tools.sh
+          make -C build-warp-tools/vasm CPU=m68k SYNTAX=mot
+
+      - name: Verify compiler and tools
+        shell: bash
+        run: |
+          cc="$STORM/build-warpos16/install/bin/powerpc-unknown-warpos-gcc"
+          test "$("$cc" -dumpmachine)" = powerpc-unknown-warpos
+          test "$("$cc" -dumpfullversion)" = 16.2.0
+          "$cc" -std=gnu11 -ffreestanding -O1 -c "$STORM/warpos16/tests/modern.c" -o "$RUNNER_TEMP/probe.o"
+          tools="$STORM/build-warp-tools"
+          test -x "$tools/vasm/vasmppc_std"
+          test -x "$tools/vasm/vasmm68k_mot"
+          test -x "$tools/vlink/vlink"
+          printf '%s\n' "$tools/vasm" "$tools/vlink" >> "$GITHUB_PATH"
+
+      - name: Cache the verified tools independently of the browser
+        if: steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: ${{ steps.tools.outputs.cache-primary-key }}
+          path: |
+            .ci-stormgcc/build-warpos16/install
+            .ci-stormgcc/build-warp-tools/vasm/vasmppc_std
+            .ci-stormgcc/build-warp-tools/vasm/vasmm68k_mot
+            .ci-stormgcc/build-warp-tools/vlink/vlink
+
+      - name: Verify and extract WarpOS runtime and NDK
+        shell: bash
+        run: bash .github/scripts/warpos-sdk.sh
+
+      - name: Package PPC
+        id: package
+        shell: bash
+        run: bash .github/scripts/package.sh PPC
+
+      - name: Upload PPC ZIP
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          path: ${{ steps.package.outputs.source }}
+          path: ${{ steps.package.outputs.zip }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+  source:
+    name: Source archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Package Source
+        id: package
+        shell: bash
+        run: bash .github/scripts/package.sh Source
+
+      - name: Upload Source ZIP
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          path: ${{ steps.package.outputs.zip }}
           archive: false
           if-no-files-found: error
           retention-days: 30
