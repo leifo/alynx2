@@ -1,0 +1,35 @@
+ALynx Bench 0.3    vbcc vs GCC    A4000 / CyberStormPPC
+
+Entpacke das Archiv binaer in einen neuen, beschreibbaren Ordner.
+Belasse Docs und lynx.cfg bei den vier Programmen. In der AmigaShell
+in ALynx-VBCC wechseln. Fuer beide CPUs mit WarpOS und powerpc.library V15+
+
+  Execute QuickAll
+  Execute RunAll
+
+Quick macht eine Proberunde pro Programm. Run misst je fuenf Runden.
+Fuer eine einzelne Architektur gehen auch Quick68k / Run68k oder
+QuickPPC / RunPPC. QuickVB und RunVB starten nur die zwei vbcc-Builds.
+Die PPC-Programme pruefen zuerst den Rueckruf auf den 68k.
+
+Die Skripte schreiben CSVs nach results. Vor einer Wiederholung die
+gleichnamigen Dateien verschieben, auch nach Abbruch mit Esc. Bitte
+die vier Run-*.csv zusammen mit SHA256SUMS und Angaben zu CPU, Takt,
+RAM und WarpOS zurueckgeben. Direkte Starts ohne Zieldatei schreiben
+wie bei Bench 0.3 nach RAM:.
+
+  GCC000   68000   GCC16-INT       clib2, selektives LTO
+  VB000    68000   vbcc-mix-INT    vc.lib, Integer wie bei GCC000
+  GCCPPC   PPC     GCC16-O2        WarpOS, GCC 16.2
+  VBPPC    PPC     vbcc-mix        WarpOS, vbcc
+
+Beide vbcc-Programme nutzen -O=1023 und fuer HTML.c -O=991.
+Alle vier messen lokale Dokumente auf einem eigenen PAL-Screen
+640x256 mit acht Farben. Die Tests umfassen 4, 16 und 32 KiB sowie
+ftell und lokalen Positionszaehler fuer AmigaGuide. Nur Werte fuer
+gleiche CPU, Datei, Puffer und Aktion vergleichen. 68000 bezeichnet
+das Codeziel, auch wenn der Test auf einem 68060 laeuft.
+Waehrend der Messung keine weiteren Tasks starten. Keine Netztests.
+
+Pruefung am PC mit Python 3 aus dem entpackten Verzeichnis
+  python3 Source/CheckCSV.py results/Run-*.csv

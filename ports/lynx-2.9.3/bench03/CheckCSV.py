@@ -24,10 +24,11 @@ def report(path):
     check(rows, "empty CSV")
     first = rows[0]
     target = first["target"]
-    builds = {"PPC": ("GCC16-O2", "GCC16-O2-LTO", "GCC16-Os-LTO", "Storm295-O1"),
+    builds = {"PPC": ("GCC16-O2", "GCC16-O2-LTO", "GCC16-Os-LTO", "Storm295-O1", "vbcc-mix"),
               "SASC": ("SASC658-68000-IEEE",)}
     for cpu in ("68000", "68020", "68060"):
         builds[cpu] = ("GCC16-INT", "GCC16-FLOAT")
+    builds["68000"] += ("vbcc-mix-INT",)
     check(first["build"] in builds.get(target, ()), ("target/build", target, first["build"]))
     check(first["display"] == "PAL640x256x3" and first["clock"] == "ReadEClock", "profile")
     n = int(first["runs"])

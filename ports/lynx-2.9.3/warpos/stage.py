@@ -47,6 +47,8 @@ for name in ['HTAmigaGuide.c', 'HTAmigaGuide.h', 'HTAutoDoc.c']:
     copy(ROOT / 'src_alynx/WWW/Library/lala' / name, lynx / 'src' / name)
 for name in ['intuition', 'network', 'xfd', 'guide-charset', 'markdown', 'cpu', 'usability', 'local-reader']:
     patch(name)
+if sys.argv[1:] == ['--integer']:
+    patch('integer')
 copy(PORT / 'HTMarkdown.c', lynx / 'src/HTMarkdown.c')
 
 for d in [lynx, PORT, md / 'src', HERE / 'config']:
@@ -85,7 +87,7 @@ for name in names:
         src = groups.get(group, PORT) / unit
     sources[name] = src
     copy(src, out / name)
-sc.adapt(out)
+sc.adapt(out, integer=sys.argv[1:] == ["--integer"])
 sc.local_viewer(out, sources)
 for file in (PORT / 'tests').iterdir():
     copy(file, out / file.name)

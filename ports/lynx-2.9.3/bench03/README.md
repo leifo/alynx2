@@ -9,6 +9,9 @@ The benchmark is opt-in. [release.sh](../release.sh) builds the two
 uninstrumented browsers. The regular WarpOS HTTP build and the offline
 measurements share [compiler and renderer code](../warpos/compile.sh).
 
+The [vbcc comparison](../vbcc/README.md) adds two experimental offline
+readers and paired GCC controls.
+
 ## Comparison matrix
 
 | Program | CSV target | CSV build | Bytes in initial kit |

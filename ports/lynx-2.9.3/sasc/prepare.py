@@ -43,7 +43,7 @@ def edit(file, *changes):
     file.write_bytes(text.encode('latin1'))
 
 
-def adapt(out):
+def adapt(out, *, integer=False):
     inc, www, ui = out / 'inc', out / 'www', out / 'ui'
     cfg = inc / 'lynx_cfg.h'
     # Window geometry comes from Curses/Intuition, not Unix TTY ioctls.
@@ -77,8 +77,10 @@ def adapt(out):
     # Keep the byte count bounded by both buffers in both build profiles.
     edit(out / 'src/GridText.c',
          ('MIN(previous->size, previous->ink_size)',
-          '(previous->size < previous->ink_size) ? previous->size : previous->ink_size'),
-         ('\treturn tq;', '\treturn (double) tq;'))
+          '(previous->size < previous->ink_size) ? previous->size : previous->ink_size'))
+    if not integer:
+        edit(out / 'src/GridText.c',
+             ('\treturn tq;', '\treturn (double) tq;'))
     edit(out / 'src/LYStrings.h',
          ('    struct _HTList;', '#ifndef HTLIST_H\n    struct _HTList;\n#endif'))
 

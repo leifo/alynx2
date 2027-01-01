@@ -12,8 +12,10 @@ if target.startswith("68") and os.environ.get("BENCH_ARITHMETIC") == "float":
  engine = "GCC16-FLOAT"
 if target == 'PPC':
  engine = os.environ.get('BENCH_PPC', engine)
- if engine not in ('GCC16-O2','GCC16-O2-LTO','GCC16-Os-LTO','Storm295-O1'):
+ if engine not in ('GCC16-O2','GCC16-O2-LTO','GCC16-Os-LTO','Storm295-O1','vbcc-mix'):
   raise ValueError(engine)
+if target == '68000' and 'vbcc' in sys.argv[6:]:
+ engine = 'vbcc-mix-INT'
 orig.mkdir(exist_ok=True,parents=True)
 if engine == 'Storm295-O1':
  original = orig / 'HTString.c'
@@ -46,7 +48,7 @@ patch(ui/'native_ui.c',
  ('    return OpenScreenTags(NULL, SA_DisplayID, mode, SA_Depth, depth,','''    if (benchRuns) return OpenScreenTags(NULL, SA_DisplayID, PAL_MONITOR_ID|HIRES_KEY,
               SA_Width, 640, SA_Height, 256, SA_Depth, 3,
               SA_Font, &browser_font, SA_Type, CUSTOMSCREEN,
-              SA_Colors, colours, SA_Pens, pens, SA_ShowTitle, TRUE,
+              SA_Pens, pens, SA_ShowTitle, TRUE,
               SA_Title, "ALynx Benchmark 0.3  " BENCH_TARGET "    Esc - Abort", TAG_DONE);
     return OpenScreenTags(NULL, SA_DisplayID, mode, SA_Depth, depth,'''),
  ('    length = GetVar(LY_WARNING_DELAY_PREFS,','''    if (benchRuns && strcmp(terminal,"ansi")) {
@@ -101,7 +103,7 @@ int benchHasLink(const char *suffix, int minLine, int maxLine)
 }
 
 void HTuncache_current_document(void)'''))
-www = src.parent / ('www' if target in ('SASC','PPC') else 'WWW/Library/Implementation')
+www = src.parent / ('www' if target in ('SASC','PPC') or 'vbcc' in sys.argv[6:] else 'WWW/Library/Implementation')
 # Keep the production reader outside a benchmark. Only the ftell arm
 # deliberately uses libc's position query instead of the local counter.
 patch(src/'HTAmigaGuide.c',

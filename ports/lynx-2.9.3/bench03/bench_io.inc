@@ -58,8 +58,14 @@ extern ULONG ReadEClock(struct EClockVal *);
 #pragma libcall BenchTimerBase ReadEClock 3c 801
 #else
 #ifndef __PPC__
+#ifdef __VBCC__
+/* The 68k amiga.lib ReadEClock stub uses the standard base symbol. */
+struct Device *TimerBase;
+#define BenchTimerBase TimerBase
+#else
 #define TIMER_BASE_NAME BenchTimerBase
 static struct Device *BenchTimerBase;
+#endif
 #else
 struct Library *TimerBase;
 #define BenchTimerBase TimerBase
