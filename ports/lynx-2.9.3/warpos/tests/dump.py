@@ -15,7 +15,8 @@ hook('_setlocale',lambda:buf('C'))
 task=alloc(512);wr(task+8,b'\x0d')
 hook('_FindTask',lambda:task)
 files={x.name.lower():x.read_bytes() for x in pathlib.Path('ALynxSC12').iterdir() if x.is_file()}
-files['buffered.txt']=b'123456789012345678901234567890123456789012345678901234567890123\n'*514+b'tail-ok\n'
+buffer_line=b'1234567890'*6+b'123'
+files['buffered.txt']=(buffer_line+b'\n')*514+b'tail-ok\n'
 buffer_handles=set()
 buffer_reads=[]
 dirs=['t:','ram:','progdir:','dh0:','dh0:alynx']
@@ -80,7 +81,7 @@ if os.getenv('CHECK_DUMP'):
   assert status==0 and expect[token] in out and not netlog
   if token=='buffered.txt':
    assert 32768 in buffer_reads,buffer_reads
-   assert out.count(b'123456789012345678901234567890123456789012345678901234567890123')==514
+   assert out.count(buffer_line)==514
   if token=='TestDisplay.html':assert b'SCRIPT MUST STAY HIDDEN' not in out and b'Text after script.' in out
  elif token.startswith('https:'):
   assert status==20 and b'HTTPS' in out and not netlog

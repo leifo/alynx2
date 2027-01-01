@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+import os
 from pathlib import Path
 p=Path("ALynxSC12/ui/native_ui.c")
 s=p.read_text("latin1")
@@ -23,8 +25,10 @@ def fix(file,old,new):
  assert old in s,old
  p.write_text(s.replace(old,new),'latin1')
 fix('inc/alynx_version.h','"ALynxPPC "', '"ALynxLocalPPC "')
-fix('inc/alynx_build.h','30.12.2026','31.12.2026')
-fix('inc/alynx_build.h','2026-12-30','2026-12-31')
+built = datetime.fromtimestamp(int(os.environ['SOURCE_DATE_EPOCH']), timezone.utc)
+fix('inc/alynx_build.h', '@AMIGA_DATE@', built.strftime('%d.%m.%Y'))
+fix('inc/alynx_build.h', '@ISO_DATE@', built.date().isoformat())
+fix('inc/alynx_build.h', '@COMMIT@', os.environ['BUILD_COMMIT'])
 fix('ui/native_ui.c','Native build for AmigaOS 3.0 (68000+)','AmigaOS 3 / WarpOS - StormGCC 2.95.2')
 fix('ui/native_ui.c','Intuition UI, bsdsocket.library, HTTPS via AmiSSL (020+)','PowerPC 604 - local documents only')
 fix('src/LYMain.c','AmigaOS 3; m68k','AmigaOS 3; WarpOS; PowerPC')

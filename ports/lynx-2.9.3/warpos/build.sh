@@ -15,6 +15,8 @@ for tool in gcc vasmppc_std vlink python3 patch tar zip curl; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 out=${1:-"$root/build-warpos"}
+export BUILD_COMMIT="${BUILD_COMMIT:-$(git -C "$root" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)}"
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
 mkdir -- "$out"
 ln -s "$(realpath "$WOS")" "$out/wos"
 ln -s "$(realpath "$NDK")" "$out/ndk"
@@ -28,14 +30,11 @@ python3 patch.py
 chmod +x build
 for PROFILE in local http; do
     export PROFILE
-    # Match the two original LYMain.c build timestamps for the Test 1 hashes.
     if [ "$PROFILE" = http ]; then
         python3 http.py
         list=files
-        export SOURCE_DATE_EPOCH=1798708759
     else
         list=localfiles
-        export SOURCE_DATE_EPOCH=1798708751
     fi
     mkdir obj
     python3 abi.py >obj/abi.s
@@ -62,6 +61,7 @@ cp "$root/src_alynx/WWW/Copyright.txt" "$pkg/Notices/WWW-Copyright.txt"
 cp md4c-0.6.0/LICENSE.md "$pkg/Notices/MD4C-LICENSE.txt"
 cp lynx2.9.3/COPYING "$pkg/Notices/Lynx-COPYING"
 cp lynx2.9.3/COPYHEADER "$pkg/Notices/Lynx-COPYHEADER"
+printf 'Build %s (WarpOS, 32 KiB file reads)\n' "$BUILD_COMMIT" >"$pkg/BUILD.txt"
 sha256sum ALynxPPC ALynxLocalPPC >SHA256SUMS
 cp SHA256SUMS "$pkg/"
 zip -qr ALynx-2-WarpOS-Reader.zip "$pkg"

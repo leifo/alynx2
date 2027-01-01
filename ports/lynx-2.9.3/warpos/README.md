@@ -9,8 +9,7 @@ and WarpOS. Both programs linked and passed the emulated checks.
 | ALynxLocalPPC | Local documents | 168 | offline.map |
 | ALynxPPC | Local documents plus HTTP over IPv4 | 171 | local.map |
 
-This branch builds on WarpOS Test 1 and SAS/C offline commit `5dbfd2a`. The Test 1 version
-headers retain the original port snapshot `6d89839`. The build reconstructs
+This branch builds on WarpOS Test 1 and SAS/C offline commit `5dbfd2a`. The build reconstructs
 the prepared ALynxSC12 inputs from this checkout and verified Lynx 2.9.3
 and MD4C 0.6.0 archives. It reuses the SAS/C preparation code and generates
 character tables on Linux. No SAS/C installation or starter project is needed.
@@ -55,7 +54,7 @@ directory with `lynx2.9.3.tar.bz2` and `v0.6.0` for offline use.
 obj/*.log and link.log for diagnostics.
 
 The [original Test 1 hashes](SHA256SUMS) remain a historical reference.
-Each profile keeps its original SOURCE_DATE_EPOCH. The output directory
+Set SOURCE_DATE_EPOCH and BUILD_COMMIT to reproduce a specific build. The output directory
 and package contain checksums for the newly built executables.
 
 Both profiles use a 32 KiB stdio buffer for local documents. The parser

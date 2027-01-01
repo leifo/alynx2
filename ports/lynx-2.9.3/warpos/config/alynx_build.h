@@ -1,4 +1,4 @@
-#define ALYNX_BUILD_DATE "2026-12-30"
-#define ALYNX_BUILD_COMMIT "6d89839"
-#define ALYNX_BUILD_BRANCH "lynx-2.9.3-ncomm-ansi"
-#define ALYNX_AMIGA_DATE "30.12.2026"
+#define ALYNX_BUILD_DATE "@ISO_DATE@"
+#define ALYNX_BUILD_COMMIT "@COMMIT@"
+#define ALYNX_BUILD_BRANCH "lynx-2.9.3-reader-int68k"
+#define ALYNX_AMIGA_DATE "@AMIGA_DATE@"
