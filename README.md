@@ -1,6 +1,6 @@
 # ALynx 2
 
-**WarpOS Test 1** for the Amiga 4000 with CyberStormPPC is in
+**WarpOS reader build** for the Amiga 4000 with CyberStormPPC is in
 [ports/lynx-2.9.3/warpos](ports/lynx-2.9.3/warpos/README.md).
 It contains the local and HTTP/IPv4 profiles, build instructions and
 emulation results. Hardware testing is pending. The 68k features,

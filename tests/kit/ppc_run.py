@@ -65,7 +65,8 @@ def load(cpu, exe):
     # vlink omits symbol tables for sections with no named symbols.
     # Get the complete hunk order from its section mapping instead.
     mapping = exe.with_suffix(".map").read_text(encoding="latin-1")
-    entries = re.findall(r"^  00000000 (\S+) +\(size ([0-9a-f]+),", mapping, re.M)
+    # vlink omits ", allocated ..." for sections without padding.
+    entries = re.findall(r"^  00000000 (\S+) +\(size ([0-9a-f]+)[,)]", mapping, re.M)
     sections = {name: base for (name, _), base in zip(entries, bases)}
     if (len(entries) != count or len(sections) != count or
             [int(size, 16) for _, size in entries] != sizes):

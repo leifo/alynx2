@@ -109,13 +109,14 @@ TEST(Guide, FileCRRewindsLookahead)
     int bytes[] = {'A', '\r', 'B'};
     input.fp = (FILE *)&file_token; /* opaque identity, never dereferenced */
     SET_RETURN_SEQ(get_byte, bytes, 3);
-    tell_file_fake.return_val = 3;
     TEST_ASSERT_TRUE(read_line(&input, &line));
     TEST_ASSERT_EQUAL_STRING("A\n", line.data);
     TEST_ASSERT_EQUAL_UINT(1, seek_file_fake.call_count);
     TEST_ASSERT_EQUAL_PTR(input.fp, seek_file_fake.arg0_val);
     TEST_ASSERT_EQUAL_INT(2, seek_file_fake.arg1_val);
     TEST_ASSERT_EQUAL_INT(SEEK_SET, seek_file_fake.arg2_val);
+    TEST_ASSERT_EQUAL_INT(2, guide_tell(&input));
+    TEST_ASSERT_EQUAL_UINT(0, tell_file_fake.call_count);
 }
 
 TEST(Guide, HeaderRewindsInput)
@@ -144,4 +145,33 @@ TEST(Guide, SuffixAtQueryBoundary)
     TEST_ASSERT_TRUE(guide_suffix("a.GuIdE?node=MAIN", 7));
     TEST_ASSERT_FALSE(guide_suffix("x.guide.bak", 11));
     TEST_ASSERT_FALSE(guide_suffix("guide", 5));
+}
+
+TEST(Guide, FileCursorTracksOnlySuccessfulIO)
+{
+    int bytes[] = {255, EOF, EOF};
+    input.fp = (FILE *)&file_token;
+    SET_RETURN_SEQ(get_byte, bytes, 3);
+    TEST_ASSERT_EQUAL_INT(0, guide_seek(&input, 4095));
+    TEST_ASSERT_EQUAL_INT(255, guide_get(&input));
+    TEST_ASSERT_EQUAL_INT(EOF, guide_get(&input));
+    TEST_ASSERT_EQUAL_INT(EOF, guide_get(&input));
+    TEST_ASSERT_EQUAL_INT(4096, guide_tell(&input));
+    seek_file_fake.return_val = -1;
+    TEST_ASSERT_EQUAL_INT(-1, guide_seek(&input, 7));
+    TEST_ASSERT_EQUAL_INT(-1, guide_seek(&input, -1));
+    TEST_ASSERT_EQUAL_INT(4096, guide_tell(&input));
+    TEST_ASSERT_EQUAL_UINT(2, seek_file_fake.call_count);
+    TEST_ASSERT_EQUAL_UINT(0, tell_file_fake.call_count);
+}
+
+TEST(Guide, HeaderRequiresSuccessfulRewind)
+{
+    int bytes[] = {'@','d','a','t','a','b','a','s','e',' ',EOF};
+    int seeks[] = {0, -1};
+    input.fp = (FILE *)&file_token;
+    SET_RETURN_SEQ(get_byte, bytes, 11);
+    SET_RETURN_SEQ(seek_file, seeks, 2);
+    TEST_ASSERT_FALSE(has_guide_header(&input));
+    TEST_ASSERT_EQUAL_INT(10, guide_tell(&input));
 }

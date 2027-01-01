@@ -1,4 +1,4 @@
-"""Recreate the C sources used by Test 1 in an empty build directory."""
+"""Recreate the WarpOS sources in an empty build directory."""
 from pathlib import Path
 import hashlib
 import os
@@ -45,7 +45,7 @@ patch('amiga-amissl')
 copy(PORT / 'amiga_tls.inc', lynx / sc.WWW / 'amiga_tls.inc')
 for name in ['HTAmigaGuide.c', 'HTAmigaGuide.h', 'HTAutoDoc.c']:
     copy(ROOT / 'src_alynx/WWW/Library/lala' / name, lynx / 'src' / name)
-for name in ['intuition', 'network', 'xfd', 'guide-charset', 'markdown', 'cpu', 'usability']:
+for name in ['intuition', 'network', 'xfd', 'guide-charset', 'markdown', 'cpu', 'usability', 'local-reader']:
     patch(name)
 copy(PORT / 'HTMarkdown.c', lynx / 'src/HTMarkdown.c')
 

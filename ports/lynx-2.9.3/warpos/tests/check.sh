@@ -4,7 +4,7 @@ export CHECK_DUMP=1
 for PROFILE in local http; do
     export PROFILE
     python3 emu.py
-    for test in -version TestDisplay.html TestGuide Test.doc TestForm.html TestMarkdown.md example.html; do
+    for test in -version TestDisplay.html TestGuide Test.doc TestForm.html TestMarkdown.md example.html buffered.txt; do
         python3 dump.py "$test"
     done
 done

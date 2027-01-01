@@ -46,11 +46,12 @@ The emulators check isolated logic and do not measure an A4000's performance.
 * **NativeIO** compiles the port's actual `native_io.c` with test declarations
   in `alynx/stubs/`. fff replaces the OS calls. Six tests cover path translation,
   requester restoration, lock cleanup, invalid names and delay rounding.
-* **Guide** runs seven tests on the reader used in the Lynx 2.9.3 build.
+* **Guide** runs nine tests on the reader used in the Lynx 2.9.3 build.
   The fixture stages the original source in a temporary directory, applies
-  the same three relevant patches as the port and selects the reader up to
+  the same four relevant patches as the port and selects the reader up to
   the tokenizer. This checks EOF, non-ASCII bytes, seek bounds, CR lookahead,
-  mixed line endings, header detection and filename suffixes. The tests
+  mixed line endings, header detection, filename suffixes, failed seeks and
+  zero calls to ftell on the file path. The tests
   provide a bounded chunk and ASCII comparison helper. File calls use fff.
 * **Stream** adds seven optional checks against the local ALynx Bench 0.2
   reader. They use synthetic reads matching the four document lengths,
@@ -76,5 +77,4 @@ function layout changes, update `conftest.py` alongside it.
 
 Add a `TEST(Group, Name)` to an existing C file in `alynx/`, or register a
 new file in `suite()` in `conftest.py`. The [kit](kit/README.md) discovers the
-test and generates its C runner. The browser build, its distribution ZIP and
-the existing end-to-end [smoke tests](../ports/lynx-2.9.3/smoke.py) are unchanged.
+test and generates its C runner. For end-to-end coverage run the [smoke tests](../ports/lynx-2.9.3/smoke.py) on a built package.

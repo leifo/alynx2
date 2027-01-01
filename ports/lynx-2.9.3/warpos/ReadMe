@@ -1,4 +1,4 @@
-ALynx 2 fuer CyberStormPPC / WarpOS                 Test 1, 31.12.2026
+ALynx 2 fuer CyberStormPPC / WarpOS                 Reader, 01.01.2027
 ======================================================================
 
 Testbuild fuer den Amiga 4000. AmigaOS 3.x, funktionierendes
@@ -71,5 +71,5 @@ und ggf. Fehleradresse bzw. Meldung angeben. Bei einem Fehler in CheckPPC
 zeigt die letzte Nummer, welcher Test aktiv war.
 
 Lizenztexte liegen unter Notices. Build-Skripte, Portierungsdateien
-und Testprotokoll stehen im Branch lynx-2.9.3-warpos-ppc unter
+und Testprotokoll stehen im Branch lynx-2.9.3-reader-int68k unter
 https://github.com/leifo/alynx2

@@ -15,6 +15,9 @@ hook('_setlocale',lambda:buf('C'))
 task=alloc(512);wr(task+8,b'\x0d')
 hook('_FindTask',lambda:task)
 files={x.name.lower():x.read_bytes() for x in pathlib.Path('ALynxSC12').iterdir() if x.is_file()}
+files['buffered.txt']=b'123456789012345678901234567890123456789012345678901234567890123\n'*514+b'tail-ok\n'
+buffer_handles=set()
+buffer_reads=[]
 dirs=['t:','ram:','progdir:','dh0:','dh0:alynx']
 def path(a):
  n=cstr(a).decode('latin1').lower()
@@ -39,8 +42,11 @@ fd={1:io.BytesIO(),2:io.BytesIO(),3:io.BytesIO()}
 def newfile(fp,a):
  name=path(a);print('open',name,hex(a),hex(reg(4)),reg(5),where(cpu.reg_read(UC_PPC_REG_LR)))
  if name not in files:return 0
- h=1+len(fd);fd[h]=io.BytesIO(files[name]);wr(fp,p(h));return h
+ h=1+len(fd)
+ if name=='buffered.txt':buffer_handles.add(h)
+ fd[h]=io.BytesIO(files[name]);wr(fp,p(h));return h
 def read(h,b,n):
+ if h in buffer_handles:buffer_reads.append(n)
  s=fd[h].read(n);wr(b,s);return len(s)
 def write(h,b,n):
  s=rd(b,n);print('out',h,s[:100]) if h==3 else None
@@ -66,12 +72,15 @@ print(netlog,requests)
 if os.getenv('CHECK_DUMP'):
  out=fd[2].getvalue()
  token=sys.argv[-1]
- expect={'TestDisplay.html':b'Opperm\xe4nner, \xdcberblick, S\xfcdstrand, Stra\xdfe.',
+ expect={'buffered.txt':b'tail-ok', 'TestDisplay.html':b'Opperm\xe4nner, \xdcberblick, S\xfcdstrand, Stra\xdfe.',
          'TestGuide':b'Open the chapter', 'Test.doc':b'Open(<file>) & Close()',
          'TestForm.html':b'Local input test','example.html':b'ALynx link target',
          'TestMarkdown.md':b'Markdown on the Amiga','-version':b'Lynx Version 2.9.3'}
  if token in expect:
   assert status==0 and expect[token] in out and not netlog
+  if token=='buffered.txt':
+   assert 32768 in buffer_reads,buffer_reads
+   assert out.count(b'123456789012345678901234567890123456789012345678901234567890123')==514
   if token=='TestDisplay.html':assert b'SCRIPT MUST STAY HIDDEN' not in out and b'Text after script.' in out
  elif token.startswith('https:'):
   assert status==20 and b'HTTPS' in out and not netlog

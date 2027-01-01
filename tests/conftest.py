@@ -48,7 +48,7 @@ def prepare(work, config):
     # A --basetemp under the checkout must also act as an independent root.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_CEILING_DIRECTORIES"] = str(work.parent)
-    for name in ("intuition", "xfd", "guide-charset"):
+    for name in ("intuition", "xfd", "guide-charset", "local-reader"):
         subprocess.run(["git", "apply", "--include=src/HTAmigaGuide.c",
                         PORT / (name + ".patch")], cwd=work, check=True, env=env)
     extract(guide, b"struct GuideInput {", b"static char *word(", work / "guide_reader.inc")

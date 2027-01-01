@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the archived Test 1 profiles under a new directory.
+# Build the WarpOS profiles under a new directory.
 set -euo pipefail
 export LC_ALL=C TZ=UTC
 here=$(cd "$(dirname "$0")" && pwd)
@@ -18,7 +18,7 @@ out=${1:-"$root/build-warpos"}
 mkdir -- "$out"
 ln -s "$(realpath "$WOS")" "$out/wos"
 ln -s "$(realpath "$NDK")" "$out/ndk"
-cp -R "$here"/{port,abi.py,patch.py,http.py,build,link,files,localfiles,SHA256SUMS} "$out/"
+cp -R "$here"/{port,abi.py,patch.py,http.py,build,link,files,localfiles} "$out/"
 cp "$here"/tests/*.{py,sh,c} "$out/"
 cd "$out"
 trap 'echo "Build failed in $PWD. See stage.log, obj/*.log and link.log." >&2' ERR
@@ -51,7 +51,7 @@ for PROFILE in local http; do
 done
 pkg=ALynx-WOS
 mkdir -p "$pkg/Notices"
-cp ALynxPPC ALynxLocalPPC SHA256SUMS "$here"/{CheckPPC,ReadMe} \
+cp ALynxPPC ALynxLocalPPC "$here"/{CheckPPC,ReadMe} \
     base/{lynx.cfg,Test*,example.html} "$root/version.md" "$pkg/"
 mkdir -p "$pkg/lynx_help"
 cp -R lynx2.9.3/lynx_help/*.html lynx2.9.3/lynx_help/keystrokes "$pkg/lynx_help/"
@@ -62,9 +62,7 @@ cp "$root/src_alynx/WWW/Copyright.txt" "$pkg/Notices/WWW-Copyright.txt"
 cp md4c-0.6.0/LICENSE.md "$pkg/Notices/MD4C-LICENSE.txt"
 cp lynx2.9.3/COPYING "$pkg/Notices/Lynx-COPYING"
 cp lynx2.9.3/COPYHEADER "$pkg/Notices/Lynx-COPYHEADER"
-if ! sha256sum -c SHA256SUMS; then
-    echo 'Build differs from Test 1. Recording actual checksums in the package.' >&2
-    sha256sum ALynxPPC ALynxLocalPPC >"$pkg/SHA256SUMS"
-fi
-zip -qr ALynx-2-WarpOS-Test1.zip "$pkg"
-echo "$PWD/ALynx-2-WarpOS-Test1.zip"
+sha256sum ALynxPPC ALynxLocalPPC >SHA256SUMS
+cp SHA256SUMS "$pkg/"
+zip -qr ALynx-2-WarpOS-Reader.zip "$pkg"
+echo "$PWD/ALynx-2-WarpOS-Reader.zip"

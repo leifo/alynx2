@@ -1,6 +1,6 @@
-# ALynx 2 for WarpOS, Test 1
+# ALynx 2 for WarpOS, local reader
 
-31 December 2026. Target hardware is an Amiga 4000 with CyberStormPPC
+1 January 2027. Target hardware is an Amiga 4000 with CyberStormPPC
 and WarpOS. Both programs linked and passed the emulated checks.
 **No test on real hardware yet.**
 
@@ -9,7 +9,7 @@ and WarpOS. Both programs linked and passed the emulated checks.
 | ALynxLocalPPC | Local documents | 168 | offline.map |
 | ALynxPPC | Local documents plus HTTP over IPv4 | 171 | local.map |
 
-This branch starts at SAS/C offline commit `5dbfd2a`. The Test 1 version
+This branch builds on WarpOS Test 1 and SAS/C offline commit `5dbfd2a`. The Test 1 version
 headers retain the original port snapshot `6d89839`. The build reconstructs
 the prepared ALynxSC12 inputs from this checkout and verified Lynx 2.9.3
 and MD4C 0.6.0 archives. It reuses the SAS/C preparation code and generates
@@ -54,15 +54,18 @@ directory with `lynx2.9.3.tar.bz2` and `v0.6.0` for offline use.
 [stage.py](stage.py) checks both hashes. See stage.log, obj-local/*.log,
 obj/*.log and link.log for diagnostics.
 
-The clean rebuild matched both [Test 1 hashes](SHA256SUMS) byte for byte.
-Each profile sets SOURCE_DATE_EPOCH to reproduce its original build time.
-On a mismatch the build warns and writes actual hashes inside the ZIP.
-The external reference file remains unchanged. Compare executable hashes
-rather than the ZIP timestamp or the bundled documentation.
+The [original Test 1 hashes](SHA256SUMS) remain a historical reference.
+Each profile keeps its original SOURCE_DATE_EPOCH. The output directory
+and package contain checksums for the newly built executables.
+
+Both profiles use a 32 KiB stdio buffer for local documents. The parser
+and socket reads still use 4 KiB blocks. The Guide reader tracks successful
+reads and seeks locally, including the lookahead for a single CR.
+The 68k integer patch is separate and does not apply to WarpOS.
 
 ## First checks on the Amiga
 
-Extract `ALynx-2-WarpOS-Test1.zip` in a separate directory and follow
+Extract `ALynx-2-WarpOS-Reader.zip` in a separate directory and follow
 [ReadMe](ReadMe) for requirements and the full test plan. Start in
 `ALynx-WOS` in an AmigaShell with WarpOS powerpc.library V15 or newer.
 
@@ -91,7 +94,7 @@ The HTTP profile keeps the local file handling and adds Lynx HTTP.c, HTTCP.c, so
     bash check.sh >run.log
     grep '^PASS' run.log
 
-Run from the build directory after build.sh, with Python assertions enabled. See the [reference log](tests/tests060.log). All 17 checks passed, including expected failures for a missing socket library and an HTTPS URL. The two profiles each passed a version check and six document dumps. The mock HTTP server accepts a GET to example.test and returns synthetic HTML in blocks of at most 37 bytes. The socket test inspects the argument registers in the Run68K parameter block. Additional checks exercise relocation, strings, URL resolution, formatting, Markdown and OpenWindowTags parameter transfer.
+Run from the build directory after build.sh, with Python assertions enabled. The [historical log](tests/tests060.log) covers Test 1. This suite checks 19 cases, including expected failures for a missing socket library and an HTTPS URL. Both profiles run a version check and seven document dumps. A text fixture verifies a 32 KiB request to the low-level reader and the content across a refill. The mock HTTP server accepts a GET to example.test and returns synthetic HTML in blocks of at most 37 bytes. The socket test inspects the argument registers in the Run68K parameter block. Additional checks exercise relocation, strings, URL resolution, formatting, Markdown and OpenWindowTags parameter transfer.
 
 The 68k startup and PPC code run in separate emulators with a simulated RunPPC boundary. The harness replaces OS services, memory allocation, time, locale, environment and low-level file access. It does not open a real screen, contact a network, run a Kickstart ROM or execute powerpc.library. Cache coherency, real task switching, library behavior, interactive input, timing and performance remain unverified.
 
