@@ -110,9 +110,107 @@ void NativeStyleLink(int i, int selected)
         NativeMarkLink(row + j, LYGetHilitePos(i, j), native_width(part), selected);
 }
 
+/* Use Lynx's current file, including the last multi-bookmark selection.
+ * get_bookmark_filename() would ask the user to select it all over again. */
+static int bookmarks_dirty = 1;
+
+void NativeInvalidateBookmarks(void)
+{
+    bookmarks_dirty = 1;
+}
+
+void NativeFreeBookmarks(struct NativeBookmarks *items)
+{
+    int i;
+    if (items) {
+        for (i = 0; i < items->count; ++i)
+            FREE(items->url[i]);
+        free(items);
+    }
+}
+
+/* Lynx writes one <li><a href="...">title</a></li> per line. Decode
+ * entities exactly once and keep percent escapes intact for Goto. */
+static void native_bookmark_line(struct NativeBookmarks *items, char *line)
+{
+    char *href, *end, *text, *url = NULL, *title = NULL;
+    char *label = items->label[items->count];
+    size_t size = sizeof(items->label[0]);
+    int i;
+
+    href = LYSkipBlanks(line);
+    if (!strncasecomp(href, "<li>", 4))
+        href = LYSkipBlanks(href + 4);
+    if (strncasecomp(href, "<a href=\"", 9))
+        return;
+    href += 9;
+    end = strchr(href, '"');
+    if (!end || end == href || end[1] != '>')
+        return;
+    *end = '\0';
+    text = end + 2;
+    end = LYstrstr(text, "</a>");
+    if (!end)
+        return;
+    *end = '\0';
+    /* In Unicode mode Lynx may precede the title with an ASCII comment. */
+    if (!strncmp(text, "<!--", 4) && (end = strstr(text, "-->")) != NULL)
+        text = end + 3;
+    StrAllocCopy(url, href);
+    LYUCTranslateHTMLString(&url, current_char_set, current_char_set, NO, NO, YES, st_URL);
+    if (!non_empty(url) || strpbrk(url, "\r\n\t")) {
+        FREE(url);
+        return;
+    }
+    StrAllocCopy(title, text);
+    LYUCTranslateHTMLString(&title, current_char_set, current_char_set, NO, YES, NO, st_HTML);
+    text = title ? LYSkipBlanks(title) : NULL;
+    if (!non_empty(text))
+        text = url;
+    LYStrNCpy(label, text, size - 1);
+    if (strlen(text) >= size)
+        strcpy(label + size - 4, "...");
+    for (i = 0; label[i]; ++i)
+        if ((unsigned char)label[i] < 32)
+            label[i] = ' ';
+    items->url[items->count++] = url;
+    FREE(title);
+}
+
+static void native_bookmarks(void)
+{
+    static char last_page[LY_MAXPATH];
+    const char *page = BookmarkPage ? BookmarkPage : "";
+    struct NativeBookmarks *items = NULL;
+    char path[LY_MAXPATH], *line = NULL;
+    FILE *fp;
+    int limit;
+
+    if (!bookmarks_dirty && !strcmp(last_page, page))
+        return;
+    bookmarks_dirty = 0;
+    LYStrNCpy(last_page, page, sizeof(last_page) - 1);
+    limit = NativeBookmarkLimit();
+    if (limit && !LYValidate && *page) {
+        LYAddPathToHome(path, sizeof(path), page);
+        fp = fopen(path, TXT_R);
+        if (fp) {
+            items = calloc(1, sizeof(*items));
+            while (items && items->count < limit && LYSafeGets(&line, fp))
+                native_bookmark_line(items, line);
+            FREE(line);
+            fclose(fp);
+            if (items && !items->count)
+                FREE(items);
+        }
+    }
+    NativeSetBookmarks(items);
+}
+
 static void native_display(void)
 {
     int i;
+    native_bookmarks();
     NativeSetAddress(curdoc.address, HTMainAnchor);
     NativeUpdateScroll(curdoc.line - 1, HText_getNumOfLines() + 1, display_lines);
     for (i = 0; i < nlinks; ++i) {
@@ -296,7 +394,15 @@ static void native_visit(const char *url, const char *post, BOOLEAN *force_load)
 static int native_action(enum NativeAction action, BOOLEAN *force_load, BOOLEAN *redraw)
 {
     int result, link, dragging;
+    if (action >= NATIVE_BOOKMARK_FIRST && action < NATIVE_SEARCH_ENGINE_FIRST) {
+        const char *url = NativeBookmarkURL(action - NATIVE_BOOKMARK_FIRST);
+        if (url && !LYValidate)
+            native_visit(url, NULL, force_load);
+        return LYK_DO_NOTHING;
+    }
     switch (action) {
+    case NATIVE_ADD_BOOKMARK: return LYK_ADD_BOOKMARK;
+    case NATIVE_VIEW_BOOKMARK: return LYK_VIEW_BOOKMARK;
     case NATIVE_BACK: return LYK_PREV_DOC;
     case NATIVE_FORWARD: return LYK_NEXT_DOC;
     case NATIVE_HELP: return LYK_HELP;

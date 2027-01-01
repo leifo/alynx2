@@ -9,6 +9,14 @@ enum ColourScheme {
     SCHEME_WORKBENCH, SCHEME_DARK_ANSI, SCHEME_ALYNX, COLOUR_SCHEME_COUNT
 };
 
+/* Intuition reserves menu item 63 for NOITEM. Leave room for commands. */
+#define NATIVE_BOOKMARK_MAX 60
+struct NativeBookmarks {
+    int count;
+    char *url[NATIVE_BOOKMARK_MAX];
+    char label[NATIVE_BOOKMARK_MAX][65];
+};
+
 enum NativeAction {
     NATIVE_NONE, NATIVE_REFIT, NATIVE_ABOUT, NATIVE_QUIT, NATIVE_BACK,
     NATIVE_GOTO, NATIVE_RELOAD, NATIVE_FIND, NATIVE_WORKBENCH,
@@ -20,10 +28,14 @@ enum NativeAction {
     NATIVE_COPY_LINK, NATIVE_DROP_FILE, NATIVE_RESET_WINDOW,
     NATIVE_BEEP, NATIVE_SCHEME_FIRST,
     NATIVE_SCHEME_LAST = NATIVE_SCHEME_FIRST + COLOUR_SCHEME_COUNT - 1,
-    NATIVE_SEARCH_ENGINE_FIRST
+    NATIVE_ADD_BOOKMARK, NATIVE_VIEW_BOOKMARK, NATIVE_BOOKMARK_FIRST,
+    NATIVE_SEARCH_ENGINE_FIRST = NATIVE_BOOKMARK_FIRST + NATIVE_BOOKMARK_MAX
 };
 
 int NativeConsoleActive(void);
+int NativeBookmarkLimit(void);
+void NativeSetBookmarks(struct NativeBookmarks *items);
+const char *NativeBookmarkURL(int index);
 void NativeDrawText(int x, int baseline, const char *text, int count, unsigned long style);
 int NativeScrollActive(void);
 int NativeScrollTop(int *dragging);

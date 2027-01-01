@@ -73,3 +73,87 @@
  /*
   * Wow!  Someone wants to start up Lynx.
   */
+--- a/src/LYBookmark.c
++++ b/src/LYBookmark.c
+@@ -240,2 +240 @@
+-static int scan_trailing(FILE *ofp,
+-			 FILE *ifp,
++static int scan_trailing(FILE *ifp,
+@@ -352 +350,0 @@
+-	fputc(ch, ofp);
+@@ -508 +506 @@
+-    if ((fp = fopen(filename_buffer, (first_time ? TXT_W : TXT_A))) == NULL) {
++    if ((fp = fopen(filename_buffer, (first_time ? TXT_W : "r+"))) == NULL) {
+@@ -524 +522 @@
+-     * Copy the existing bookmark file to a temporary file, to allow update.
++     * Find the insertion point without truncating the existing bookmarks.
+@@ -528,3 +526,3 @@
+-	FILE *bp = tmpfile();
+-	char chunk[SCAN_LEN];
+-	int ch;
++        size_t tail_size;
++        char *tail;
++        char chunk[SCAN_LEN];
+@@ -545 +543 @@
+-	while (scan_trailing(bp, fp, chunk, &matched, &comment, &scanned)) {
++	while (scan_trailing(fp, chunk, &matched, &comment, &scanned)) {
+@@ -549,2 +547,2 @@
+-	    if (matched == 0)
+-		offset_Tag = offset_Chr;
++	    if (scanned != scanUnknown && scanned != scanIgnore)
++                offset_Tag = offset_Chr + 1 - matched;
+@@ -581,3 +578,0 @@
+-	fflush(bp);
+-	rewind(bp);
+-
+@@ -615,19 +610,18 @@
+-	rewind(fp);
+-	if (ftruncate(fileno(fp), 0) == -1) {
+-	    CTRACE((tfp, "%s: %s\n", filename_buffer, strerror(errno)));
+-	}
+-
+-	offset_Chr = 0;
+-	while ((ch = fgetc(bp)) != EOF && !ferror(bp)) {
+-	    if (offset_Chr <= limit_Edit)
+-		fputc(ch, fp);
+-	    else {
+-		char buffer[2];
+-
+-		buffer[0] = (char) ch;
+-		buffer[1] = 0;
+-		StrAllocCat(trailing_tag, buffer);
+-	    }
+-	    ++offset_Chr;
+-	}
+-	fclose(bp);
++        /* clib2 append streams cannot reliably read back the prefix.
++         * Save only the closing markup, then insert before it in r+ mode.
++         * Never truncate the file or rewrite earlier bookmark entries. */
++        tail_size = (size_t) (offset_Chr - limit_Edit);
++        tail = malloc(tail_size + 1);
++        if (!tail || ferror(fp) || !feof(fp) ||
++            fseek(fp, (long) limit_Edit, SEEK_SET) != 0 ||
++            (tail_size && fread(tail, 1, tail_size, fp) != tail_size) ||
++            fseek(fp, (long) limit_Edit, SEEK_SET) != 0) {
++            free(tail);
++            FREE(trailing_tag);
++            fclose(fp);
++            HTAlert(BOOKMARK_OPEN_FAILED);
++            goto bookmark_cleanup;
++        }
++        tail[tail_size] = 0;
++        StrAllocCat(trailing_tag, tail);
++        free(tail);
+@@ -700,0 +695,5 @@
++    if (ferror(fp) || fflush(fp) != 0) {
++        fclose(fp);
++        HTAlert(BOOKMARK_OPEN_FAILED);
++        goto bookmark_cleanup;
++    }
+@@ -729,0 +729,3 @@
++    LYMBM_statusline(OPERATION_DONE);
++    LYSleepMsg();
++  bookmark_cleanup:
+@@ -735,2 +736,0 @@
+-    LYMBM_statusline(OPERATION_DONE);
+-    LYSleepMsg();

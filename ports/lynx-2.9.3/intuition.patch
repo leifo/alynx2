@@ -576,6 +576,12 @@ index b62479a..1f59141 100644
  #ifdef VMS
  	if (HadVMSInterrupt) {
  	    HadVMSInterrupt = FALSE;
+@@ -7095 +7127,4 @@ int mainloop(void)
+-      new_cmd:
++      new_cmd:
++        if (cmd == LYK_ADD_BOOKMARK || cmd == LYK_DEL_BOOKMARK ||
++            cmd == LYK_VIEW_BOOKMARK || cmd == LYK_OPTIONS)
++            NativeInvalidateBookmarks();
 diff --git a/src/LYReadCFG.c b/src/LYReadCFG.c
 index 62d9514..3bdc0f7 100644
 --- a/src/LYReadCFG.c

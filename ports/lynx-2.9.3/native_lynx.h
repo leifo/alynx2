@@ -11,6 +11,9 @@ const char *NativeHoverURL(int i);
 void NativeStyleLink(int i, int selected);
 int LYLinkAt(int row, int col);
 int LYCanGoForward(void);
+struct NativeBookmarks;
+void NativeFreeBookmarks(struct NativeBookmarks *items);
+void NativeInvalidateBookmarks(void);
 char *HTUnEscape(char *text);
 
 #define LY_WARNING_DELAY_MAX_MS 5000

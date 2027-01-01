@@ -46,6 +46,24 @@ cancel. The keyboard highlight takes precedence when both coincide.
 Moving away restores the previous status. Prompts and text entry
 take priority over previews.
 
+## Bookmarks
+
+In Intuition, **Bookmarks > Add Bookmark...** (RAmiga+A) invokes Lynx's
+usual `a` command. When prompted, choose D for the document or L for
+the selected link, then confirm the title. **View Bookmarks** (RAmiga+V
+or plain `v`) opens the full list. Select a link there and press `r` to
+remove it. The WarpOS and offline SAS/C readers are read-only.
+
+The menu shows the first entries of the active Lynx HTML bookmark file
+in file order, up to the space available on the screen. Only the labels
+are shortened. Additions and deletions refresh the menu. Use View
+Bookmarks to refresh it after editing the file externally.
+
+The 68k browser uses Lynx's existing HOME directory. Without a usable
+HOME it falls back to **T:lynx_bookmarks.html**, normally in RAM.
+Set HOME to a persistent drawer before launching to keep bookmarks
+across reboots. Save Settings does not copy or move this file.
+
 ## Window position and size
 
 Move and resize the window, then choose **Settings > Save Settings**.

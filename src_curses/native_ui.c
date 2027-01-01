@@ -44,7 +44,12 @@
 #define BUTTON_COUNT 7
 #define FORWARD_BUTTON 1
 #define FORWARD_MENU_ITEM FULLMENUNUM(1, 1, NOSUB)
-#define CLONE_WORKBENCH_MENU_ITEM FULLMENUNUM(2, 4, 0)
+#ifdef ALYNX_293
+#define SETTINGS_MENU 3
+#else
+#define SETTINGS_MENU 2
+#endif
+#define CLONE_WORKBENCH_MENU_ITEM FULLMENUNUM(SETTINGS_MENU, 4, 0)
 #define MIN_CLIENT_WIDTH 288
 #define MIN_CLIENT_HEIGHT 58
 #define TEXT_LEFT_MARGIN 3
@@ -81,6 +86,7 @@ struct NativeDisplay {
     struct Screen *screen;
     struct Window *window;
     struct Menu *menu;
+    struct NativeBookmarks *bookmarks;
     struct NativeGadgets *gadgets;
     struct NativeGadgets *retired_gadgets;
     struct DrawInfo *draw_info;
@@ -131,7 +137,7 @@ static char open_drawer[DRAWER_SIZE];
 static char download_drawer[DRAWER_SIZE];
 
 #define ACTION(n) ((APTR)(ULONG)(n))
-static const struct NewMenu browser_menu[] = {
+static const struct NewMenu primary_menu[] = {
     {NM_TITLE, "Project", NULL, 0, 0, NULL},
     {NM_ITEM, "Open File...", "O", 0, 0, ACTION(NATIVE_OPEN_FILE)},
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
@@ -150,6 +156,18 @@ static const struct NewMenu browser_menu[] = {
     {NM_ITEM, "Find in Page...", "F", 0, 0, ACTION(NATIVE_FIND)},
     {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL},
     {NM_ITEM, "Search...", "S", 0, 0, ACTION(NATIVE_SEARCH)},
+#ifdef ALYNX_293
+    {NM_TITLE, "Bookmarks", NULL, 0, 0, NULL},
+#ifdef ALYNX_LOCAL
+    {NM_ITEM, "Add Bookmark...", "A", NM_ITEMDISABLED, 0, ACTION(NATIVE_ADD_BOOKMARK)},
+#else
+    {NM_ITEM, "Add Bookmark...", "A", 0, 0, ACTION(NATIVE_ADD_BOOKMARK)},
+#endif
+    {NM_ITEM, "View Bookmarks", "V", 0, 0, ACTION(NATIVE_VIEW_BOOKMARK)},
+#endif
+};
+
+static const struct NewMenu browser_menu[] = {
     {NM_TITLE, "Settings", NULL, 0, 0, NULL},
     {NM_ITEM, "Workbench Window", "1", CHECKIT, 6, ACTION(NATIVE_WORKBENCH)},
     {NM_ITEM, "Own Screen", "2", CHECKIT, 5, ACTION(NATIVE_OWN_SCREEN)},
@@ -158,13 +176,29 @@ static const struct NewMenu browser_menu[] = {
     {NM_ITEM, "Display Settings", NULL, 0, 0, NULL}
 };
 
-static struct Menu *create_browser_menu(int own)
+static struct Menu *create_browser_menu(int own, struct NativeBookmarks *items)
 {
-    struct NewMenu menus[sizeof(browser_menu) / sizeof(*browser_menu) + LY_WEB_SEARCH_MAX + 20];
-    struct NewMenu *next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
+    struct NewMenu all[sizeof(primary_menu) / sizeof(*primary_menu) +
+                       sizeof(browser_menu) / sizeof(*browser_menu) +
+                       NATIVE_BOOKMARK_MAX + LY_WEB_SEARCH_MAX + 21];
+    struct NewMenu *menus = all + sizeof(primary_menu) / sizeof(*primary_menu);
+    struct NewMenu *next;
+    static const struct NewMenu separator = {NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL};
     int count = LYWebSearchCount();
     ULONG engine_mask = (1UL << count) - 1;
     int i;
+
+    memcpy(all, primary_menu, sizeof(primary_menu));
+    if (items && items->count) {
+        *menus++ = separator;
+        for (i = 0; i < items->count; ++i) {
+            *menus = separator;
+            menus->nm_Label = (STRPTR)items->label[i];
+            menus->nm_UserData = ACTION(NATIVE_BOOKMARK_FIRST + i);
+            ++menus;
+        }
+    }
+    next = menus + sizeof(browser_menu) / sizeof(*browser_menu);
 
     memcpy(menus, browser_menu, sizeof(browser_menu));
     *next++ = (struct NewMenu){NM_SUB, "Clone Workbench Mode", NULL,
@@ -213,7 +247,7 @@ static struct Menu *create_browser_menu(int own)
     *next++ = (struct NewMenu){NM_ITEM, "Save Settings", NULL, 0, 0,
                               ACTION(NATIVE_SAVE)};
     *next = (struct NewMenu){NM_END, NULL, NULL, 0, 0, NULL};
-    return CreateMenus(menus, TAG_DONE);
+    return CreateMenus(all, TAG_DONE);
 }
 
 static const WORD button_widths[] = {44, 44, 60, 60, 52, 104, 60};
@@ -411,7 +445,7 @@ static int read_grid(struct NativeDisplay *view, int *cols, int *rows)
 
 static void update_checks(struct NativeDisplay *view)
 {
-    struct MenuItem *item = ItemAddress(view->menu, FULLMENUNUM(2, 0, NOSUB));
+    struct MenuItem *item = ItemAddress(view->menu, FULLMENUNUM(SETTINGS_MENU, 0, NOSUB));
     int i;
 
     for (i = 0; item && i < 3; ++i, item = item->NextItem) {
@@ -443,6 +477,60 @@ static void update_forward(struct NativeDisplay *view)
     else
         OffMenu(view->window, FORWARD_MENU_ITEM);
 }
+
+#ifdef ALYNX_293
+int NativeBookmarkLimit(void)
+{
+    struct Screen *s = display.screen;
+    int rows = (s->Height - s->BarHeight - 12) / (s->RastPort.TxHeight + 3) - 2;
+    return rows < 0 ? 0 : (rows > NATIVE_BOOKMARK_MAX ? NATIVE_BOOKMARK_MAX : rows);
+}
+
+const char *NativeBookmarkURL(int index)
+{
+    struct NativeBookmarks *items = display.bookmarks;
+    return items && index >= 0 && index < items->count ? items->url[index] : NULL;
+}
+
+/* GadTools retains pointers to menu labels. Keep the old snapshot alive
+ * until its replacement has been laid out and attached successfully. */
+void NativeSetBookmarks(struct NativeBookmarks *items)
+{
+    struct Menu *old = display.menu, *menu;
+    struct Screen *s = display.screen;
+    int i, width = s->Width - 96;
+
+    if (!items && !display.bookmarks)
+        return;
+    for (i = 0; items && i < items->count; ++i) {
+        char *label = items->label[i];
+        int n = strlen(label);
+        while (n > 4 && TextLength(&s->RastPort, label, n) > width) {
+            --n;
+            strcpy(label + n - 3, "...");
+        }
+    }
+    menu = create_browser_menu(display.type == NATIVE_OWN_SCREEN, items);
+    if (menu && LayoutMenus(menu, display.visual, GTMN_NewLookMenus, TRUE, TAG_DONE)) {
+        ClearMenuStrip(display.window);
+        display.menu = menu;
+        update_checks(&display);
+        if (SetMenuStrip(display.window, menu)) {
+            FreeMenus(old);
+            NativeFreeBookmarks(display.bookmarks);
+            display.bookmarks = items;
+            display.forward_available = -1;
+            update_forward(&display);
+            return;
+        }
+        display.menu = old;
+        SetMenuStrip(display.window, old);
+    }
+    if (menu)
+        FreeMenus(menu);
+    NativeFreeBookmarks(items);
+}
+#endif
 
 static void draw_chrome(struct NativeDisplay *view)
 {
@@ -496,6 +584,9 @@ static void close_display(struct NativeDisplay *view)
     }
     if (view->menu)
         FreeMenus(view->menu);
+#ifdef ALYNX_293
+    NativeFreeBookmarks(view->bookmarks);
+#endif
     free_gadget_lists(view->gadgets);
     free_gadget_lists(view->retired_gadgets);
     if (view->scrollbar)
@@ -952,7 +1043,7 @@ static int open_display(struct NativeDisplay *view, enum NativeAction type,
     view->gadgets = create_gadgets(view);
     if (!view->gadgets || (!own && !create_border_scrollbar(view)))
         goto failed;
-    view->menu = create_browser_menu(own);
+    view->menu = create_browser_menu(own, NULL);
     if (!view->menu || !LayoutMenus(view->menu, view->visual, GTMN_NewLookMenus, TRUE, TAG_DONE))
         goto failed;
     update_checks(view);
@@ -972,6 +1063,9 @@ failed:
 
 static void install_display(void)
 {
+#ifdef ALYNX_293
+    NativeInvalidateBookmarks();
+#endif
     CursesScreen = display.screen;
     CursesWindow = display.window;
     RPort = display.window->RPort;

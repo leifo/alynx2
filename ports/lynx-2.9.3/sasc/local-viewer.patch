@@ -162,9 +162,9 @@
      BOOLEAN first_time = FALSE;
      const char *filename;
 @@ -734,6 +740,7 @@
+     FREE(Title);
+     FREE(Address);
      FREE(bookmark_URL);
-     LYMBM_statusline(OPERATION_DONE);
-     LYSleepMsg();
 +#endif
  }
  
@@ -309,6 +309,10 @@
      result = getcwd(pathname, (size_t) LY_MAXPATH);
  #else
      result = getwd(pathname);
+@@ -5636 +5651,2 @@
+-    sprintf(fbuffer, "%s/%.*s", home, len,
++    sprintf(fbuffer, "%s%s%.*s", home,
++            home[strlen(home) - 1] == ':' ? "" : "/", len,
 --- a/ui/native_ui.h
 +++ b/ui/native_ui.h
 @@ -34,7 +34,9 @@

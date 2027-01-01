@@ -15,7 +15,7 @@
 +    entry->nm_UserData = action;
 +}
 +
- static struct Menu *create_browser_menu(int own)
+ static struct Menu *create_browser_menu(int own, struct NativeBookmarks *items)
  {
 @@ -169,50 +181,45 @@
  
@@ -98,7 +98,7 @@
 +    set_menu_entry(next++, NM_ITEM, NM_BARLABEL, 0, 0, NULL);
 +    set_menu_entry(next++, NM_ITEM, (STRPTR)"Save Settings", 0, 0, ACTION(NATIVE_SAVE));
 +    set_menu_entry(next, NM_END, NULL, 0, 0, NULL);
-     return CreateMenus(menus, TAG_DONE);
+     return CreateMenus(all, TAG_DONE);
  }
 @@ -265,10 +272,6 @@
      if (from <= 65535 && to <= 65535)
