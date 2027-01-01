@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif self.path in ("/agent", "/override"):
-            expected = ("ALynx/2.0 (AmigaOS 3; m68k) Lynx/2.9.3"
+            expected = ("ALynx/2.1 (AmigaOS 3; m68k) Lynx/2.9.3"
                         if self.path == "/agent" else "CustomAgent/1.0")
             if self.headers.get("User-Agent") != expected:
                 self.send_error(400, "Unexpected User-Agent")
@@ -214,6 +214,39 @@ def test_xfd(offline, work, library):
     print("PASS: native XFD, packed text, HTML, Guide, AutoDoc, binary rejection, unchanged files")
 
 
+def check_manual_and_bookmarks(cmd, package, work):
+    user_list = work / "lynx_bookmarks.html"
+    if (package / user_list.name).exists():
+        raise SystemExit("Distribution would overwrite personal bookmarks")
+    for name in ("DefaultBookmarks.html", "ALynx.guide", "ALynx-Guide.html"):
+        shutil.copyfile(package / name, work / name)
+    for url in ("file://localhost/PKG/ALynx.guide?node=BOOKMARKS", "PKG:ALynx-Guide.html"):
+        if "Your first list" not in invoke(cmd, "-dump", "-nolist", url):
+            raise SystemExit(f"Bookmark chapter missing from {url}")
+    if user_list.exists():
+        raise SystemExit("Reading local documents in dump mode created a bookmark file")
+
+    def read_list():
+        return invoke(cmd, "-dump", "-book", "-nolist")
+
+    listing = read_list()
+    seed = (work / "DefaultBookmarks.html").read_bytes()
+    if user_list.read_bytes() != seed:
+        raise SystemExit("Initial bookmark copy differs from template")
+    for label in ("DuckDuckGo Lite", "amigascne.org", "Die freie Enzyklopädie",
+                  "Aminet - Latest packages", "Amiga Hardware Database",
+                  "Herzlich Willkommen auf www.a1k.org"):
+        if listing.count(label) != 1:
+            raise SystemExit(f"Missing or duplicate title in -book output: {label}")
+    personal = b'<html><body><ol>\n<li><a href="https://example.org/">My own list</a></li>\n</ol></body></html>\n'
+    user_list.write_bytes(personal)
+    if "My own list" not in read_list() or user_list.read_bytes() != personal:
+        raise SystemExit("Existing bookmarks were replaced")
+    if (work / "DefaultBookmarks.html").read_bytes() != seed:
+        raise SystemExit("Template modified")
+    print("PASS: both manuals, offline -book, six starter titles and personal bookmarks")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
@@ -265,9 +298,10 @@ def test_cpu(args, cpu):
         online = cmd
         cmd = online[:-2] + ["-O", "bsdsocket.library=mode:off", "-l", "libmgr:info",
                              *online[-2:]]
-        if "Lynx Version 2.9.3" not in invoke(cmd, "-version"):
+        if "ALynx 2.1 RC1 / Lynx Version 2.9.3" not in invoke(cmd, "-version"):
             raise SystemExit("Incorrect Lynx version")
         print("PASS: Lynx 2.9.3 startup with a 4 KiB shell stack")
+        check_manual_and_bookmarks(cmd, args.package, work)
         local_url = "file://localhost/PKG/fixture.html"
         render(cmd, local_url)
         render(cmd, "PKG:test #100%.html")

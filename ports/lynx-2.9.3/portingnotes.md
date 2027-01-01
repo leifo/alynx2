@@ -34,6 +34,22 @@ Leif Oppermann. This measures the porting session through delivery of the
 test ZIP. It excludes the earlier revival and Shell prototype. Measure
 compilation separately when comparing toolchains.
 
+## 68k release candidate (1 January 2027)
+
+The metadata above describes the original porting session. For ALynx
+2.1 RC1 use `alynx-unified` and `bash ports/lynx-2.9.3/release.sh 68k`.
+The [build notes](README.md) document the integer target and TLS gate.
+
+- The 68k build defines `ALYNX_68K_RELEASE` for the core, UI and version
+  tag. Check the Amiga version, About, -version and HTTP agent together.
+- [native_bookmarks.inc](native_bookmarks.inc) resolves HOME or PROGDIR:
+  for both the menu and -book. The 68k template is separate from the
+  writable list. Never ship a user file or overwrite an empty list.
+- Edit [ALynx.guide](ALynx.guide) once. [guide_html.py](68k/guide_html.py)
+  checks node references and builds the standalone edition. The 68k
+  package adds [an introduction](68k/help.html) to the shared quick help.
+  Leave the classic 1.33 manual and the upstream Lynx manual intact.
+
 ## Which code should I change?
 
 The repository contains two build paths. For the integrated browser, start

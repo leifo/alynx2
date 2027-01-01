@@ -1,4 +1,8 @@
-# ALynx 2 native GCC build
+# ALynx 2.0 classic GCC build
+
+For the 2.1 release candidate use the [Lynx 2.9.3 build](ports/lynx-2.9.3/README.md)
+and run `bash ports/lynx-2.9.3/release.sh 68k`. The steps below describe
+the original 2.0 browser.
 
 ## Toolchain and build
 

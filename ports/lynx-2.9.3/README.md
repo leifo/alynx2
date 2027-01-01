@@ -1,11 +1,16 @@
 # Lynx 2.9.3 with the ALynx 2 Intuition interface
 
-This experimental build links the upstream 2.9.3 browser and libwww
+The 68k release candidate **ALynx 2.1 RC1** links the upstream 2.9.3 browser and libwww
 to the existing native ALynx console and Intuition front end. Workbench
 Window, Own Screen and named Public Screen share one browser session.
 The classic ALynx build stays available through Makefile.gcc.
 
-## Markdown preview
+Run `ALynx ALynx.guide` for the offline user manual or open
+`ALynx-Guide.html` in a desktop browser. Both editions come from
+one AmigaGuide source. Project > Help opens the quick reference.
+`START-HERE.txt` contains installation notes and hardware checks.
+
+## Markdown
 
 Open `TestMarkdown.md` in the distribution with
 `ALynx -term=screen TestMarkdown.md`. Follow a heading in Contents,
@@ -47,6 +52,17 @@ Moving away restores the previous status. Prompts and text entry
 take priority over previews.
 
 ## Bookmarks
+
+Run `ALynx -book` for an offline start. The 68k distribution supplies
+`DefaultBookmarks.html` separately. On first use of the standard list,
+ALynx copies it to a writable bookmark drawer if the file is absent.
+The initial entries are DuckDuckGo Lite, amigascne.org, German Wikipedia,
+Aminet, the Amiga Hardware Database and a1k.org. Search uses the query
+templates in lynx.cfg independently of these ordinary HTML links.
+
+To add selected defaults to an existing list, open DefaultBookmarks.html,
+select a link, press RAmiga+A and choose L. To update a portable installation,
+copy your previous list into the new drawer before first launch.
 
 In Intuition, **Bookmarks > Add Bookmark...** (RAmiga+A) invokes Lynx's
 usual `a` command. When prompted, choose D for the document or L for
@@ -93,7 +109,7 @@ status bar. **Settings > Other Settings > Beep on Prompt** also requests
 the system alert once per question. Its sound or flash depends on system
 preferences. Use Save Settings to persist the switch (ALynxBeepOnPrompt).
 
-The default HTTP User-Agent is `ALynx/2.0 (AmigaOS 3; m68k) Lynx/2.9.3`.
+The default HTTP User-Agent is `ALynx/2.1 (AmigaOS 3; m68k) Lynx/2.9.3`.
 Use `-useragent` to override it.
 
 ## Colour schemes
@@ -262,7 +278,7 @@ libraries. The optional TLS test runs with AmiSSL's normal dependencies.
 The suite checks actual 16 KiB DOS reads, CR-only Guide node selection,
 decimal delays, fractional suffix weights and the HTTP Accept header.
 
-## Scope of this test build
+## Scope of the 68k release candidate
 
 - Target AmigaOS 3.0+ on a 68000 or newer. Use Fast RAM. HTTPS needs a 68020+ and AmiSSL 6.2.
 - The display uses the Amiga Latin-1 character set. Expect substitutions
@@ -274,7 +290,7 @@ decimal delays, fractional suffix weights and the HTTP Accept header.
   Amiga or WinUAE with a particular graphics card, system font and stack.
 
 The source of the Amiga integration is in
-[leifo/alynx2](https://github.com/leifo/alynx2/tree/lynx-2.9.3-markdown).
+[leifo/alynx2](https://github.com/leifo/alynx2/tree/alynx-unified).
 The ZIP contains BUILD.txt with the tested revision. Licensing information
 for the imported core is in the upstream COPYING and COPYHEADER files
 (packaged as Lynx-COPYING and Lynx-COPYHEADER), alongside the ALynx notices.

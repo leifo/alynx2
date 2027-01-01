@@ -1,26 +1,32 @@
-# ALynx 2 auf dem Amiga testen
+# ALynx 2.1 RC1 auf dem Amiga testen (68k)
 
-AmigaOS 3.0 oder neuer und 68020 oder schneller. Für Netztests Roadshow
+AmigaOS 3.0 oder neuer und 68000 oder schneller. Für Netztests Roadshow
 oder die bsdsocket.library-Emulation in WinUAE verwenden. Für HTTPS
-AmiSSL 6.2 separat installieren und die Systemzeit prüfen.
+werden ein 68020 oder neuer und AmiSSL 6.2 mit Zertifikaten benötigt.
+Die Systemzeit prüfen.
 
-Das ZIP entpacken und in der AmigaShell in den entpackten Ordner wechseln.
+Das ZIP in einen neuen Ordner entpacken und in der AmigaShell dorthin wechseln.
+Bei einem Update zuerst die eigene `lynx_bookmarks.html` sichern. Ohne `HOME`
+die bisherige Datei vor dem ersten Start neben das neue Programm kopieren.
+Mit `HOME` verwendet ALynx die Datei im dort eingestellten Verzeichnis.
+
 Die Programmversion und das Builddatum lassen sich direkt aus der Datei
-lesen. Erwartet wird `ALynx 2.0 (TT.MM.JJJJ)`. `-version` zeigt zusätzlich
-die Lynx-Basis und den ursprünglichen Port.
+lesen. Erwartet wird `ALynx 2.1 (TT.MM.JJJJ) RC1`. `-version` zeigt zusätzlich
+die Lynx-Basis 2.9.3.
 
     Version ALynx FILE FULL
     ALynx -version
 
 `ALynx` ohne Argumente öffnet auf einer frischen Installation einen eigenen
-Screen im Workbench-Modus und lädt DuckDuckGo. Unter **Settings →
+Screen im Workbench-Modus. Auf 68020+ ist DuckDuckGo Lite voreingestellt,
+auf 68000 und 68010 öffnet sich die lokale Hilfe. Unter **Settings →
 Display Settings** steht **Clone Workbench Mode** an erster Stelle. Das
 Häkchen lässt sich mit **Save Settings** speichern. Wählt man einen Modus
 über **Choose Screen Mode…**, wird das Klonen ausgeschaltet. Ist es aus
 und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
 **Project → Help** öffnet die mitgelieferte Hilfe. Für die Offline-Testseite:
 
-    ALynx -cfg=lynx.cfg -term=window file://localhost/PROGDIR:TestDisplay.html
+    ALynx -cfg=lynx.cfg -term=window TestDisplay.html
 
 1. **Workbench-Fenster.** Im Titel soll `ALynx 2 - TestDisplay.html` stehen.
    Den anderen Link mit den Pfeiltasten anwählen und öffnen. Linkfarbe,
@@ -30,7 +36,8 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
    blättern auf einer längeren Seite.
 
 2. **Menüs und Eingabe.** Unter **Project** die Hilfe und **About…** öffnen.
-   Die erste Zeile im About hat das Format `ALynx 2 (TT.MM.JJJJ), build <Commit>`.
+   Die erste Zeile zeigt `ALynx 2.1 RC1 (TT.MM.JJJJ)`. Den Build unter
+   dem Namen mit `BUILD.txt` vergleichen.
    **Go to URL…** und **Find…** öffnen ihren Dialog auch mit rechter
    Amiga-Taste + **G** bzw. **F**.
    Beide Dialoge sollen knapp unter den Buttons enden. Nach `CyberVision`
@@ -69,12 +76,13 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
    Bedarf weiterhin die Shell-Ansicht (**q**, dann Return oder **y**).
 
 4. **Websuche.** **Navigate → Search…**, den Button **Search** und rechte
-   Amiga-Taste + **E** ausprobieren. DuckDuckGo Lite wird als erste
+   Amiga-Taste + **S** ausprobieren. DuckDuckGo Lite wird als erste
    Suchmaschine mitgeliefert. Sie sendet den Suchtext per POST wie das
    Formular auf der Lite-Seite. Nach `Amiga` suchen, einen Treffer öffnen
    und mit **Back** zur Trefferliste zurückkehren. Unter **Settings →
    Search Settings** auch die weiteren Einträge ausprobieren
 
+   - **amigascne.org** nach `Haujobb` durchsuchen.
    - **Wikipedia (Deutsch)** nach `Amiga` durchsuchen und den Artikel öffnen.
    - **Aminet** nach `AmiSSL` durchsuchen und ein Paket-Readme öffnen.
    - **Amiga Hardware Database** nach `CyberVision` durchsuchen und den
@@ -84,7 +92,7 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
    laden. Mit `-trace` lassen sich die Parserhinweise weiterhin ausgeben.
    **Settings → Save Settings** merkt sich die Auswahl. **Configure in lynx.cfg…**
    erklärt zusätzliche Einträge mit `SEARCH:`. Die Buttons unten stehen
-   von links nach rechts als **Back**, **Find…**, **Reload**,
+   von links nach rechts als **Back**, **Next**, **Find…**, **Reload**, **Home**,
    **Go to URL…** und **Search**. Bei wenig Platz stehen die letzten beiden
    Buttons in der zweiten Zeile.
 
@@ -118,8 +126,8 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
    Shellfenster vergrößern oder verkleinern und **Ctrl+W** drücken.
    Manuell gesetzte `COLS` und `LINES` haben weiterhin Vorrang.
 
-8. **Warnmeldungen.** **Settings → Warning Delay…** steht direkt unter
-   **Search Settings** und zeigt beim ersten Start **500 ms**. Die
+8. **Warnmeldungen.** **Settings → Other Settings → Warning Delay…**
+   zeigt beim ersten Start **500 ms**. Die
    Offline-Seite am ersten und am letzten Bildschirm mit Bild hoch bzw.
    Bild runter über die Seitengrenze hinaus blättern. Beide Meldungen
    sollen gleich kurz stehen bleiben. Danach mit **0** (keine Wartezeit)
@@ -189,6 +197,19 @@ und wurde kein Modus gewählt, verwendet Own Screen PAL High Res (640 × 256).
     Mit **ConClip** lässt sich das Ergebnis in einer Shell mit rechter
     Amiga-Taste + **V** einfügen. **OK** schließt den Requester, ohne das
     Clipboard zu ändern.
+
+14. **Bookmarks.** Mit `ALynx -book` offline starten. Bei einer frischen
+    Installation ohne vorhandene Liste sollen die fünf Suchseiten und
+    „Herzlich Willkommen auf www.a1k.org“ erscheinen. Eine lokale Seite
+    öffnen und mit RAmiga+A speichern. Über RAmiga+V wiederfinden und
+    mit **r** entfernen. Nach einem Neustart dürfen entfernte Einträge
+    nicht wieder erscheinen. Die Datei `DefaultBookmarks.html` bleibt
+    unverändert.
+
+15. **Handbuch.** Unter **Project → Help** beide Handbuchfassungen öffnen.
+    In `ALynx.guide` den Abschnitt Bookmarks und den Index prüfen. Zurück
+    führt über den ersten Knoten hinaus zur Kurzhilfe. Die HTML-Version
+    muss auch ohne Netz in einem Desktop-Browser lesbar sein.
 
 Bei Darstellungsfehlern helfen ein Foto, Amiga-Modell, Kickstart-Version
 und Screen Mode. Bei Netzfehlern helfen Test-URL und genaue Meldung.

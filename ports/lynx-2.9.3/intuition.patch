@@ -434,16 +434,20 @@ index 3f4c92b..c3267ca 100644
  
      {
  	static char *client_keyfile = NULL;
-@@ -3244,7 +3250,7 @@ static int version_fun(char *next_arg GCC_UNUSED)
+@@ -3244,7 +3250,11 @@ static int version_fun(char *next_arg GCC_UNUSED)
      SetLocale();
      SetOutputMode(O_TEXT);
  
 -    HTSprintf0(&result, LY_MSG("%s Version %s (%s)"),
++#ifdef ALYNX_68K_RELEASE
++    HTSprintf0(&result, ALYNX_RELEASE ALYNX_SUFFIX " / %s Version %s (%s)",
++#else
 +    HTSprintf0(&result, LY_MSG("ALynx 2 / %s Version %s (%s)"),
++#endif
  	       LYNX_NAME, LYNX_VERSION,
  	       LYVersionDate());
  
-@@ -4334,7 +4340,13 @@ static BOOL parse_arg(char **argv,
+@@ -4334,7 +4344,13 @@ static BOOL parse_arg(char **argv,
  	    StrAllocCopy(nonoption, arg_name);
  	}
  #endif

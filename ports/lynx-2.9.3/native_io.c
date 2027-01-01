@@ -12,7 +12,7 @@ BOOL __expand_wildcard_args = FALSE;
  * on HTTP transfers. Use clib2's supported slab allocator throughout. */
 unsigned long __slab_max_size = 4096;
 
-const char ALynxVersion[] = "\0$VER: " ALYNX_RELEASE " (" ALYNX_AMIGA_DATE ") Lynx 2.9.3";
+const char ALynxVersion[] = "\0$VER: " ALYNX_RELEASE " (" ALYNX_AMIGA_DATE ")" ALYNX_SUFFIX " Lynx 2.9.3";
 
 int napms(int ms)
 {

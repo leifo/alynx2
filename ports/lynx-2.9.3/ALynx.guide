@@ -1,0 +1,641 @@
+@database ALynx.guide
+@remark $VER: ALynx.guide 2.1 (01.01.2027) RC1
+@remark ALynx 2.1 RC1 - AmigaOS 3, 68k edition
+@index INDEX
+
+@node MAIN "ALynx 2.1 RC1 - User Guide"
+@next WELCOME
+  @{b}ALynx 2.1 RC1@{ub}   Back to the roots. Back on the web.
+
+  @{" 1  Welcome & History" LINK WELCOME}
+  @{" 2  Requirements" LINK NEEDS}
+  @{" 3  Installation & Updating" LINK INSTALL}
+  @{" 4  Getting Started" LINK START}
+  @{" 5  Workbench, Own Screen & Public Screens" LINK DISPLAY}
+  @{" 6  Menus & Keyboard Shortcuts" LINK MENUS}
+  @{" 7  Web Search & Downloads" LINK SEARCH}
+  @{" 8  Local Files, AmigaGuide, AutoDocs & XFD" LINK LOCAL}
+  @{" 9  Configuration & ToolTypes" LINK CONFIG}
+  @{"10  Troubleshooting & Known Limitations" LINK TROUBLE}
+  @{"11  Credits & Licences" LINK CREDITS}
+
+  @{"Bookmarks" LINK BOOKMARKS}   @{"Markdown" LINK MARKDOWN}   @{"Colours" LINK DISPLAY}
+  @{"First offline session" LINK START}   @{"Keypad" LINK KEYS}   @{"Index" LINK INDEX}
+@endnode
+
+@node WELCOME "1. Welcome & History"
+@toc MAIN
+@prev MAIN
+@next NEEDS
+@{b}Remember your first web page?@{ub}
+
+Leif Oppermann first browsed the web on his Amiga using
+Peter Marquardt's ALynx and a network card he had won at a
+demo party. Decades later, Peter still had the sources.
+
+ALynx 2 brings that browser back to the Workbench. You can
+look up a routine in an AutoDoc, read a disk magazine in
+AmigaGuide format or search Aminet for a utility. The same
+keys take you from one link to the next in all three.
+
+This edition pairs Lynx 2.9.3 with a native Intuition interface.
+The first ALynx 2 release used the older Lynx 2.4-FM core.
+
+New to ALynx? Try the @{"offline tour" LINK START}. If you already know
+Lynx, go straight to the @{"Amiga shortcuts" LINK MENUS}.
+@endnode
+
+@node NEEDS "2. Requirements"
+@toc MAIN
+@prev WELCOME
+@next INSTALL
+@{b}For local reading@{ub}
+
+Use AmigaOS 3.0 or later on a 68000 or newer. Fast RAM is
+recommended. The 68k edition needs no hardware FPU.
+For a first WinUAE setup, try 2 MiB Chip RAM and 8 MiB Fast RAM.
+Large documents and HTTPS may need more memory.
+
+You can read local files without a TCP/IP stack or AmiSSL.
+ALynx needs neither ixemul.library nor a special assign.
+
+@{b}For the web@{ub}
+
+Use a stack such as Roadshow providing bsdsocket.library V3
+or later. In WinUAE you can use socket emulation instead.
+HTTPS requires a 68020 or newer and AmiSSL 6.2 with its CA
+certificates. Use the same ALynx executable on all 68k CPUs.
+On a 68000 or 68010 you can still use HTTP and local files.
+ALynx never changes an HTTPS address to HTTP for you.
+Check your Amiga's date and time before connecting.
+
+Optional xfdmaster.library V39+ opens @{"packed documents" LINK XFD}.
+MultiView can read this guide even when ALynx is not running.
+@endnode
+
+@node INSTALL "3. Installation & Updating"
+@toc MAIN
+@prev NEEDS
+@next START
+@{b}Installing a fresh copy@{ub}
+
+1. Create a drawer, for example Work:Internet/ALynx2.
+2. Unpack the distribution ZIP there, keeping all subdrawers.
+3. Check that ALynx, lynx.cfg and lynx_help are together.
+4. Open an AmigaShell and type
+
+     CD Work:Internet/ALynx2
+     ALynx TestDisplay.html
+
+No Installer script or change to S:User-Startup is needed.
+You can move the whole drawer later.
+
+@{b}Updating@{ub}
+
+Unpack into a new drawer. Copy your settings into lynx.cfg.
+If HOME is unset, copy your old lynx_bookmarks.html beside
+ALynx before starting it. If HOME points to a drawer, ALynx
+uses its list directly. Back up your list first.
+
+Both copies share @{"saved preferences" LINK PREFS}. The ZIP contains
+@{"starter bookmarks" LINK BOOKMARKS} and a standalone HTML edition
+of this manual, ALynx-Guide.html.
+@endnode
+
+@node START "4. Getting Started"
+@toc MAIN
+@prev INSTALL
+@next SHELL
+@{b}Your first trip needs no network@{ub}
+
+From the ALynx drawer, type    ALynx TestDisplay.html
+
+1. Click "Open the second local page". You should see
+   "ALynx link target". Click Back, then Next, then Back.
+2. Choose Find, enter CyberVision and press Return.
+3. Press Right Amiga + 1 and resize the Workbench window.
+   Press Right Amiga + 2 to return to your own screen.
+4. Follow a link. Move the pointer to the far left edge of
+   the screen, below the menu bar, and click to go back.
+
+Ready to go online? Choose Go to URL and enter
+http://httpforever.com/ or, on a 68020+ with AmiSSL,
+https://example.com/. Try a @{"web search" LINK SEARCH} next.
+
+Project > Help opens the local quick guide. Project > Quit
+closes ALynx. See also @{"Starting from the Shell" LINK SHELL}.
+@endnode
+
+@node SHELL "Starting from the AmigaShell"
+@toc MAIN
+@prev START
+@next DISPLAY
+@{b}Run these commands from the ALynx drawer@{ub}
+
+  ALynx
+  ALynx -book
+  ALynx https://example.com/
+  ALynx -term=window TestDisplay.html
+  ALynx -term=screen "Work:Docs/My Manual.guide"
+  ALynx -term=screen=YourScreen Test.doc
+  ALynx -term=ansi TestDisplay.html
+
+Replace YourScreen with the name of an open public screen.
+Use quotes around names with spaces. An explicit filename or
+URL takes priority over your homepage.
+
+  ALynx -dump -nolist TestDisplay.html >RAM:page.txt
+  ALynx -version
+
+The first command writes a plain text copy to RAM:. The second
+reports the browser core version. For the ALynx build ID,
+choose Project > About or read BUILD.txt.
+@endnode
+
+@node DISPLAY "5. Workbench, Own Screen & Public Screens"
+@toc MAIN
+@prev SHELL
+@next MENUS
+@{b}Switch displays without leaving the page@{ub}
+
+Right Amiga + 1   Workbench Window
+Right Amiga + 2   Own Screen
+Right Amiga + 3   Public Screen
+
+On a fresh setup, ALynx opens its own screen. To pick a mode,
+go to Settings > Display Settings. Clone Workbench Mode starts
+checked. It uses the Workbench display mode for a separate
+ALynx screen. Choosing a mode yourself turns cloning off.
+
+Only 8-bit Modes includes lower depths. Clear it to list deeper
+modes. With cloning off and no mode chosen, the default is
+PAL High Res (640 x 256).
+
+For a named screen, use Choose Public Screen. While browsing,
+Shift + Left or Right cycles through available public screens.
+Choose Settings > Save Settings to remember your choice.
+
+@{b}Window size and colours@{ub}
+
+Move or resize a window, then Save Settings. Workbench and
+named public screens have separate layouts. Display Settings
+> Reset Window restores the standard size and position.
+
+Settings > Colour Scheme offers ALynx, Dark ANSI and Use WB
+Palette. Try TestMarkdown.md on an eight-colour Own Screen.
+ALynx uses dark red headings and salmon search matches.
+Dark ANSI uses cyan links and an amber selection on black.
+On a shared screen, ALynx leaves the host palette intact.
+@endnode
+
+@node MENUS "6. Menus & Keyboard Shortcuts"
+@toc MAIN
+@prev DISPLAY
+@next KEYS
+@{b}Hold down the right Amiga key and press the letter@{ub}
+
+  Project     O   Open File          Q   Quit
+
+  Navigate    B   Back               N   Next
+              R   Reload             H   Home
+              G   Go to URL          C   Copy Link Address
+              F   Find in Page       S   Search
+
+  Bookmarks   A   Add Bookmark       V   View Bookmarks
+
+  Settings    1   Workbench Window   2   Own Screen
+              3   Public Screen
+
+Next retraces a Back step. Opening a different link starts a
+new path. Reload asks for a fresh copy of the current page.
+
+To reuse a link, select it, press Right Amiga + C, then
+Right Amiga + G. Click Paste in the requester.
+
+@{"Cursor keys and keypad" LINK KEYS}   @{"Bookmarks" LINK BOOKMARKS}   @{"Displays" LINK DISPLAY}
+@endnode
+
+@node KEYS "Moving around a page"
+@toc MAIN
+@prev MENUS
+@next BOOKMARKS
+@{b}Cursor keys@{ub}
+
+Up and Down select links. Right or Return follows a link.
+Left goes back. Space moves down a page. Shift + Up or Down
+moves by a page. Backspace opens the History Page. Finish
+editing a text field before using navigation keys.
+
+Point at a link to see its address in the status bar. Click
+to follow it. Return still opens the keyboard selection.
+Click inside a form field to type, even if it is empty.
+
+@{b}Numeric keypad in Intuition@{ub}
+
+  7  Top          8  Scroll up       9  Page up
+  4  Back                            6  Follow link
+  1  End          2  Scroll down     3  Page down
+
+8 and 2 scroll two lines at a time, like the mouse wheel.
+The keypad enters digits when you are typing in a field.
+
+On an Own Screen, drag the scrollbar at the far right edge.
+At the far left, press between the menu bar and the buttons
+to go Back. Slide away before releasing to cancel.
+@endnode
+
+@node BOOKMARKS "Bookmarks and history"
+@toc MAIN
+@prev KEYS
+@next SEARCH
+@{b}Your first list@{ub}
+
+Open Bookmarks or press Right Amiga + V to see all entries.
+A fresh list contains DuckDuckGo Lite, amigascne.org, German
+Wikipedia, Aminet, the Amiga Hardware Database and a1k.org.
+These are web links. Opening the list itself works offline.
+
+  ALynx -book
+
+This starts on your bookmarks. The menu shows as many titles
+as fit on screen. Select a title to follow it directly.
+
+@{b}Adding and removing bookmarks@{ub}
+
+Press Right Amiga + A. When offered a choice, press D for
+the document or L for the selected link. Confirm the title.
+To remove an entry, select it in View Bookmarks and press r.
+Outside text fields you can also use a to add and v to view.
+Changes take effect immediately without Save Settings.
+
+@{b}Where is the file?@{ub}
+
+ALynx uses lynx_bookmarks.html in the HOME drawer, or in
+PROGDIR: beside ALynx if HOME is empty or unset. The drawer
+must be writable to save changes. On first use ALynx copies
+DefaultBookmarks.html only if your list does not exist.
+Removing an entry keeps it removed on the next launch.
+Changing SEARCH entries later leaves your list untouched.
+
+Press Backspace for the History Page. Back retraces your
+steps, even across the first node of an AmigaGuide.
+@endnode
+
+@node SEARCH "7. Web Search & Downloads"
+@toc MAIN
+@prev BOOKMARKS
+@next SAVE
+@{b}Find a word or find a website?@{ub}
+
+Find in Page (Right Amiga + F) looks through the document
+already on screen. Search (Right Amiga + S) sends your words
+to the service selected in Settings > Search Settings.
+
+Try this to find an Amiga utility.
+
+1. Select Aminet under Search Settings.
+2. Click Search, enter xfdmaster and press Return.
+3. Follow a result. Use Back to return to the list.
+
+The supplied lynx.cfg also offers DuckDuckGo, amigascne.org,
+German Wikipedia and the Amiga Hardware Database. Select
+DuckDuckGo to switch back. Save Settings keeps your choice.
+
+@{"Downloading a file" LINK SAVE}   @{"Adding a search engine" LINK ENGINES}
+@endnode
+
+@node SAVE "Downloading a file"
+@toc MAIN
+@prev SEARCH
+@next LOCAL
+@{b}When a link leads to a file@{ub}
+
+If ALynx offers Download or Cancel, press D to download
+or C to leave the file alone. Then choose a destination.
+
+  Save anywhere on disk...   Pick a drawer and filename.
+  Save to RAM:               Use the supplied quick destination.
+
+When the save succeeds, ALynx returns to the page. Copy any
+files you want to keep out of RAM: before you reboot.
+
+To add another destination, put a line such as this in lynx.cfg
+and restart ALynx.
+
+  DOWNLOADDIR:Work:Downloads/
+
+Create the drawer first. If you use an assign such as Downloads:
+instead, it must exist when you save. An unavailable destination
+produces an error. Choose another drawer to try again.
+@endnode
+
+@node LOCAL "8. Local Files, AmigaGuide, AutoDocs & XFD"
+@toc MAIN
+@prev SAVE
+@next MARKDOWN
+@{b}From the Workbench@{ub}
+
+Start ALynx from the Shell in an Intuition mode. Look for the
+ALynx 2 AppIcon on the Workbench. Double-click it to bring
+the running browser to the front, or drop a file on it.
+
+Drop several files and ALynx opens them in the order supplied
+by Workbench. Press Backspace to revisit one of them.
+
+The AppIcon disappears on Quit. In ANSI mode use a filename
+on the command line instead.
+
+@{b}From the browser@{ub}
+
+Choose Project > Open File. The requester starts in the current
+drawer on first use and remembers your last selection.
+
+@{"Reading guides" LINK GUIDES}   @{"AutoDocs" LINK AUTODOC}   @{"Packed files" LINK XFD}
+@{"Markdown" LINK MARKDOWN}
+@endnode
+
+@node MARKDOWN "Reading Markdown"
+@toc MAIN
+@prev LOCAL
+@next GUIDES
+@{b}Try the supplied examples@{ub}
+
+Open TestMarkdown.md. Follow a link in its contents, then
+use Back. Try a link to another local file. Resize a window
+to see the text reflow. For a longer example open version.md.
+
+ALynx recognises .md and .markdown files and Markdown web
+responses. It displays headings, emphasis, links, lists,
+code and tables. Ordinary .txt files stay plain text.
+@endnode
+
+@node GUIDES "Reading an AmigaGuide"
+@toc MAIN
+@prev MARKDOWN
+@next AUTODOC
+@{b}Try the guide reader on this very file@{ub}
+
+Choose Project > Open File and select ALynx.guide. Follow
+a chapter link. The guide name appears on the left of the
+title bar and the current node title on the right.
+
+ALynx displays one node at a time, starting with MAIN or the
+first available node. A guide can also be recognised by its
+database header. Try TestGuide, which has no .guide suffix.
+
+Back retraces the chapters you visited. From the first one
+it takes you back to the document you were reading before.
+
+For guides that rely on AmigaGuide-specific commands, use
+MultiView. To read this manual independently of the browser,
+start MultiView and select ALynx.guide in its file requester.
+@endnode
+
+@node AUTODOC "Following AutoDoc references"
+@toc MAIN
+@prev GUIDES
+@next XFD
+@{b}Look up a function without losing your place@{ub}
+
+Open Test.doc from the ALynx drawer. It contains two example
+functions. The file starts with TABLE OF CONTENTS.
+
+1. Follow sample.library/Close in the contents.
+2. Find SEE ALSO and select Open().
+3. You should land at the synopsis for sample.library/Open.
+
+ALynx turns references it can resolve in the same document
+into links. In this example, other.library/Open() and Missing()
+remain plain text.
+
+If a real AutoDoc has an unusual layout, use Find in Page
+to look for the function name directly.
+@endnode
+
+@node XFD "Reading packed documents"
+@toc MAIN
+@prev AUTODOC
+@next CONFIG
+@{b}Optional support for classic Amiga data packers@{ub}
+
+Install xfdmaster.library V39 or later in LIBS: before starting
+ALynx. Open a trusted PowerPacker data file just as you would
+open an ordinary document. ALynx unpacks it in memory and
+leaves the file on disk alone.
+
+The reader handles one layer of packing. The input may be up
+to 1 MiB. The unpacked size must be known in advance and may
+not exceed 2 MiB. Rendering the page needs additional memory.
+
+Packed programs, protected data and binary documents are
+outside the scope of the reader. Extract LhA and ZIP archives
+separately before opening the documents inside.
+
+XFD applies to local files. Use only packer modules and
+documents you trust. Ordinary files work without XFD.
+@endnode
+
+@node CONFIG "9. Configuration & ToolTypes"
+@toc MAIN
+@prev XFD
+@next PREFS
+@{b}Choose where to start@{ub}
+
+Settings > Other Settings > Set Homepage changes the Home
+button immediately. Include https:// for a secure web address.
+Choose Settings > Save Settings to keep the change.
+
+With no file or URL on the command line, ALynx opens HOMEPAGE
+from lynx.cfg. The supplied value opens DuckDuckGo Lite.
+Clear it to use STARTFILE, which points to local help.
+On a 68000 or 68010, an HTTPS homepage leads to STARTFILE
+instead. The saved address is preserved for faster CPUs.
+
+For an offline start with the example page, replace the
+HOMEPAGE line in lynx.cfg with
+
+  HOMEPAGE:file://localhost/PROGDIR/TestDisplay.html
+
+This build uses lynx.cfg, menus and @{"Shell options" LINK SHELL}.
+Workbench ToolTypes are not yet supported.
+
+@{"Saved preferences" LINK PREFS}   @{"Search configuration" LINK ENGINES}
+@endnode
+
+@node PREFS "What Save Settings remembers"
+@toc MAIN
+@prev CONFIG
+@next ENGINES
+@{b}Two places to look@{ub}
+
+The active lynx.cfg contains the homepage, available search
+engines and download destinations. Save Settings updates the
+homepage there if you changed it in the requester.
+
+ALynx stores display preferences, the selected search engine,
+the open and download drawers and the warning delay in ENV:
+and ENVARC:. Separate copies of ALynx can share these values.
+
+Settings > Other Settings > Warning Delay sets the display
+time for brief messages in milliseconds. Try 500 for half a
+second. The accepted range is 0 to 5000. Beep on Prompt
+requests a system alert for questions that need an answer.
+Your Amiga Sound preferences control the beep or flash.
+
+Quit before editing lynx.cfg by hand. Keep a backup and
+restart ALynx to read your changes.
+@endnode
+
+@node ENGINES "Adding a search engine"
+@toc MAIN
+@prev PREFS
+@next TROUBLE
+@{b}One SEARCH line per service in lynx.cfg@{ub}
+
+For a GET request, put {query} in the address. Here is a
+template using a fictitious host.
+
+  SEARCH:Example|https://example.org/search?q={query}
+
+For a POST request, put the form data after a second vertical
+bar. The supplied DuckDuckGo entry uses this form.
+
+  SEARCH:DuckDuckGo|https://lite.duckduckgo.com/lite/|q={query}
+
+Use {query} exactly once. ALynx inserts your search words
+and encodes them for the request. Keep each entry on one line.
+
+Restart ALynx, open Settings > Search Settings and choose
+the new name. The menu can list up to 29 engines.
+@endnode
+
+@node TROUBLE "10. Troubleshooting & Known Limitations"
+@toc MAIN
+@prev ENGINES
+@next NETWORK
+@{b}ALynx cannot open the start page@{ub}
+Try ALynx TestDisplay.html from the program drawer. If that
+works, check the @{"homepage" LINK CONFIG} and @{"network" LINK NETWORK}. For missing
+help, check that lynx_help is still next to the executable.
+
+@{b}My public screen is unavailable@{ub}
+ALynx can fall back to a Workbench window. Open the public
+screen, then choose it again in @{"Display Settings" LINK DISPLAY}.
+
+@{b}A page looks incomplete@{ub}
+ALynx reads text and links. Sites that build their content with
+JavaScript may show very little. Characters outside the Amiga
+Latin-1 display set may appear as substitutes. After editing a
+form, widen the window if a field is clipped.
+
+@{"Network and HTTPS" LINK NETWORK}   @{"Reporting a problem" LINK REPORT}
+@endnode
+
+@node NETWORK "Network and HTTPS checks"
+@toc MAIN
+@prev TROUBLE
+@next REPORT
+@{b}No TCP/IP stack running@{ub}
+
+A network request needs bsdsocket.library. Start your stack
+and try the address again. You can keep reading local files.
+For a first offline launch, pass a filename on the command line.
+
+@{b}HTTP works but HTTPS fails@{ub}
+
+Check that AmiSSL 6.2 and its certificates are installed. Set
+the correct system date and time, then try https://example.com/.
+If a certificate check fails, stop and check the address.
+Avoid sensitive logins in this release candidate.
+
+@{b}A mail link opens a requester@{ub}
+
+Choose Copy Address and paste it into your mail program.
+ALynx does not send the message for you.
+@endnode
+
+@node REPORT "Reporting a problem"
+@toc MAIN
+@prev NETWORK
+@next CREDITS
+@{b}Help us reproduce it@{ub}
+
+Choose Project > About and note the ALynx build ID and date.
+The file BUILD.txt also identifies the build.
+
+Please include
+
+  - Amiga model or emulator, CPU, RAM and AmigaOS version
+  - Display choice, resolution and colour depth
+  - TCP/IP stack and AmiSSL version for network problems
+  - Exact steps, expected result and what happened instead
+
+A small local test file is especially useful. Remove personal
+data, passwords and private links before posting an example.
+
+  https://github.com/leifo/alynx2/issues
+@endnode
+
+@node CREDITS "11. Credits & Licences"
+@toc MAIN
+@prev REPORT
+@next LICENCES
+@{b}ALynx 2@{ub}
+Revived and updated by Leif Oppermann.
+
+@{b}Browser core@{ub}
+Lynx 2.9.3 (26.05.2026) by Thomas E. Dickey and the
+lynx-dev community.
+
+@{b}The Amiga port@{ub}
+Peter Marquardt's ALynx 1.33 (03.02.1996) was based on
+Lynx 2.4-FM (30.01.1996), developed by Foteos Macrides
+and Lynx contributors.
+
+@{b}Original Lynx@{ub}
+Lou Montulli, Michael Grobe and Charles Rezac at the
+University of Kansas.
+
+@{"Licences and source" LINK LICENCES}   @{"Index" LINK INDEX}
+@endnode
+
+@node LICENCES "Licences and source"
+@toc MAIN
+@prev CREDITS
+@next INDEX
+@{b}Distribution notices@{ub}
+
+Lynx is distributed under the GNU General Public License,
+version 2. Read Lynx-COPYHEADER together with Lynx-COPYING
+for the upstream notices and exceptions.
+
+The ALynx distribution also includes COPYING, LICENSES.md,
+LICENSE-CURSES.md, MD4C-LICENSE.txt and WWW-Copyright.txt.
+Keep these notices with the program. Individual components
+retain their own terms.
+
+@{b}Source and build information@{ub}
+
+  https://github.com/leifo/alynx2
+
+Use the commit in BUILD.txt to identify the matching sources.
+The build instructions for this edition are in the repository
+under ports/lynx-2.9.3.
+@endnode
+
+@node INDEX "Index"
+@toc MAIN
+@prev LICENCES
+  @{"AmiSSL" LINK NETWORK}        @{"AmigaGuide" LINK GUIDES}    @{"AppIcon" LINK LOCAL}
+  @{"AutoDocs" LINK AUTODOC}      @{"Back" LINK KEYS}          @{"Bookmarks" LINK BOOKMARKS}
+  @{"Clipboard" LINK MENUS}     @{"Configuration" LINK CONFIG} @{"Credits" LINK CREDITS}
+  @{"Downloads" LINK SAVE}     @{"Find in Page" LINK SEARCH}  @{"History" LINK BOOKMARKS}
+  @{"Homepage" LINK CONFIG}      @{"Installation" LINK INSTALL}  @{"Keypad" LINK KEYS}
+  @{"Markdown" LINK MARKDOWN}   @{"Colours" LINK DISPLAY}       @{"Mouse" LINK KEYS}
+  @{"Licences" LINK LICENCES}      @{"Menus" LINK MENUS}         @{"Offline use" LINK START}
+  @{"Open File" LINK LOCAL}     @{"Own Screen" LINK DISPLAY}    @{"Public Screen" LINK DISPLAY}
+  @{"Report a bug" LINK REPORT}  @{"Requirements" LINK NEEDS}  @{"Save Settings" LINK PREFS}
+  @{"Search" LINK SEARCH}        @{"Search engines" LINK ENGINES} @{"Shell" LINK SHELL}
+  @{"ToolTypes" LINK CONFIG}     @{"Updating" LINK INSTALL}      @{"Warning Delay" LINK PREFS}
+  @{"Workbench" LINK DISPLAY}     @{"XFD" LINK XFD}           @{"Contents" LINK MAIN}
+@endnode

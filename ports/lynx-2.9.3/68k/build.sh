@@ -101,12 +101,12 @@ fi
 make -j"$jobs" -f Makefile.gcc -f - CPU="$cpu" C="$ui" BUILD="$WORK/ui" \
     BUILD_COMMIT="$commit" BUILD_DATE="$date" \
     BUILD_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo unknown)" \
-    CPPFLAGS="-DALYNX_DOC_STYLES $bench_cpp -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" \
+    CPPFLAGS="-DALYNX_68K_RELEASE -DALYNX_DOC_STYLES $bench_cpp -I$PORT -I$ROOT/src_curses -I$ROOT/gcc -I$ROOT/src_alynx/src -I$WORK/ui/include -include $PORT/native_compat.h" \
     CFLAGS="$flags -std=gnu89 -fcommon -Os -fno-strict-aliasing -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types" \
     "$WORK/ui/libcurses-alynx.a" "$WORK/ui/amms-disabled.o" "$WORK/ui/browser/LYWebSearch.o" <<'EOF'
 $(BUILD)/amms-disabled.o $(BUILD)/browser/LYWebSearch.o: private override CFLAGS += -flto
 EOF
-m68k-amigaos-gcc $flags -Os -I"$WORK/ui/include" -Igcc -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
+m68k-amigaos-gcc $flags -Os -I"$WORK/ui/include" -Igcc -DALYNX_68K_RELEASE -c "$PORT/native_io.c" -o "$WORK/ui/native_io.o"
 m68k-amigaos-gcc $flags -Os -Wall -c "$PORT/native_network.c" -o "$WORK/ui/native_network.o"
 m68k-amigaos-gcc $flags -Os -flto -Wall -I"$WORK/xfd_Developer/Include/C" -c "$PORT/native_xfd.c" -o "$WORK/ui/native_xfd.o"
 for unit in md4c md4c-html entity; do
@@ -123,7 +123,7 @@ CC=m68k-amigaos-gcc CPPFLAGS="-I$WORK/include -I$ROOT/src_curses" CFLAGS="$flags
  --with-cfg-file=/PROGDIR/lynx.cfg --disable-scrollbar --disable-prettysrc \
  --without-ssl --without-gnutls --disable-ipv6 --without-zlib --without-bzlib \
  --without-brotli --disable-sessions --disable-dired --disable-news >configure.out 2>&1 || { tail -30 configure.out; exit 1; }
-sed -i "/^CPPFLAGS[[:space:]]*=/s|$| -I$AMISSL_SDK/include -DALYNX_AMISSL -DUSE_OPENSSL_INCL -DUSE_SSL -I$PORT|" makefile
+sed -i "/^CPPFLAGS[[:space:]]*=/s|$| -I$AMISSL_SDK/include -DALYNX_68K_RELEASE -DALYNX_AMISSL -DUSE_OPENSSL_INCL -DUSE_SSL -I$PORT|" makefile
 
 # Cross configure discovers executables on the build host. Never treat
 # them as Amiga volumes or advertise external decompressors over HTTP.
@@ -159,18 +159,25 @@ make -j"$jobs"
 pkg="$work/ALynx"
 mkdir -p "$pkg/lynx_help"
 m68k-amigaos-strip lynx -o "$pkg/ALynx"
-cp "$PORT/lynx.cfg" "$PORT/START-HERE.txt" "$PORT/tests/"* "$pkg/"
-cp "$ROOT/COPYING" "$ROOT/LICENSE-CURSES.md" "$ROOT/LICENSES.md" "$ROOT/version.md" "$pkg/"
+cp "$PORT/DefaultBookmarks.html" "$PORT/lynx.cfg" "$PORT/START-HERE.txt" "$PORT/tests/"* "$pkg/"
+cp "$PORT/ALynx.guide" "$pkg/"
+python3 "$PORT/68k/guide_html.py" "$pkg/ALynx.guide" "$pkg/ALynx-Guide.html"
+cp "$ROOT/COPYING" "$ROOT/LICENSE-CURSES.md" "$ROOT/version.md" "$pkg/"
+sed -e 's|src_alynx/distr/ALynx/about_lynx/COPYHEADER|Lynx-COPYHEADER|' \
+    -e 's|src_alynx/WWW/Copyright.txt|WWW-Copyright.txt|' "$ROOT/LICENSES.md" > "$pkg/LICENSES.md"
 cp "$WORK/md4c-0.6.0/LICENSE.md" "$pkg/MD4C-LICENSE.txt"
-cp "$PORT/README.md" "$pkg/Lynx-2.9.3.md"
+sed -E "s|\]\(([[:alnum:]/._-]+\.md(#[[:alnum:]_-]+)?)\)|](https://github.com/leifo/alynx2/blob/$commit/ports/lynx-2.9.3/\1)|g" \
+    "$PORT/README.md" > "$pkg/Lynx-2.9.3.md"
 cp "$ROOT/src_alynx/WWW/Copyright.txt" "$pkg/WWW-Copyright.txt"
 cp "$WORK/lynx2.9.3/COPYING" "$pkg/Lynx-COPYING"
 cp "$WORK/lynx2.9.3/COPYHEADER" "$pkg/Lynx-COPYHEADER"
 cp -R "$WORK/lynx2.9.3/lynx_help/"*.html "$WORK/lynx2.9.3/lynx_help/keystrokes" "$pkg/lynx_help/"
-sed 's/Lynx 2.5 User Guide/Lynx 2.9.3 User Guide/' "$ROOT/src_alynx/distr/ALynx/lynx_help/alynx_help.html" > "$pkg/lynx_help/alynx_help.html"
+sed -e 's/Lynx 2.5 User Guide/Lynx 2.9.3 User Guide/' \
+    -e "/^<h1>/r $PORT/68k/help.html" \
+    "$ROOT/src_alynx/distr/ALynx/lynx_help/alynx_help.html" > "$pkg/lynx_help/alynx_help.html"
 printf 'Build %s (%s)\nhttps://github.com/leifo/alynx2/tree/%s\n' "$commit" "$date" "$commit" > "$pkg/BUILD.txt"
 
-printf 'CPU %s, %s, 16 KiB file reads\n' "$cpu" "$arithmetic" >> "$pkg/BUILD.txt"
+printf 'ALynx 2.1 RC1, Lynx 2.9.3\nCPU %s, %s, 16 KiB file reads\n' "$cpu" "$arithmetic" >> "$pkg/BUILD.txt"
 printf '%s\n' "$(m68k-amigaos-gcc --version | head -1)" \
     "$flags -Os, selective LTO" \
     "HTML GridText UCAux SGML HTChunk: -O2 without LTO" >> "$pkg/BUILD.txt"

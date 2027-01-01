@@ -2389,7 +2389,11 @@ void NativeSearchHelp(void)
 void NativeAbout(void)
 {
     requester("About " ALYNX_DISPLAY_NAME,
+#ifdef ALYNX_68K_RELEASE
+        ALYNX_RELEASE ALYNX_SUFFIX " (" ALYNX_AMIGA_DATE ")\n"
+#else
         ALYNX_DISPLAY_NAME " (" ALYNX_AMIGA_DATE ")\n"
+#endif
         "Back to the roots. Back on the web.\n\n"
 #ifdef ALYNX_293
 #ifdef __mc68060__

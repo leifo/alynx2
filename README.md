@@ -11,6 +11,19 @@ uses bsdsocket.library. The same executable enables HTTPS automatically
 on a 68020 or newer with AmiSSL 6.2. On a 68000 or 68010 the default
 HTTPS homepage gives way to local help. Fast RAM is recommended.
 
+## ALynx 2.1 RC1 for 68k
+
+Unpack into a new drawer. From AmigaShell, run `ALynx ALynx.guide` for
+the [user manual](ports/lynx-2.9.3/ALynx.guide) or `ALynx -book` for
+the bookmark list. Both work offline. The ZIP also includes the manual
+as a self-contained HTML page and a [quick start](ports/lynx-2.9.3/START-HERE.txt).
+
+The Bookmarks menu lists saved pages. Use RAmiga+A to add a document
+or link and RAmiga+V to view the list. A fresh install starts with the
+five search sites and a1k.org. ALynx keeps an existing list in HOME
+or, if HOME is unset, in PROGDIR:. When upgrading without HOME, copy
+your old `lynx_bookmarks.html` into the new drawer before first launch.
+
 ## Distribution profiles
 
 | Program | Target | Compiler | Local file buffer |
@@ -86,7 +99,7 @@ HTML and character tables from Lynx 2.5 (02.05.1996).
 
 ## Credits and licenses
 
-ALynx 2 was revived and modernised by Leif Oppermann.
+ALynx 2 was revived and updated by Leif Oppermann.
 
 - **Lynx 2.9.3** (26.05.2026) by Thomas E. Dickey and the lynx-dev community.
 - **ALynx 1.33** (03.02.1996), Peter Marquardt's Amiga port of **Lynx 2.4-FM**

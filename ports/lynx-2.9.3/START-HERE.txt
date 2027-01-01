@@ -1,9 +1,36 @@
-ALynx 2 - Lynx 2.9.3 Intuition test for AmigaOS 3 / WinUAE
-==========================================================
+ALynx 2.1 RC1 for AmigaOS 3 - 68k edition
+==========================================
 
-Unpack into a NEW drawer. Keep ALynx, lynx.cfg and lynx_help together.
-Do not replace an older installation. This is a separate test build.
-Check BUILD.txt for the CPU target. The 68060 build requires a 68060.
+Unpack the complete ZIP into a new writable drawer. Keep the subdrawers.
+From AmigaShell, CD to that drawer. No installer is needed.
+
+  ALynx ALynx.guide        Read the manual offline, also in MultiView
+  ALynx -book              Open your bookmarks without going online
+  ALynx                    Open your homepage
+  Version ALynx FILE FULL  Check the Amiga version string
+
+ALynx-Guide.html is the same manual for a desktop browser. Project > Help
+opens the short reference. See version.md for changes since ALynx 2.0
+and BUILD.txt for the exact revision.
+
+Updating from an older version
+------------------------------
+Back up lynx.cfg and lynx_bookmarks.html first. Transfer your custom
+settings into the new lynx.cfg. If HOME is unset, copy your old list
+beside ALynx before starting it. If HOME is set, its list takes priority.
+Settings in ENV: and ENVARC: can be shared across installations.
+
+On first use ALynx copies DefaultBookmarks.html only if your standard
+list is missing. Open Bookmarks or press Right Amiga + V to see all
+five search sites and a1k.org on a fresh install. An existing list,
+even an empty one, stays yours. To add one of the supplied links, open
+DefaultBookmarks.html, highlight the link and press Right Amiga + A.
+Choose L and confirm the title. Remove an entry with r in View Bookmarks.
+Changes are saved immediately. Search configuration is independent.
+
+Requirements
+------------
+The same executable runs on a 68000 or later. No FPU is needed.
 Use AmigaOS 3.0+ and Fast RAM. For WinUAE start with 2 MiB Chip
 and 8 MiB Fast RAM. Start the local tests with UAE socket emulation
 disabled and no TCP/IP stack running. For online use enable emulation
@@ -12,7 +39,10 @@ a 68020 or newer and AmiSSL 6.2 with certificates. Use the same binary
 for both tests. There is no CPU switch to configure.
 No ixemul, terminfo database or extra ALynx assigns are required.
 
-From AmigaShell, CD to the unpacked drawer. First test local files.
+Checking the release candidate
+------------------------------
+Start with local files. Confirm that a second launch with -book keeps
+your changes without adding duplicate entries.
 
   ALynx -version
   ALynx -term=window TestDisplay.html
@@ -133,6 +163,6 @@ To start offline on all CPUs, set a local homepage in lynx.cfg, for example
 
 Settings > Save Settings can change the active cfg and
 the shared ALynx preferences in ENV: / ENVARC:. Back up custom settings
-before testing persistence. Avoid sensitive logins in this test build.
+before testing persistence. Avoid sensitive logins in this release candidate.
 Please report the build id from About, AmigaOS version, RAM, display
 mode, exact command or URL and the last working step.
