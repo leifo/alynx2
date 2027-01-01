@@ -66,3 +66,10 @@ with an AROS ROM. The PPC checks emulated PPC and 68k code with OS calls
 and the EClock simulated. Only measurements from real hardware should be
 used to choose the faster profile. The kit is private. Keep the fixture
 files and the SDKs out of this repository.
+
+## WarpOS locale regression
+
+With STORM set as for the GCC control and the WarpOS test dependencies
+installed, run `bash "$P/vbcc/check_locale.sh" "$B/vbppc"`. It uses
+VBPPC and its own link map. The regular PPC CI job runs the same check
+on the GCC browser. See [the test](../warpos/tests/check_locale.py).

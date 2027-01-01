@@ -15,7 +15,7 @@ echo "Build directory: $work"
 tools=$(realpath "${STORM:?}/warpos16")
 bash "$here/compile.sh" browser "$work/browser"
 cd "$work/browser"
-cp "$here"/tests/{check.sh,check_paint.py,emu.py,dump.py,nettest.py,startup.py} .
+cp "$here"/tests/{check.sh,check_paint.py,check_locale.py,emu.py,dump.py,nettest.py,startup.py} .
 cp "$tools/alynx/load.py" "$tools/tests/ehf.py" .
 pkg=ALynx-WOS
 mkdir -p "$pkg/Notices"

@@ -81,3 +81,18 @@ documents the previous two-program build and its older test logs.
     8dfc9510f01e52cc020a5a86a86a52090ff94fe2484f70113f8b813819d78bc9  m68k-amigaos-gcc-16.2-rc29-x86_64-linux.tar.xz
 
 See the Notices directory in the generated ZIP for license texts. Review third-party runtime redistribution terms before distributing executables.
+
+### Decimal comma regression
+
+The WarpOS check runs TestMarkdown.md with simulated decimal point and
+decimal comma OS preferences. Only the OS locale calls are simulated.
+The linked C library and Lynx startup run unchanged. After startup the
+test checks the runtime decimal point before calling Lynx user_message
+with the first-page status format `-more- %.67s`. It captures the text
+sent to statusline for short, exact and overlong URLs. The ordinary dump
+path alone does not display that status line.
+
+The pre-fix GCC browser passed the point case and failed the comma case
+at the runtime check. Both the fixed GCC browser and the vbcc PPC
+benchmark passed both cases. This catches the regression before invoking
+the formatter with an incompatible numeric locale.
