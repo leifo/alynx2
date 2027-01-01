@@ -14,8 +14,17 @@ static struct { const char *file; ULONG bytes, crc; } fixtures[] = {
 const char *benchFile(int i) {return fixtures[i].file;}
 ULONG benchCrc(int i) {return fixtures[i].crc;}
 ULONG benchLength(int i) {return fixtures[i].bytes;}
-ULONG benchCpu(void) {return SysBase->AttnFlags;}
-ULONG benchOS(void) {return SysBase->LibNode.lib_Version;}
+#if defined(__SASC) && !defined(__PPC__)
+/* The classic SAS/C proto header may omit SysBase. On AmigaOS 68k
+ * address 4 holds the ExecBase pointer, independent of the C startup. */
+#include <exec/execbase.h>
+#define BENCH_EXEC_BASE (*(struct ExecBase * volatile *)4UL)
+#else
+#define BENCH_EXEC_BASE SysBase
+#endif
+ULONG benchCpu(void) {return BENCH_EXEC_BASE->AttnFlags;}
+ULONG benchOS(void) {return BENCH_EXEC_BASE->LibNode.lib_Version;}
+#undef BENCH_EXEC_BASE
 ULONG benchBatches(void) {
 #ifdef __PPC__
  return batches;
