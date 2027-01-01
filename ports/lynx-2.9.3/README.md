@@ -85,9 +85,11 @@ Use **Settings > Save Settings** to remember it across launches
 - **Use WB Palette** uses the host screen's pens. On Own Screen it samples
   the Workbench colours when opened or selected. Reselect it after
   changing Workbench preferences.
-- **NComm ANSI** uses a black background, white text, cyan links,
-  yellow selection, turquoise headings and magenta Find matches on an
-  eight-colour Own Screen. On shared screens it uses available pens.
+- **Dark ANSI** keeps the black background, white text and cyan links
+  of NComm ANSI. On an eight-colour Own Screen it uses amber for the
+  selection, teal for headings and Find matches, slate for code and
+  dark brown for quotations. ASL drawers use teal or steel blue on black.
+  A saved NComm ANSI preference selects Dark ANSI and is updated on save.
 - **ALynx** is the default. It combines the grey background and soft
   highlights of [MagicWB 2.1p](https://aminet.net/package/util/wb/MagicWB21p)
   with dark red headings. The eight-colour Own Screen uses blue links,

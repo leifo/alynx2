@@ -1,6 +1,6 @@
 /* Included by native_ui.c. Never reprogram a shared screen. */
 #define COLOUR_PREFS_NAME "ALynxColourScheme"
-static const char *const scheme_names[COLOUR_SCHEME_COUNT] = {"Workbench", "NComm ANSI", "ALynx"};
+static const char *const scheme_names[COLOUR_SCHEME_COUNT] = {"Workbench", "Dark ANSI", "ALynx"};
 
 /* MagicWB 2.1p ClickForColors with ALynx dark red in the spare relief
  * slot. Keep the system roles in pens 0-3 for four-colour screens. */
@@ -12,15 +12,15 @@ static const ULONG alynx_rgb[8] = {
     0x959595, 0x000000, 0xffffff, 0x3b67a2,
     0x660000, 0xafafaf, 0xaa907c, 0xffa997
 };
-/* The first four pens also work on shallow own screens. The rest add
- * the bright ANSI accents without changing the GadTools pen roles. */
-enum NCommPen {
-    NCOMM_BLACK, NCOMM_WHITE, NCOMM_FRAME, NCOMM_BLUE,
-    NCOMM_CYAN, NCOMM_YELLOW, NCOMM_TURQUOISE, NCOMM_MAGENTA
+/* ASL can draw drawers with pen 2 (AROS) or the highlight pen (3).
+ * Keep both readable on black and reserve 6/7 for dark surfaces. */
+enum DarkPen {
+    DARK_BLACK, DARK_WHITE, DARK_TEAL, DARK_STEEL,
+    DARK_CYAN, DARK_AMBER, DARK_SLATE, DARK_UMBER
 };
-static const ULONG ncomm_rgb[8] = {
-    0x000000, 0xffffff, 0x5577aa, 0x002244,
-    0x00bbff, 0xdddd00, 0x44bbaa, 0xff77dd
+static const ULONG dark_rgb[8] = {
+    0x000000, 0xffffff, 0x559999, 0x557799,
+    0x00bbff, 0xddaa55, 0x394554, 0x44332e
 };
 
 static void read_scheme(void)
@@ -35,6 +35,10 @@ static void read_scheme(void)
     /* Old MagicWB preferences select the new default. Save as ALynx. */
     if (!stricmp(name, "MagicWB"))
         return;
+    if (!stricmp(name, "NComm ANSI")) {
+        scheme = SCHEME_DARK_ANSI;
+        return;
+    }
     for (i = 0; i < COLOUR_SCHEME_COUNT; ++i)
         if (!stricmp(name, scheme_names[i]))
             scheme = (enum ColourScheme)i;
@@ -63,8 +67,8 @@ static void own_palette(struct NativeDisplay *view, int opening)
     memcpy(table + 1, view->initial_rgb, count * 3 * sizeof(ULONG));
     if (scheme == SCHEME_ALYNX)
         rgb = alynx_rgb;
-    else if (scheme == SCHEME_NCOMM_ANSI)
-        rgb = ncomm_rgb;
+    else if (scheme == SCHEME_DARK_ANSI)
+        rgb = dark_rgb;
     if (rgb) {
         for (i = 0; i < 3 * count; ++i)
             table[1+i] = component(rgb[i/3], i%3);
@@ -104,7 +108,7 @@ static UWORD theme_pen(struct NativeDisplay *view, unsigned index,
             return fallback;
         pen = index;
     } else {
-        rgb = scheme == SCHEME_NCOMM_ANSI ? ncomm_rgb[index] : alynx_rgb[index];
+        rgb = scheme == SCHEME_DARK_ANSI ? dark_rgb[index] : alynx_rgb[index];
         pen = FindColor(map, component(rgb, 0), component(rgb, 1),
                         component(rgb, 2), -1);
         if (pen < 0 || pen >= map->Count)
@@ -169,19 +173,22 @@ static void configure_colours(struct NativeDisplay *view, int opening)
             doc->match_fg = fg;
             doc->match_bg = salmon;
         }
-    } else if (scheme == SCHEME_NCOMM_ANSI) {
-        view->link_pen = theme_pen(view, NCOMM_CYAN, bg, 45,
-            view->type == NATIVE_OWN_SCREEN ? NCOMM_FRAME : view->link_pen);
-        doc->heading = theme_pen(view, NCOMM_TURQUOISE, bg, 45, fg);
+    } else if (scheme == SCHEME_DARK_ANSI) {
+        view->link_pen = theme_pen(view, DARK_CYAN, bg, 45,
+            view->type == NATIVE_OWN_SCREEN ? DARK_STEEL : view->link_pen);
+        doc->heading = theme_pen(view, DARK_TEAL, bg, 45, fg);
         if (view->type == NATIVE_OWN_SCREEN) {
-            view->select_pen = theme_pen(view, NCOMM_YELLOW, bg, 55, fg);
+            UWORD slate = theme_pen(view, DARK_SLATE, fg, 65, DARK_STEEL);
+            view->select_pen = theme_pen(view, DARK_AMBER, bg, 55, fg);
             view->select_text_pen = bg;
-            view->edit_pen = NCOMM_BLUE;
+            view->edit_pen = slate;
             view->edit_text_pen = fg;
-            doc->inline_bg = doc->pre_bg = doc->quote_bg = NCOMM_BLUE;
-            doc->match_bg = theme_pen(view, NCOMM_MAGENTA, bg, 55, fg);
+            doc->inline_bg = doc->pre_bg = slate;
+            doc->quote_bg = theme_pen(view, DARK_UMBER, fg, 65, slate);
+            doc->match_bg = theme_pen(view, DARK_TEAL, bg, 55, DARK_STEEL);
             doc->match_fg = bg;
-            doc->field_bg = NCOMM_BLUE;
+            doc->field_bg = slate;
+            doc->focus_bg = view->select_pen;
         }
     } else if (view->type == NATIVE_OWN_SCREEN && info->dri_Depth >= 3 &&
                pen_contrast(view, 4, view->select_pen) >= 35) {
@@ -191,7 +198,7 @@ static void configure_colours(struct NativeDisplay *view, int opening)
        ordinary link colours instead. Never allocate or change host pens. */
     doc->hover_fg = view->link_pen;
     doc->hover_bg = shine;
-    if (scheme == SCHEME_NCOMM_ANSI || shine == view->select_pen ||
+    if (scheme == SCHEME_DARK_ANSI || shine == view->select_pen ||
         pen_contrast(view, shine, bg) < 25 ||
         pen_contrast(view, view->link_pen, shine) < 50) {
         doc->hover_fg = bg;
@@ -205,10 +212,10 @@ static void configure_colours(struct NativeDisplay *view, int opening)
     doc->info_fg = view->select_text_pen;
     doc->info_bg = view->select_pen;
     view->own_scroll_pen = view->select_pen != bg ? view->select_pen : fg;
-    if (scheme == SCHEME_NCOMM_ANSI && view->type == NATIVE_OWN_SCREEN) {
-        doc->info_bg = NCOMM_BLUE;
+    if (scheme == SCHEME_DARK_ANSI && view->type == NATIVE_OWN_SCREEN) {
+        doc->info_bg = doc->field_bg;
         doc->info_fg = fg;
         doc->prompt_bg = view->select_pen;
-        view->own_scroll_pen = NCOMM_FRAME;
+        view->own_scroll_pen = DARK_STEEL;
     }
 }

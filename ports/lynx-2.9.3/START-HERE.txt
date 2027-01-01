@@ -97,12 +97,13 @@ Check the screen name and Settings checkmark to distinguish the two.
     Try version.md as a longer example. No network is needed for either.
 
 11. Settings > Colour Scheme
-    Try Use WB Palette, NComm ANSI and ALynx on TestMarkdown.md
+    Try Use WB Palette, Dark ANSI and ALynx on TestMarkdown.md
     without leaving the page. In ALynx, check dark red headings, grey
     code blocks, beige quotations and salmon Find matches. Selected
-    links should be white on blue. In NComm ANSI, look for a black
-    background, white body text, cyan links and a yellow selection
-    on an eight-colour Own Screen.
+    links should be white on blue. In Dark ANSI on an eight-colour Own Screen,
+    check the amber selection, cyan links, slate code and dark brown
+    quotations. Find "text" to see teal matches. Open Project >
+    Open File and check that drawers are readable on black.
     Check the tick moves with the active scheme. Try a Workbench window
     and a Public Screen. The host palette must stay unchanged.
     Save Settings and restart to verify the choice. ALynx is the default.

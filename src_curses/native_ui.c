@@ -180,7 +180,7 @@ static struct Menu *create_browser_menu(int own)
                               own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW)};
 #ifdef ALYNX_DOC_STYLES
     {
-        static const char *const labels[] = {"Use WB Palette", "NComm ANSI", "ALynx"};
+        static const char *const labels[] = {"Use WB Palette", "Dark ANSI", "ALynx"};
         *next++ = (struct NewMenu){NM_ITEM, "Colour Scheme", NULL, 0, 0, NULL};
         for (i = 0; i < COLOUR_SCHEME_COUNT; ++i)
             *next++ = (struct NewMenu){NM_SUB, (STRPTR)labels[i], NULL,

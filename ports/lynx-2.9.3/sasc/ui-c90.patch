@@ -43,7 +43,7 @@
 +                   own ? NM_ITEMDISABLED : 0, 0, ACTION(NATIVE_RESET_WINDOW));
  #ifdef ALYNX_DOC_STYLES
      {
-         static const char *const labels[] = {"Use WB Palette", "NComm ANSI", "ALynx"};
+         static const char *const labels[] = {"Use WB Palette", "Dark ANSI", "ALynx"};
 -        *next++ = (struct NewMenu){NM_ITEM, "Colour Scheme", NULL, 0, 0, NULL};
 +        set_menu_entry(next++, NM_ITEM, (STRPTR)"Colour Scheme", 0, 0, NULL);
          for (i = 0; i < COLOUR_SCHEME_COUNT; ++i)
