@@ -11,7 +11,7 @@ hook('_getenv',lambda:0)
 hook('_time',lambda:1400000000)
 hook('_Delay',lambda:0)
 hook('_SetSignal',lambda:0)
-hook('_setlocale',lambda:buf('C'))
+assert '_setlocale' not in sym  # See patch.py: printf needs the C locale.
 task=alloc(512);wr(task+8,b'\x0d')
 hook('_FindTask',lambda:task)
 files={x.name.lower():x.read_bytes() for x in pathlib.Path('ALynxSC12').iterdir() if x.is_file()}
