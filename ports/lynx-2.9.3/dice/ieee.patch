@@ -1,0 +1,36 @@
+--- a/src/dc1/asmflt.c
++++ b/src/dc1/asmflt.c
+@@ -407,13 +407,26 @@
+ Stor *s;
+ int32_t *ary;
+ {
+-    ary[0] = 0;
+-    ary[1] = 0;
+-    ary[2] = 0;
+-    ary[3] = 0;
+-    TmpBuf[0] = 0;      /* prevent unused var warning */
+-    dbprintf(("asm_fltconst: not implemented\n"));
+-    Assert(0);
++    /* The target consumes IEEE words in high-to-low order. */
++    uint64_t bits;
++    double d;
++    float f;
++    if (s->st_FltLen >= sizeof(TmpBuf) || FFPOpt ||
++        (s->st_Size != 4 && s->st_Size != 8)) {
++        Assert(0);
++        exit(20);
++    }
++    memcpy(TmpBuf, s->st_FltConst, s->st_FltLen);
++    TmpBuf[s->st_FltLen] = 0;
++    if (s->st_Size == 4) {
++        f = strtof(TmpBuf, NULL);
++        memcpy(ary, &f, 4);
++    } else {
++        d = strtod(TmpBuf, NULL);
++        memcpy(&bits, &d, 8);
++        ary[0] = (uint32_t)(bits >> 32);
++        ary[1] = (uint32_t)bits;
++    }
+ }
+ 
+ #endif

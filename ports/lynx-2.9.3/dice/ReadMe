@@ -1,0 +1,88 @@
+ALynxLocal 2.0   |   DICE-nx 3.20.0   |   68000   |   Offline
+=============================================================
+
+WinUAE
+------
+ZIP unter Windows entpacken. Den Ordner ALynxDICE als beschreibbares
+Laufwerk einbinden, z.B. mit dem Volume-Namen ALXD. Anschliessend mit
+einer normalen AmigaOS-3.x-Workbench starten. Fuer den Test empfehlen
+sich 68000, 2 MiB Chip und 8 MiB Fast RAM. Das ist die Testkonfiguration.
+Die ueblichen AmigaOS-Mathematikbibliotheken muessen verfuegbar sein.
+Kein FPU-, Netzwerk-, AmiSSL-, XFD- oder Compiler-Setup erforderlich.
+
+In der AmigaShell nacheinander ausfuehren
+
+    CD ALXD:
+    Execute CheckDumps
+    Execute Quick
+    Execute RunAll
+    Execute BigHTML
+    Execute RunLocal
+
+Bei einem anderen Laufwerksnamen in den entpackten Ordner wechseln.
+Die fuenf Skripte lassen sich auch ueber ihre Icons mit C:IconX starten.
+
+CheckDumps   Testet nur ALynxLocal. Erwartetes Ergebnis ist
+             "DICE-nx passed 4/4." Die vier Ausgaben stehen danach
+             unter Results/DICE-*.txt.
+Quick        Je ein Warmlauf und eine Messung pro Programm und Datei.
+             Ergebnisse stehen in Results/Quick.csv.
+RunAll       Je ein Warmlauf und fuenf Messungen. Schnellsten und
+             langsamsten Wert streichen, Mittel der drei uebrigen
+             Werte anzeigen. Die 40 Rohwerte stehen in Results/RunAll.csv.
+BigHTML      Optionaler Langtest mit dem Lynx Users Guide (211546 Bytes).
+             Je ein Durchlauf ohne Warmlauf, zuerst GCC und dann DICE.
+             Die beiden grossen Dumps werden komplett verglichen.
+             Ergebnis in Results/BigHTML.csv. Auf einem 68000 in
+             Originalgeschwindigkeit kann das mehrere Minuten dauern.
+RunLocal     Oeffnet TestDisplay.html auf einem eigenen Intuition-Screen.
+             Dem ersten Link folgen, Back testen und mit Q beenden.
+
+Weitere Aufrufe aus dem Programmordner
+
+    Stack 262144
+    ALynxLocal -term=screen PROGDIR:Tests/TestMarkdown.md
+    ALynxLocal -dump -nolist PROGDIR:Tests/TestDisplay.html
+    ALynxLocal -dump -nolist PROGDIR:Tests/TestMarkdown.md
+    ALynxLocal -dump PROGDIR:Tests/Test.doc
+    ALynxLocal -dump PROGDIR:Tests/TestGuide
+    ALynxLocal -dump file://localhost/PROGDIR/Tests/TestGuide?node=chapter
+
+Referenz und Messung
+--------------------
+ALynxLocal ist der DICE-Browser, ALocalGCC das Vergleichsprogramm
+(GCC 16.2.1b, clib2, -Os, 68000). Beide beruhen auf den gleichen
+167 Modulen des lokalen IEEE-Profils. Die vier Textdateien in Reference/
+stammen vom GCC-Lauf. Sie sind in Amiga-Latin-1 mit LF gespeichert.
+HTML prueft u.a. Umlaute und versteckte Skripte. Markdown deckt auch
+Listen, Code und eine Tabelle ab. AutoDoc prueft Querverweise und
+TestGuide die Erkennung ohne Dateiendung samt Kapitel-Link.
+
+DiceCompare prueft alle vier Referenzen byteweise. Bei Guide und AutoDoc darf
+sich der Laufwerks- und Ordnerpfad vor Tests/ unterscheiden. Fehler
+brechen den Test ab. Die letzten Ausgaben und die CSV des jeweiligen
+Tests werden beim erneuten Aufruf ersetzt. Vorher sichern, falls noetig.
+
+Der Timer laeuft von unmittelbar vor bis nach RunCommand. Er umfasst
+Programmstart, Konfiguration, Lesen, Verarbeiten, Dump und Beenden.
+LoadSeg, Anlegen der Ausgabedatei und Pruefen liegen ausserhalb.
+Bei Quick und RunAll wechselt die Reihenfolge pro Datei und Runde.
+Niedrigere Werte in der
+CSV-Spalte microseconds sind besser. Die kleinen Dateien gewichten den
+Start stark. Bildschirmaufbau und Scrollen werden nicht gemessen.
+
+Fuer vergleichbare Werte JIT ausschalten, CPU-Modus und RAM beibehalten,
+beide Builds vom selben Laufwerk laufen lassen und Last vermeiden.
+Bitte Results/RunAll.csv zusammen mit den WinUAE-Einstellungen aufheben.
+
+Grenzen des lokalen Profils
+---------------------------
+Lokale Dateien und Hilfe. HTTP, HTTPS, XFD, Verzeichnislisten sowie
+das Speichern von Bookmarks und Homepage sind deaktiviert.
+DICE verwendet die C-Locale und keine Zeitzonenumrechnung.
+
+Basis ALynx 2.0 RC1 / Lynx 2.9.3
+Quellcode und lokaler Build unter
+https://github.com/leifo/alynx2/tree/alynx-dice-nx/ports/lynx-2.9.3/dice
+Lizenzen im Ordner Licenses. Source.zip enthaelt den vorbereiteten
+Quellbaum und das Build-Rezept fuer Linux. Zum Testen geschlossen lassen.
